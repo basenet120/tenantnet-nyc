@@ -38,10 +38,17 @@ export async function POST(req: NextRequest) {
     .replace(/\bBOULEVARD\b/g, "BOULEVARD")
     .replace(/\bDRIVE\b/g, "DRIVE")
     .replace(/\bPLACE\b/g, "PLACE")
+    // SECURITY: this string is interpolated into a Socrata SoQL `$where` clause below.
+    // encodeURIComponent only URL-encodes — it does NOT prevent SoQL injection. Real NYC
+    // addresses only contain letters, digits, spaces and hyphens, so strip everything else
+    // (quotes, parens, =, ;) which makes the interpolation injection-safe with no loss.
+    .replace(/[^A-Z0-9 -]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 
-  // Query PLUTO dataset (64uk-42ks) for matching address
-  const where = `address='${normalized}' AND borough='${boroughCode}'`;
+  // Query PLUTO dataset (64uk-42ks) for matching address.
+  // `normalized` is sanitized above; soqlStr() escapes quotes as a defense-in-depth backstop.
+  const where = `address='${soqlStr(normalized)}' AND borough='${boroughCode}'`;
   const apiUrl = `https://data.cityofnewyork.us/resource/64uk-42ks.json?$where=${encodeURIComponent(where)}&$limit=1&$select=bbl,block,lot,address,borough,numfloors,unitsres,unitstotal,yearbuilt`;
 
   try {
@@ -59,7 +66,7 @@ export async function POST(req: NextRequest) {
       // Try a looser search — just house number and street
       const parts = normalized.match(/^(\d+[-\d]*)\s+(.+)$/);
       if (parts) {
-        const looseWhere = `starts_with(address, '${parts[1]}') AND borough='${boroughCode}'`;
+        const looseWhere = `starts_with(address, '${soqlStr(parts[1]!)}') AND borough='${boroughCode}'`;
         const looseUrl = `https://data.cityofnewyork.us/resource/64uk-42ks.json?$where=${encodeURIComponent(looseWhere)}&$limit=5&$select=bbl,block,lot,address,borough`;
         const looseRes = await fetch(looseUrl, { headers: { Accept: "application/json" } });
         if (looseRes.ok) {
@@ -84,7 +91,7 @@ export async function POST(req: NextRequest) {
     const boroughId = { MN: "1", BX: "2", BK: "3", QN: "4", SI: "5" }[boroughCode];
     if (boroughId && result.block && result.lot) {
       try {
-        const hpdWhere = `boroid=${boroughId} AND block='${result.block}' AND lot='${result.lot}'`;
+        const hpdWhere = `boroid=${boroughId} AND block='${soqlStr(String(result.block))}' AND lot='${soqlStr(String(result.lot))}'`;
         const hpdUrl = `https://data.cityofnewyork.us/resource/tesw-yqqr.json?$where=${encodeURIComponent(hpdWhere)}&$limit=1&$select=bin`;
         const hpdRes = await fetch(hpdUrl, { headers: { Accept: "application/json" } });
         if (hpdRes.ok) {
@@ -102,6 +109,11 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Failed to look up address" }, { status: 502 });
   }
+}
+
+/** Escape a string for safe interpolation inside a single-quoted SoQL literal. */
+function soqlStr(value: string): string {
+  return value.replace(/'/g, "''");
 }
 
 function formatResult(row: Record<string, string>): Record<string, string | number | null> {

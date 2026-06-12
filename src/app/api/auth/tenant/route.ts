@@ -3,12 +3,25 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { createUnitSession, createAdminSession, setSessionCookie } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
+
+// Limit credential-guessing: 10 attempts per IP per 15 minutes.
+const LOGIN_RATE_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const { username, password } = body;
+  const limited = enforceRateLimit(request, "login:tenant", LOGIN_RATE_LIMIT);
+  if (limited) {
+    return NextResponse.json(
+      { error: "Too many login attempts. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+    );
+  }
 
-  if (!username || !password) {
+  const body = await request.json().catch(() => null);
+  const username = typeof body?.username === "string" ? body.username : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+
+  if (!username || !password || username.length > 320 || password.length > 1024) {
     return NextResponse.json(
       { error: "Username or email and password are required" },
       { status: 400 },
