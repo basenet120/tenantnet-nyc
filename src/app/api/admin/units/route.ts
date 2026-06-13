@@ -10,10 +10,22 @@ export async function GET() {
 
   const buildingId = sessionBuildingId(session);
 
+  // SECURITY: never return the full Unit row. It contains qrToken (the tenant's login
+  // credential — scanning it logs you in as that unit) and passwordHash. Select only the
+  // fields the admin UI needs, and expose qrToken ONLY to the roles that print QR codes
+  // (system_admin, tenant_rep) — never to mgmt_rep (the management side, the threat actor).
+  const canSeeQrTokens = session.role === "system_admin" || session.role === "tenant_rep";
+
   const units = await prisma.unit.findMany({
     where: buildingId ? { buildingId } : {},
     orderBy: [{ floor: "asc" }, { letter: "asc" }],
-    include: {
+    select: {
+      id: true,
+      floor: true,
+      letter: true,
+      label: true,
+      isRegistered: true,
+      qrToken: canSeeQrTokens,
       _count: { select: { posts: true, comments: true } },
     },
   });

@@ -3,12 +3,27 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { createAdminSession, setSessionCookie } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
+
+// Limit credential-guessing: 10 attempts per IP per 15 minutes.
+const LOGIN_RATE_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const { email, password } = body;
+  const limited = enforceRateLimit(request, "login:admin", LOGIN_RATE_LIMIT);
+  if (limited) {
+    return NextResponse.json(
+      { error: "Too many login attempts. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+    );
+  }
 
-  if (!email || !password) {
+  const body = await request.json().catch(() => null);
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+
+  // Validate shape/bounds (keep email matching identical to before — no case change —
+  // so existing admins are never locked out).
+  if (!email || !password || email.length > 320 || password.length > 1024) {
     return NextResponse.json(
       { error: "Email and password are required" },
       { status: 400 },
