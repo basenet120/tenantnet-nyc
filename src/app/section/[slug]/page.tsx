@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PostCard } from "@/components/post-card";
 import { PostStatus } from "@/generated/prisma/client";
@@ -41,7 +41,7 @@ export default async function SectionFeedPage({
 }) {
   const session = await getSession();
   if (!session || (session.type !== "unit" && session.type !== "admin")) {
-    redirect("/");
+    redirect(await signedOutPath());
   }
   const isAdmin = session.type === "admin";
 

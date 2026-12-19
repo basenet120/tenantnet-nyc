@@ -435,7 +435,11 @@ export default function RegisterPage() {
             </div>
 
             <button
-              onClick={() => router.push("/dashboard")}
+              onClick={() => {
+                router.push("/dashboard");
+                // The layouts were rendered before the unit had an account. Render them again.
+                router.refresh();
+              }}
               className="btn btn-primary w-full"
             >
               {t("register_go_dashboard")}

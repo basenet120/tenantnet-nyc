@@ -34,6 +34,8 @@ export default function LoginPage() {
       }
 
       router.push("/dashboard");
+      // The layouts were rendered before the sign-in. Render them again, for this session.
+      router.refresh();
     } catch {
       setError(t("login_error"));
       setLoading(false);

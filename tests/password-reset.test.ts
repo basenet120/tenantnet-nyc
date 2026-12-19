@@ -519,6 +519,31 @@ describe("POST /api/auth/reset-password", () => {
     expect(await bcrypt.compare(PASSWORD, await adminPassword(admin))).toBe(true);
   });
 
+  it("does the same for an admin: every session of theirs and their other links, and nobody else's", async () => {
+    const admin = await adminWithPassword("tenant_rep");
+    const colleague = await adminWithPassword("mgmt_rep");
+    const unit = await unitWithPassword({ email: admin.email });
+    await createAdminSession(admin.id, admin.buildingId);
+    await createAdminSession(admin.id, admin.buildingId);
+    const colleagueSession = await createAdminSession(colleague.id, colleague.buildingId);
+    const unitSession = await createUnitSession(unit.id, unit.buildingId);
+    const token = await createPasswordResetToken({ adminId: admin.id });
+    const secondLink = await createPasswordResetToken({ adminId: admin.id });
+    const colleagueLink = await createPasswordResetToken({ adminId: colleague.id });
+    const unitLink = await createPasswordResetToken({ unitId: unit.id });
+
+    await reset(token, NEW_PASSWORD);
+
+    const sessions = (await prisma.session.findMany()).map((session) => session.token);
+    expect(sessions.sort()).toEqual([colleagueSession, unitSession].sort());
+    const links = (await prisma.passwordResetToken.findMany()).map((row) => row.tokenHash);
+    expect(links.sort()).toEqual([sha256(colleagueLink), sha256(unitLink)].sort());
+    expect((await reset(secondLink, "a-third-password")).status).toBe(400);
+    expect(await bcrypt.compare(NEW_PASSWORD, await adminPassword(admin))).toBe(true);
+    expect(await bcrypt.compare(PASSWORD, await adminPassword(colleague))).toBe(true);
+    expect(await bcrypt.compare(PASSWORD, await unitPassword(unit))).toBe(true);
+  });
+
   it("stops working once the password has been changed in settings", async () => {
     const unit = await unitWithPassword();
     const token = await createPasswordResetToken({ unitId: unit.id });

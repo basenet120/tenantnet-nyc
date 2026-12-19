@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ACCOUNT_LIMITS, USERNAME_PATTERN, boundedText, normalizeEmail, passwordProblem } from "@/lib/account-input";
+import { afterResponse } from "@/lib/after-response";
 import { getRegisteringUnit } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { sendWelcomeEmail } from "@/lib/email";
@@ -101,8 +102,8 @@ export async function POST(request: NextRequest) {
     throw error;
   }
 
-  // Send welcome email (non-blocking)
-  sendWelcomeEmail(email, firstName, unit.unitLabel);
+  // Send welcome email once the response has gone out
+  await afterResponse(() => sendWelcomeEmail(email, firstName, unit.unitLabel));
 
   return NextResponse.json({ success: true, unitLabel: unit.unitLabel });
 }

@@ -44,6 +44,8 @@ export default function AdminLoginPage() {
       } else {
         router.push("/admin");
       }
+      // The layouts were rendered before the sign-in. Render them again, for this session.
+      router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
       toast.error("Something went wrong. Please try again.");

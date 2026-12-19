@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PostCard } from "@/components/post-card";
 import { SectionNav } from "@/components/section-nav";
@@ -50,9 +50,8 @@ function roleBadgeLabel(session: NonNullable<Awaited<ReturnType<typeof getSessio
 
 export default async function DashboardPage() {
   const session = await getSession();
-  if (!session || (session.type !== "unit" && session.type !== "admin")) redirect("/");
+  if (!session || (session.type !== "unit" && session.type !== "admin")) redirect(await signedOutPath());
   const isAdmin = session.type === "admin";
-  if (!isAdmin && !session.isRegistered) redirect("/register");
 
   const buildingId = sessionBuildingId(session);
   if (!buildingId) redirect("/admin/system");
