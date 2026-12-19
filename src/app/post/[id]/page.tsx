@@ -1,12 +1,13 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { StatusBadge } from "@/components/status-badge";
 import { CommentForm } from "@/components/comment-form";
 import { ModerationToolbar } from "@/components/moderation-toolbar";
 import { TranslatedText } from "@/components/translated-text";
 import { getAppStrings } from "@/lib/get-app-strings";
+import { postVisibilityWhere } from "@/lib/post-filters";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function roleLabel(admin: { role: string; name: string | null }, t: (key: any) => string) {
@@ -29,20 +30,20 @@ export default async function PostPage({
   const isAdmin = session.type === "admin";
   const canModerate = isAdmin && session.role !== "mgmt_rep";
 
-  const buildingId = sessionBuildingId(session);
   const { t, lang } = await getAppStrings();
   const { id } = await params;
 
-  const post = await prisma.post.findUnique({
-    where: { id },
+  // A post the viewer may not see is not found: postVisibilityWhere decides, as everywhere.
+  const post = await prisma.post.findFirst({
+    where: { AND: [{ id }, postVisibilityWhere(session)] },
     include: {
       section: true,
-      unit: true,
+      unit: { select: { label: true } },
       admin: { select: { email: true, role: true, name: true } },
       images: { orderBy: { createdAt: "asc" } },
       comments: {
         include: {
-          unit: true,
+          unit: { select: { label: true } },
           admin: { select: { email: true, role: true, name: true } },
           images: { orderBy: { createdAt: "asc" } },
         },
@@ -52,14 +53,6 @@ export default async function PostPage({
   });
 
   if (!post) notFound();
-
-  // Verify post belongs to session's building
-  if (buildingId && post.buildingId !== buildingId) notFound();
-
-  // Check visibility: private posts only visible to author or admins
-  if (post.visibility === "private" && !isAdmin) {
-    if (session.type === "unit" && post.unitId !== session.unitId) notFound();
-  }
 
   const authorLabelText = post.admin
     ? roleLabel(post.admin, t)

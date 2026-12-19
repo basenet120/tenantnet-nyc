@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
+import { canViewPost } from "@/lib/post-filters";
 import { IMAGE_LIMITS } from "@/lib/constants";
 import { getEnglishContent } from "@/lib/i18n";
 
@@ -9,8 +10,6 @@ export async function POST(request: Request) {
   if (!session || (session.type !== "unit" && session.type !== "admin")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  const buildingId = sessionBuildingId(session);
 
   const body = await request.json();
   const { postId, content, imageUrls, language } = body as {
@@ -34,9 +33,8 @@ export async function POST(request: Request) {
     );
   }
 
-  // Verify post exists and belongs to session's building
-  const post = await prisma.post.findUnique({ where: { id: postId } });
-  if (!post || (buildingId && post.buildingId !== buildingId)) {
+  // A post the caller may not see (private, or in another building) is not found.
+  if (!(await canViewPost(session, postId))) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 

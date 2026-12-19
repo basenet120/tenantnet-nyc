@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { canSeeTenantNames, postVisibilityWhere } from "@/lib/post-filters";
 
 export async function GET() {
   const session = await getSession();
@@ -16,6 +17,16 @@ export async function GET() {
   // (system_admin, tenant_rep) — never to mgmt_rep (the management side, the threat actor).
   const canSeeQrTokens = session.role === "system_admin" || session.role === "tenant_rep";
 
+  // Only a system admin outside any building lists every building's units. A building admin
+  // whose building is gone (building_id null) lists none.
+  if (!buildingId && session.role !== "system_admin") {
+    return NextResponse.json([]);
+  }
+
+  // The counts follow the post visibility rule, so they cannot tell a management rep that a
+  // unit has private posts. Which units have registered is for the tenant side only.
+  const visiblePosts = postVisibilityWhere(session);
+
   const units = await prisma.unit.findMany({
     where: buildingId ? { buildingId } : {},
     orderBy: [{ floor: "asc" }, { letter: "asc" }],
@@ -24,9 +35,14 @@ export async function GET() {
       floor: true,
       letter: true,
       label: true,
-      isRegistered: true,
+      isRegistered: canSeeTenantNames(session),
       qrToken: canSeeQrTokens,
-      _count: { select: { posts: true, comments: true } },
+      _count: {
+        select: {
+          posts: { where: visiblePosts },
+          comments: { where: { post: visiblePosts } },
+        },
+      },
     },
   });
 

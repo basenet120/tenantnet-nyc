@@ -6,6 +6,7 @@ import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { EnterBuildingButton } from "@/components/enter-building-button";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { postVisibilityWhere } from "@/lib/post-filters";
 
 export default async function BuildingDetailPage({
   params,
@@ -32,10 +33,11 @@ export default async function BuildingDetailPage({
 
   const [recentPosts, pendingSignups] = await Promise.all([
     prisma.post.findMany({
-      where: { buildingId },
+      // The system admin's view of this building, whichever building the session has entered.
+      where: postVisibilityWhere({ type: "admin", role: session.role, buildingId }),
       take: 10,
       orderBy: { createdAt: "desc" },
-      include: { section: true, unit: true, admin: { select: { email: true, name: true } } },
+      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } } },
     }),
     prisma.buildingSignup.count({ where: { status: "pending" } }),
   ]);

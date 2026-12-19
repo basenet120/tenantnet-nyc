@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
+import { canViewPost } from "@/lib/post-filters";
 import { PostStatus } from "@/generated/prisma/client";
 
 export async function PATCH(
@@ -18,10 +19,8 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const buildingId = sessionBuildingId(session);
 
-  const existing = await prisma.post.findUnique({ where: { id } });
-  if (!existing || (buildingId && existing.buildingId !== buildingId)) {
+  if (!(await canViewPost(session, id))) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 

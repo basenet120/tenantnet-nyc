@@ -64,18 +64,16 @@ export default async function SectionFeedPage({
       ? (status as PostStatus)
       : undefined;
 
-  const visibilityFilter = postVisibilityWhere(session);
-
   const posts = await prisma.post.findMany({
     where: {
-      sectionId: section.id,
-      buildingId,
-      ...(statusFilter ? { status: statusFilter } : {}),
-      ...visibilityFilter,
+      AND: [
+        postVisibilityWhere(session),
+        { sectionId: section.id, ...(statusFilter ? { status: statusFilter } : {}) },
+      ],
     },
     include: {
       section: true,
-      unit: true,
+      unit: { select: { label: true } },
       admin: { select: { email: true, role: true, name: true } },
       _count: { select: { comments: true, images: true } },
     },
