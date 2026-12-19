@@ -2,13 +2,16 @@
 
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
 import { LanguagePicker } from "@/components/language-picker";
 import { useAdminI18n } from "@/components/admin-i18n-provider";
+import { useI18n } from "@/components/i18n-provider";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const { t } = useAdminI18n();
+  const { t: tApp } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -105,6 +108,12 @@ export default function AdminLoginPage() {
             {loading ? t("manager_login_authenticating") : t("manager_login_sign_in")}
           </button>
         </form>
+
+        <p className="mt-5 text-center text-sm">
+          <Link href="/auth/forgot-password?from=admin" className="text-[var(--color-terracotta-light)]">
+            {tApp("login_forgot_password")}
+          </Link>
+        </p>
 
         <p className="mt-6 text-center text-xs text-[var(--color-text-secondary)]">
           {t("manager_login_authorized")}
