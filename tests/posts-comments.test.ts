@@ -11,9 +11,7 @@ import { elementsNamed, pageText } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
 
-// Forwarding is covered here by who it goes to; the email itself is covered in email.test.ts.
-const sendPostForwardEmail = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/email", () => ({ sendPostForwardEmail }));
+// Who is emailed about a post or a comment is covered in notifications.test.ts.
 
 // A token shaped like a real one: vercel_blob_rw_<store id>_<secret>.
 const BLOB_TOKEN = "vercel_blob_rw_TestStore123_notarealsecret";
@@ -231,20 +229,18 @@ describe("POST /api/posts", () => {
     expect((await createPostRoute(postRequest({ title: "Leak", sectionId: section.id, content: "Under the sink." }))).status).toBe(200);
   });
 
-  it("forwards a new post only to the admins who may see it", async () => {
-    const { building, section } = await tenant();
-    const tenantRep = await createAdmin("tenant_rep", building.id, { autoForwardPosts: true });
-    const mgmtRep = await createAdmin("mgmt_rep", building.id, { autoForwardPosts: true });
-    const forwardedTo = () => sendPostForwardEmail.mock.calls.map(([to, title]) => `${title} → ${to}`).sort();
+  // Postgres cannot store a NUL character in text: without this check the insert fails and the caller gets a 500.
+  it.each([
+    ["title", { title: "Leak\u0000" }],
+    ["body", { content: "Under\u0000 the sink." }],
+    ["section", { sectionId: "section\u0000" }],
+  ])("refuses a %s with a NUL character in it, and stores nothing", async (_, change) => {
+    const { section } = await tenant();
 
-    await createPostRoute(postRequest({ title: "Rent strike meeting", sectionId: section.id, content: "Thursday, 7pm.", visibility: "private" }));
-    await vi.waitFor(() => expect(sendPostForwardEmail).toHaveBeenCalled());
-    expect(forwardedTo()).toEqual([`Rent strike meeting → ${tenantRep.email}`]);
+    const response = await createPostRoute(postRequest({ title: "Leak", sectionId: section.id, content: "Under the sink.", ...change }));
 
-    sendPostForwardEmail.mockClear();
-    await createPostRoute(postRequest({ title: "Hallway light is out", sectionId: section.id, content: "Third floor." }));
-    await vi.waitFor(() => expect(sendPostForwardEmail).toHaveBeenCalledTimes(2));
-    expect(forwardedTo()).toEqual([`Hallway light is out → ${mgmtRep.email}`, `Hallway light is out → ${tenantRep.email}`].sort());
+    expect(response.status).toBe(400);
+    expect(await prisma.post.count()).toBe(0);
   });
 });
 
@@ -330,6 +326,18 @@ describe("POST /api/comments", () => {
 
     expect((await createComment(malformed("/api/comments"))).status).toBe(400);
   });
+
+  it.each([
+    ["body", (postId: string) => ({ postId, content: "Same\u0000 here." })],
+    ["post id", (postId: string) => ({ postId: `${postId}\u0000`, content: "Same here." })],
+  ])("refuses a %s with a NUL character in it, and stores nothing", async (_, body) => {
+    const { post } = await tenantWithPost();
+
+    const response = await createComment(commentRequest(body(post.id)));
+
+    expect(response.status).toBe(400);
+    expect(await prisma.comment.count()).toBe(0);
+  });
 });
 
 describe("POST /api/admin/bulletin", () => {
@@ -345,6 +353,21 @@ describe("POST /api/admin/bulletin", () => {
     expect((await send({ ...bulletin, content: "b".repeat(10_001) })).status).toBe(400);
     expect((await send({ ...bulletin, title: 7 })).status).toBe(400);
     expect(await prisma.post.count()).toBe(1);
+  });
+
+  it.each([
+    ["title", { title: "Boiler\u0000" }],
+    ["body", { content: "Tuesday\u0000 at 10am." }],
+    ["section", { sectionId: "section\u0000" }],
+  ])("refuses a %s with a NUL character in it, and stores nothing", async (_, change) => {
+    const building = await createBuilding();
+    const section = await createSection(building.id);
+    await signInAsAdmin(await createAdmin("tenant_rep", building.id));
+
+    const response = await createBulletin(apiRequest("/api/admin/bulletin", { body: { title: "Boiler", content: "Tuesday at 10am.", sectionId: section.id, ...change } }));
+
+    expect(response.status).toBe(400);
+    expect(await prisma.post.count()).toBe(0);
   });
 });
 

@@ -3,9 +3,9 @@ import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { CONTENT_LIMITS, IMAGE_LIMITS } from "@/lib/constants";
 import { PostStatus } from "@/generated/prisma/client";
-import { sendPostForwardEmail } from "@/lib/email";
+import { afterResponse } from "@/lib/after-response";
 import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
-import { canViewPost } from "@/lib/post-filters";
+import { notifyNewPost } from "@/lib/notifications";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 import { checkImageUrls } from "@/lib/uploads";
 
@@ -42,6 +42,11 @@ export async function POST(request: Request) {
       { error: "Missing required fields: title, sectionId, content" },
       { status: 400 },
     );
+  }
+
+  // Postgres cannot store a NUL character in text, or look one up.
+  if ([title, sectionId, content].some((text) => text.includes("\0"))) {
+    return NextResponse.json({ error: "Text cannot contain a NUL character" }, { status: 400 });
   }
 
   if (title.length > CONTENT_LIMITS.postTitle) {
@@ -117,26 +122,8 @@ export async function POST(request: Request) {
     },
   });
 
-  // Auto-forward to admins who have it enabled and may see this post (fire-and-forget).
-  // The email carries the title, so a private post is never forwarded to a management rep.
-  prisma.admin.findMany({
-    where: {
-      buildingId,
-      autoForwardPosts: true,
-    },
-    select: { email: true, role: true, buildingId: true, autoForwardSections: true },
-  }).then(async (admins) => {
-    const subscribed = admins.filter((admin) => {
-      const forwardSections = admin.autoForwardSections as string[];
-      return forwardSections.length === 0 || forwardSections.includes(sectionId);
-    });
-    const maySee = await Promise.all(
-      subscribed.map((admin) => canViewPost({ type: "admin", role: admin.role, buildingId: admin.buildingId }, post.id)),
-    );
-    subscribed.forEach((admin, i) => {
-      if (maySee[i]) sendPostForwardEmail(admin.email, post.title, section.name, buildingId);
-    });
-  }).catch(() => {});
+  // Emails to the units and admins who asked for them and may see this post.
+  await afterResponse(() => notifyNewPost(post.id));
 
   return NextResponse.json({ id: post.id });
 }
