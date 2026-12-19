@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DashboardPage from "@/app/dashboard/page";
+import { prisma } from "@/lib/db";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
 import { ACCEPTED, REFUSED } from "./helpers/outbox";
 import { pageText } from "./helpers/page";
@@ -233,6 +234,112 @@ describe("POST /api/send-report", () => {
     await signInAsUnit(tenant);
 
     expect((await sendReport(reportRequest())).status).toBe(503);
+  });
+});
+
+describe("a report that was sent is kept", () => {
+  it("as it was sent, under the unit that sent it, and the answer carries its id", async () => {
+    const sendReport = await sendReportRoute();
+    const { building, tenant } = await buildingWithTenant();
+    await signInAsUnit(tenant);
+
+    const response = await sendReport(reportRequest({ to: "  management@example.test ", subject: " No heat in 3B ", message: "\nNo heat since Monday.\nPlease send someone.\n" }));
+
+    const stored = await prisma.report.findMany();
+    expect(stored).toMatchObject([
+      {
+        buildingId: building.id,
+        unitId: tenant.id,
+        adminId: null,
+        senderRole: null,
+        recipient: "management@example.test",
+        subject: "No heat in 3B",
+        message: "No heat since Monday.\nPlease send someone.",
+        copyToSender: true,
+        copyToTenantRep: true,
+        status: "sent",
+        threadId: null,
+      },
+    ]);
+    expect(await response.json()).toEqual({ success: true, reportId: stored[0].id });
+  });
+
+  it("without the name or the address of anyone in the building", async () => {
+    const sendReport = await sendReportRoute();
+    const { tenant } = await buildingWithTenant();
+    await signInAsUnit(tenant);
+
+    await sendReport(reportRequest());
+
+    const rows = JSON.stringify(await prisma.report.findMany());
+    for (const personal of ["Ada", "tenant@example.test", "rep@example.test"]) expect(rows).not.toContain(personal);
+  });
+
+  it("under the admin and the role it had, when the tenant rep sends one", async () => {
+    const sendReport = await sendReportRoute();
+    const { building, tenantRep } = await buildingWithTenant();
+    await signInAsAdmin(tenantRep);
+
+    await sendReport(reportRequest());
+
+    expect(await prisma.report.findMany()).toMatchObject([
+      { buildingId: building.id, unitId: null, adminId: tenantRep.id, senderRole: "tenant_rep", copyToSender: true, copyToTenantRep: false },
+    ]);
+  });
+
+  it("in the building a system admin has entered, under that role", async () => {
+    const sendReport = await sendReportRoute();
+    const { building } = await buildingWithTenant();
+    const systemAdmin = await createAdmin("system_admin", null);
+    await signInAsAdmin(systemAdmin, building.id);
+
+    await sendReport(reportRequest());
+
+    expect(await prisma.report.findMany()).toMatchObject([{ buildingId: building.id, adminId: systemAdmin.id, senderRole: "system_admin" }]);
+  });
+
+  it("saying which copies went out: none to the tenant rep when the tenant left that box empty, none to a sender without an address", async () => {
+    const sendReport = await sendReportRoute();
+    const { building, tenant } = await buildingWithTenant();
+    await signInAsUnit(tenant);
+    await sendReport(reportRequest({ ...REPORT, ccTenantRep: false }));
+    await signInAsUnit(await createUnit(building.id, { email: null }));
+    await sendReport(reportRequest());
+
+    expect(await prisma.report.findMany({ orderBy: { createdAt: "asc" }, select: { copyToSender: true, copyToTenantRep: true } })).toEqual([
+      { copyToSender: true, copyToTenantRep: false },
+      { copyToSender: false, copyToTenantRep: true },
+    ]);
+  });
+
+  it.each<[string, { key?: string; signIn?: "tenant" | "mgmtRep" | "nobody"; body?: unknown; resend?: () => void }, number]>([
+    ["Resend refuses the email", { resend: () => send.mockResolvedValue(REFUSED) }, 502],
+    ["Resend cannot be reached", { resend: () => send.mockRejectedValue(new Error("network down")) }, 500],
+    ["email is not configured", { key: "" }, 503],
+    ["the recipient is not an address", { body: { ...REPORT, to: "not-an-address" } }, 400],
+    ["the message is too long", { body: { ...REPORT, message: "m".repeat(10_001) } }, 400],
+    ["a management rep asks", { signIn: "mgmtRep" }, 403],
+    ["nobody is signed in", { signIn: "nobody" }, 401],
+  ])("but nothing is kept when %s", async (_, { key, signIn = "tenant", body = REPORT, resend }, status) => {
+    const sendReport = await sendReportRoute(key);
+    const { building, tenant } = await buildingWithTenant();
+    if (signIn === "tenant") await signInAsUnit(tenant);
+    if (signIn === "mgmtRep") await signInAsAdmin(await createAdmin("mgmt_rep", building.id));
+    resend?.();
+
+    const response = await sendReport(reportRequest(body));
+
+    expect(response.status).toBe(status);
+    expect(await prisma.report.count()).toBe(0);
+  });
+
+  it("and not the eleventh report of an hour, which is refused", async () => {
+    const sendReport = await sendReportRoute();
+    const { tenant } = await buildingWithTenant();
+    await signInAsUnit(tenant);
+    for (let n = 0; n < 11; n++) await sendReport(reportRequest());
+
+    expect(await prisma.report.count()).toBe(10);
   });
 });
 

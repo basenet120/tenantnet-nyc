@@ -16,6 +16,12 @@ const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 
+// How long the report's row may wait for Resend's answer before it is given up.
+const SEND_TIMEOUT_MS = 30_000;
+
+/** Resend answered, and did not take the email. */
+class Refused extends Error {}
+
 /**
  * A name for the front of a From header. One that holds a character with a meaning there (a
  * comma, an angle bracket, a quote) is quoted, so that it stays part of the name instead of
@@ -119,6 +125,7 @@ export async function POST(request: Request) {
   // Build CC list: always CC the sender; optionally CC the tenant rep when a tenant opts in
   const ccList: string[] = [];
   if (senderEmail) ccList.push(senderEmail);
+  let copyToTenantRep = false;
   if (
     session.type === "unit" &&
     ccTenantRep &&
@@ -126,6 +133,7 @@ export async function POST(request: Request) {
     tenantRep.email.toLowerCase() !== senderEmail?.toLowerCase()
   ) {
     ccList.push(tenantRep.email);
+    copyToTenantRep = true;
   }
 
   if (!resend) {
@@ -133,15 +141,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Email service not configured" }, { status: 503 });
   }
 
-  try {
-    // Resend reports a refusal by returning an error, not by throwing.
-    const { error } = await resend.emails.send({
-      from: fromAddress,
-      to: to.trim(),
-      cc: ccList.length > 0 ? ccList : undefined,
-      replyTo: replyTo,
-      subject: subject.trim(),
-      html: `
+  const html = `
 <!DOCTYPE html>
 <html>
 <head><meta charset="utf-8" /></head>
@@ -163,16 +163,51 @@ export async function POST(request: Request) {
     </div>
   </div>
 </body>
-</html>`.trim(),
-    });
+</html>`.trim();
 
-    if (error) {
-      console.error(`[email] Resend refused a report: ${error.name}: ${error.message}`);
+  try {
+    // The report is stored and sent as one step: a report that Resend did not take is not
+    // kept, and one that cannot be stored is not sent. The row is written first, inside a
+    // transaction that is only committed once Resend has accepted the email.
+    const report = await prisma.$transaction(
+      async (tx) => {
+        const stored = await tx.report.create({
+          data: {
+            buildingId,
+            unitId: session.type === "unit" ? session.unitId : null,
+            adminId: session.type === "admin" ? session.adminId : null,
+            senderRole: session.type === "admin" ? session.role : null,
+            recipient: to.trim(),
+            subject: subject.trim(),
+            message: message.trim(),
+            copyToSender: senderEmail !== null,
+            copyToTenantRep,
+          },
+          select: { id: true },
+        });
+
+        // Resend reports a refusal by returning an error, not by throwing.
+        const { error } = await resend.emails.send({
+          from: fromAddress,
+          to: to.trim(),
+          cc: ccList.length > 0 ? ccList : undefined,
+          replyTo: replyTo,
+          subject: subject.trim(),
+          html,
+        });
+        if (error) throw new Refused(`${error.name}: ${error.message}`);
+        return stored;
+      },
+      // Long enough for Resend to answer: the default would give up after five seconds.
+      { timeout: SEND_TIMEOUT_MS },
+    );
+
+    return NextResponse.json({ success: true, reportId: report.id });
+  } catch (err) {
+    if (err instanceof Refused) {
+      console.error(`[email] Resend refused a report: ${err.message}`);
       return NextResponse.json({ error: "Failed to send email" }, { status: 502 });
     }
-
-    return NextResponse.json({ success: true });
-  } catch (err) {
     console.error("[email] Failed to send report:", err);
     return NextResponse.json({ error: "Failed to send email" }, { status: 500 });
   }
