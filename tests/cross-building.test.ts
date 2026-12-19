@@ -447,7 +447,7 @@ describe("POST /api/send-report", () => {
     await f.signInAs[caller]();
 
     const { response, changes } = await changesMadeBy(() =>
-      sendReport(apiRequest("/api/send-report", { body: { to: "management@example.test", subject: "No heat", message: "No heat since Monday.", ...{ buildingId: f.other.building.id } } })),
+      sendReport(apiRequest("/api/send-report", { body: { to: "management@example.test", subject: "No heat", message: "No heat since Monday.", buildingId: f.other.building.id } })),
     );
 
     expect(response.status).toBe(200);
