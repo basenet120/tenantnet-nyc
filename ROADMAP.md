@@ -165,8 +165,9 @@ privacy.
 
 ### Granular Post Visibility
 
-**What:** Today posts are `public` (all unit + admins) or `private`
-(poster + admins). Expand to: **unit-only** (only the poster's household),
+**What:** Today posts are `public` (every unit and admin of the building)
+or `private` (the poster and the tenant rep; a management rep never sees a
+private post). Expand to: **unit-only** (only the poster's household),
 **admin-only** (poster + tenant rep, hidden from other tenants), **named
 recipients** (specific units the poster picks), and **private draft**
 (saved but not yet sent).
@@ -193,8 +194,9 @@ cannot see content. Useful for organizing collective action, discussing
 landlord-tenant strategy, or sharing information that shouldn't reach the
 landlord's eyes.
 
-**Why:** The current "Management Rep" role is intentionally read-only on
-all posts. This is the right default for transparency. But tenants
+**Why:** The current "Management Rep" role reads every public post in the
+building and may comment on them; it cannot post and never sees a private
+post. This is the right default for transparency. But tenants
 organizing a rent strike or preparing a class-action complaint need a
 space where the landlord's representative literally cannot read what
 they're planning.
