@@ -133,7 +133,9 @@ model Unit {
   isRegistered Boolean  @default(false) @map("is_registered")
   firstName    String?  @map("first_name")
   lastName     String?  @map("last_name")
-  email        String?
+  // Stored in lowercase: sign-in compares in lowercase, and the database refuses anything
+  // else (CHECK "units_email_lowercase", which Prisma cannot express here).
+  email        String?  @unique
   username     String?  @unique
   passwordHash String?  @map("password_hash")
   phone        String?
@@ -149,6 +151,7 @@ model Unit {
   sessions Session[]
   posts    Post[]
   comments Comment[]
+  passwordResetTokens PasswordResetToken[]
 
   @@unique([buildingId, label])
   @@map("units")
@@ -156,6 +159,7 @@ model Unit {
 
 model Admin {
   id                  String    @id @default(uuid())
+  // Stored in lowercase, like units.email (CHECK "admins_email_lowercase").
   email               String    @unique
   passwordHash        String    @map("password_hash")
   role                AdminRole @default(tenant_rep)
@@ -171,6 +175,7 @@ model Admin {
   sessions Session[]
   posts    Post[]
   comments Comment[]
+  passwordResetTokens PasswordResetToken[]
 
   @@map("admins")
 }
@@ -188,6 +193,22 @@ model Session {
   admin Admin? @relation(fields: [adminId], references: [id], onDelete: Cascade)
 
   @@map("sessions")
+}
+
+// A link that lets one account choose a new password. Only the SHA-256 hash of the token is
+// stored: the token itself exists in the emailed link and nowhere else. A row belongs to a
+// unit or to an admin, and is deleted when it is used or when that account's password changes.
+model PasswordResetToken {
+  tokenHash String   @id @map("token_hash")
+  unitId    String?  @map("unit_id")
+  adminId   String?  @map("admin_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  unit  Unit?  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  admin Admin? @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
 }
 
 model Section {
