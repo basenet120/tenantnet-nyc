@@ -14,7 +14,7 @@ import { POST as switchBuilding } from "@/app/api/admin/system/switch-building/r
 import { POST as rotateQrCode } from "@/app/api/admin/units/[id]/rotate/route";
 import { PATCH as updateSettings } from "@/app/api/settings/route";
 import AuditLogPage from "@/app/audit-log/page";
-import appStrings from "@/i18n/app.en.json";
+import { appStrings } from "@/i18n/strings";
 import { AUDIT_PAGE_SIZE, audited, auditWording, canReadAuditLog, newYorkTime, readAuditLog } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";

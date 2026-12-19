@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
-import englishStrings from "@/i18n/app.en.json";
+import { appStrings as englishStrings } from "@/i18n/strings";
 import { sessionBuildingId, type SessionData } from "./auth";
 import { prisma } from "./db";
 import type { AppStrings } from "./get-app-strings";
@@ -22,8 +22,9 @@ type AdminSession = Extract<Session, { type: "admin" }>;
 type KindOf<Key> = Key extends `audit_kind_${infer Kind}` ? Kind : never;
 
 /**
- * Every kind of entry. There is no list to keep: a kind exists when src/i18n/app.en.json
- * has its wording, "audit_kind_<kind>", which every reader of the log is shown.
+ * Every kind of entry. There is no list to keep: a kind exists when the app's strings have
+ * its wording, "audit_kind_<kind>", which every reader of the log is shown. A phase puts
+ * that string in its own file under src/i18n/app/ (see src/i18n/strings.ts).
  */
 export type AuditKind = KindOf<keyof AppStrings>;
 

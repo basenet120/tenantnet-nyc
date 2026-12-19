@@ -297,7 +297,7 @@ model AuditLogEntry {
   createdAt  DateTime @default(now()) @map("created_at")
   // The building of the thing acted on. Null: it belongs to no building (a signup request).
   buildingId String?  @map("building_id")
-  // What happened. Its wording is the string "audit_kind_<kind>" in src/i18n/app.en.json.
+  // What happened. Its wording is the string "audit_kind_<kind>" among the app's strings.
   kind       String
   // The admin's role when they acted, and their id. The role is shown; the id never is.
   actorRole  String   @map("actor_role")

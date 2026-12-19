@@ -78,7 +78,7 @@ prisma/seed.ts            first building and admins
 src/app/                  pages and route handlers (API under src/app/api/)
 src/components/           client and server components; ui/ is shadcn
 src/lib/                  everything shared: see below
-src/i18n/*.en.json        interface strings, English only
+src/i18n/                 interface strings, English only; strings.ts puts the files together
 src/generated/prisma/     generated client, gitignored
 scripts/                  prewarm-translations.ts
 tests/                    *.test.ts, helpers/, setup/
@@ -244,10 +244,12 @@ await audited(session, async (tx, record) => {
   an entry concerns; `restricted: true` keeps the details to that unit, the tenant rep and
   a system admin. Restrict whenever the details would tell the other units something they
   are not told elsewhere (a rotated door code says a unit has no registered tenant).
-- **A kind is its string: there is no list to add it to.** A kind exists when
-  `src/i18n/app.en.json` has `audit_kind_<kind>`: what happened, in words that name
-  nothing ("Deleted a post"), because every reader of the log is shown it. `AuditKind` is
-  made from those keys, so `record()` with a kind that has no string does not compile.
+- **A kind is its string: there is no list to add it to.** A kind exists when the app's
+  strings have `audit_kind_<kind>`: what happened, in words that name nothing ("Deleted a
+  post"), because every reader of the log is shown it. A phase puts the string in its own
+  file, `src/i18n/app/<phase>.en.json` (see "Translation"); the kinds recorded before Part
+  B are in `app.en.json`. `AuditKind` is made from the keys of all those files, so
+  `record()` with a kind that has no string does not compile.
   `audit_detail_<kind>` is optional: one line with `{names}` filled from `details`, shown
   to the readers who may see them. A value is text as someone typed it (a section's
   name), `{ code }` for a status or a role, worded by `audit_value_<code>`, or
@@ -384,15 +386,32 @@ Six languages (`SUPPORTED_LANGS` in `src/lib/i18n.ts`): English, Spanish, Chines
 Russian, and right-to-left Yiddish and Arabic. The viewer's language is the `tn_lang`
 cookie (`getLang()`), set by `POST /api/set-language`.
 
-- **Interface strings** live in three English files: `src/i18n/app.en.json` (the app),
-  `admin.en.json` (admin pages), `landing.en.json` (the landing page). There are no files
-  per language. A whole file is translated at run time by Claude (`translateUiStrings()`)
-  and stored in the `translations` table under a hash of the file, so changing any string
-  re-translates that file once per language.
-- **Adding a string:** add the key to the English file. Server components read it with
+- **Interface strings** are three sets, in English: the app's, the admin pages' and the
+  landing page's (`src/i18n/landing.en.json`). There are no files per language. A whole
+  set is translated at run time by Claude (`translateUiStrings()`) and stored in the
+  `translations` table under its name (`app`, `admin`, `landing`) and a hash of all of
+  it, so changing any string re-translates that set once per language.
+- **The app's and the admin pages' strings are each kept in several files**, which
+  `src/i18n/strings.ts` puts together as `appStrings` and `adminStrings`: `app.en.json`
+  followed by one file per phase in `src/i18n/app/`, and `admin.en.json` followed by one
+  per phase in `src/i18n/admin/` (`b2-print.en.json` to `b14-messages.en.json`, each `{}`
+  until its phase fills it). Phases that are worked on at the same time each have a file
+  of their own, so that no two of them edit the same one. Everything reads the two objects
+  from `strings.ts`, never a JSON file: `getAppStrings()`, `getAdminStrings()`, the
+  `AppStrings` and `AdminStrings` types, the audit log, and
+  `scripts/prewarm-translations.ts`, which has to translate exactly the object the app
+  serves or its translations are stored under a hash the app never asks for.
+- **Adding a string:** add the key to your phase's file in `src/i18n/app/` or
+  `src/i18n/admin/` (a fix to something older goes where its strings already are).
+  Nothing else needs editing: the types, both providers and the prewarm script follow.
+  A key belongs to one file: `tests/interface-strings.test.ts` fails when a key is in two
+  files of a set, or twice in one, and when a file in either folder is not listed in
+  `strings.ts`. A phase that is not in the list adds its file there, named
+  `b<number>-<name>.en.json`. Server components read a string with
   `const { t } = await getAppStrings()` or `getAdminStrings()`; client components with
-  `useI18n()` or `useAdminI18n()`. Do not hard-code interface text. `app.en.json` is sent
-  to every visitor, so put nothing in it that only one role should read.
+  `useI18n()` or `useAdminI18n()`. Do not hard-code interface text. The app's strings,
+  `src/i18n/app/` included, are sent to every visitor, so put nothing in them that only
+  one role should read.
 - **Posts and comments** are stored as written, with an English version in `titleEn` and
   `bodyEn` when the author's language is not English (`getEnglishContent()`, called when
   the post is created). Pages render them through `TranslatedText`, which asks
@@ -419,9 +438,12 @@ short:
 - Route handlers are imported and called; pages are called as functions.
 - `ANTHROPIC_API_KEY`, `RESEND_API_KEY` and `BLOB_READ_WRITE_TOKEN` are forced empty.
   Nothing may leave the machine.
-- **A new route or page that takes an id, or reads or writes inside a building, gets a
-  line in `tests/cross-building.test.ts`.** What each role sees inside its own building is
-  in `tests/post-visibility.test.ts`.
+- **A new route or page that takes an id, or reads or writes inside a building, is asked
+  about another building's rows.** A phase does that in its own file,
+  `tests/<phase>-cross-building.test.ts`, with the two buildings and the checks in
+  `tests/helpers/cross-building.ts`; `tests/cross-building.test.ts` covers what existed
+  before Part B. What each role sees inside its own building is in
+  `tests/post-visibility.test.ts`.
 - A test that passed the first time has not shown that it can fail: break the rule it
   guards and watch it fail once.
 
@@ -496,3 +518,13 @@ Each change updates the documents it makes false, in the same pull request:
 
 Document what the code does. If the code and a document disagree, the code is right: fix
 the document, or report the code.
+
+Where a phase's own additions go, so that phases worked on at the same time do not edit
+the same file:
+
+| What | Where |
+| --- | --- |
+| Interface strings | the phase's file in `src/i18n/app/` and in `src/i18n/admin/` ("Translation") |
+| Kinds of audit log entry | `audit_kind_<kind>` and `audit_detail_<kind>` in the phase's file in `src/i18n/app/` ("Audit log") |
+| Checks against another building | `tests/<phase>-cross-building.test.ts`, on `tests/helpers/cross-building.ts` |
+| Tests of routes that record in the audit log | the phase's own test file, on `tests/helpers/audit-log.ts` |
