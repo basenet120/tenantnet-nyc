@@ -106,7 +106,6 @@ check on a real deployment after the relevant phase is merged.
 | A1 | Photos still display, old and new. A post page now shows only images stored in this project's Blob store, and works out that store's address from `BLOB_READ_WRITE_TOKEN`. No token exists locally, so this was tested against a made-up token only. | Open an older post that has a photo, then attach a photo to a new post and to a new comment. If old photos are missing, or the new post is refused with "Images must be uploaded through this site", `blobStoreHost()` in `src/lib/uploads.ts` is the one place to correct. |
 | A1 | Whether any stored image was not uploaded through the site. Before A1 a post could carry any image address, and such an image told its owner the IP address of everyone who opened the post. These images are no longer displayed. | Read-only, on production: `SELECT id, url, post_id, comment_id FROM images WHERE url NOT LIKE 'https://fnoiyvxqwrb0zrdo.public.blob.vercel-storage.com/uploads/%';` (that host is the one already named in `src/app/layout.tsx`; change it if the store has changed). Any row returned was not uploaded through the site. Whether to delete those rows is your decision. |
 
-
 ## 7. Decisions taken for you that change what people can do
 
 - **Need:** A look, when convenient. Where the brief left something open, the more

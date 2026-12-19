@@ -1,10 +1,11 @@
 import { Resend } from "resend";
 
-const resend = process.env.RESEND_API_KEY
+// The client, sender and page frame are exported for modules that send their own emails.
+export const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 
-const FROM_ADDRESS =
+export const FROM_ADDRESS =
   "TENANTNET.NYC <notifications@tenantnet.nyc>";
 
 /**
@@ -24,7 +25,7 @@ export function escapeHtml(value: string): string {
 
 const esc = escapeHtml;
 
-function wrapHtml(content: string): string {
+export function wrapHtml(content: string): string {
   return `
 <!DOCTYPE html>
 <html>

@@ -6,6 +6,7 @@ import { AppFooter } from "@/components/app-footer";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { NavigationCursor } from "@/components/navigation-cursor";
 import { getAppStrings } from "@/lib/get-app-strings";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 // DM Sans is our body font. shadcn primitives use font-sans via
@@ -37,11 +38,7 @@ export const viewport: Viewport = {
 // absolute URLs for og:image — without this they fall back to whatever
 // default the hosting platform serves (Vercel's generic icon in our case).
 // Override via NEXT_PUBLIC_SITE_URL when deploying to a different domain.
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://tenantnet.nyc");
+const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
