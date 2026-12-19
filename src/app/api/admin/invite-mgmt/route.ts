@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, sessionBuildingId } from "@/lib/auth";
 import { randomBytes } from "crypto";
-import bcrypt from "bcryptjs";
+import { ACCOUNT_LIMITS, boundedText, normalizeEmail } from "@/lib/account-input";
+import { getSession, sessionBuildingId } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { sendMgmtRepInvite } from "@/lib/email";
+import { hashPassword } from "@/lib/passwords";
+import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
+
+// Every invite creates an account and sends an email to an address the caller chooses.
+const INVITE_RATE_LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 };
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -21,37 +26,58 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No building context" }, { status: 400 });
   }
 
-  const body = await request.json();
-  const { email, name } = body as { email?: string; name?: string };
+  const limited = enforceRateLimitFor(callerKey(session), "invite-mgmt", INVITE_RATE_LIMIT);
+  if (limited) {
+    return NextResponse.json(
+      { error: "Too many invites. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+    );
+  }
 
-  if (!email) {
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+  if (!body.email) {
     return NextResponse.json({ error: "Email is required" }, { status: 400 });
   }
-
-  // Check if admin with this email already exists
-  const existing = await prisma.admin.findUnique({ where: { email } });
-  if (existing) {
-    return NextResponse.json({ error: "An admin with this email already exists" }, { status: 409 });
+  const email = normalizeEmail(body.email);
+  if (!email) {
+    return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
+  }
+  const name = boundedText(body.name, ACCOUNT_LIMITS.name);
+  if (name === null) {
+    return NextResponse.json({ error: "Name is too long" }, { status: 400 });
   }
 
+  const alreadyExists = () => NextResponse.json({ error: "An admin with this email already exists" }, { status: 409 });
+
+  // Check if admin with this email already exists
+  const existing = await prisma.admin.findUnique({ where: { email }, select: { id: true } });
+  if (existing) return alreadyExists();
+
   const tempPassword = randomBytes(8).toString("hex");
-  const passwordHash = await bcrypt.hash(tempPassword, 12);
+  const passwordHash = await hashPassword(tempPassword);
 
   const building = await prisma.building.findUnique({
     where: { id: buildingId },
     select: { name: true },
   });
 
-  await prisma.admin.create({
-    data: {
-      email,
-      passwordHash,
-      role: "mgmt_rep",
-      buildingId,
-      name: name || null,
-      invitedBy: session.adminId,
-    },
-  });
+  try {
+    await prisma.admin.create({
+      data: {
+        email,
+        passwordHash,
+        role: "mgmt_rep",
+        buildingId,
+        name: name || null,
+        invitedBy: session.adminId,
+      },
+    });
+  } catch (error) {
+    // Someone else was given the address between the check above and this write.
+    if ((error as { code?: string }).code === "P2002") return alreadyExists();
+    throw error;
+  }
 
   // Send invite email (fire-and-forget)
   sendMgmtRepInvite(email, building?.name ?? "your building", tempPassword);

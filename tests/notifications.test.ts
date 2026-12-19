@@ -434,7 +434,8 @@ describe("a management rep who turns forwarding on", () => {
 describe("a tenant rep whose unit has the same address", () => {
   async function repWhoLivesHere() {
     const all = await world();
-    const repUnit = await createUnit(all.building.id, { label: "5D", email: "Rep@Example.test" });
+    // The same address as the rep's admin account. Stored emails are always lowercase.
+    const repUnit = await createUnit(all.building.id, { label: "5D", email: "rep@example.test" });
     await prisma.admin.update({ where: { id: all.tenantRep.id }, data: { autoForwardPosts: true } });
     await prisma.unit.updateMany({ where: { id: { in: [all.author.id, all.neighbor.id] } }, data: { notifyNewPosts: false, notifyBulletins: false } });
     return { ...all, repUnit };
@@ -469,8 +470,8 @@ describe("a tenant rep whose unit has the same address", () => {
 
     // The comment on the unit's post; the new post once, not at both accounts.
     expect(emails().map((email) => `${email.to}: ${email.subject}`).sort()).toEqual([
-      "Rep@Example.test: New post in Maintenance: Hallway light is out",
-      'Rep@Example.test: Unit 3B commented on "Leak under the sink"',
+      "rep@example.test: New post in Maintenance: Hallway light is out",
+      'rep@example.test: Unit 3B commented on "Leak under the sink"',
     ]);
   });
 });

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  createAdminSession,
+  createUnitSession,
+  deleteExpiredSessions,
+  getRegisteringUnit,
   getSession,
   requireAdmin,
   requireAnyAdmin,
@@ -47,6 +51,16 @@ describe("getSession", () => {
     });
   });
 
+  // Scanning a door code starts a session before anyone has registered. Until the unit has
+  // an account, that session opens the registration form and nothing else.
+  it("is null for a unit that has not registered yet", async () => {
+    const building = await createBuilding();
+    await signInAsUnit(await createUnit(building.id, { isRegistered: false }));
+
+    expect(await getSession()).toBeNull();
+    await expect(requireUnit()).rejects.toThrow("Unauthorized");
+  });
+
   it.each(["tenant_rep", "mgmt_rep"] as const)("ties a %s to its own building", async (role) => {
     const building = await createBuilding();
     const admin = await createAdmin(role, building.id, { name: "Sam" });
@@ -79,6 +93,67 @@ describe("getSession", () => {
 
     await signInAsAdmin(admin, building.id);
     expect(await getSession()).toMatchObject({ role: "system_admin", buildingId: building.id });
+  });
+});
+
+describe("getRegisteringUnit", () => {
+  it("gives the registration flow a unit that has not registered yet", async () => {
+    const building = await createBuilding();
+    const unit = await createUnit(building.id, { label: "2C", isRegistered: false });
+    await signInAsUnit(unit);
+
+    expect(await getRegisteringUnit()).toEqual({ unitId: unit.id, unitLabel: "2C", isRegistered: false });
+  });
+
+  it("says so when the unit has already registered", async () => {
+    const building = await createBuilding();
+    await signInAsUnit(await createUnit(building.id));
+
+    expect(await getRegisteringUnit()).toMatchObject({ isRegistered: true });
+  });
+
+  it("is null without a session, for an admin, and once the session has expired", async () => {
+    const building = await createBuilding();
+    expect(await getRegisteringUnit()).toBeNull();
+
+    await signInAsAdmin(await createAdmin("tenant_rep", building.id));
+    expect(await getRegisteringUnit()).toBeNull();
+
+    const token = await signInAsUnit(await createUnit(building.id, { isRegistered: false }));
+    await prisma.session.update({ where: { token }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect(await getRegisteringUnit()).toBeNull();
+  });
+});
+
+describe("expired sessions", () => {
+  const expire = (token: string) =>
+    prisma.session.update({ where: { token }, data: { expiresAt: new Date(Date.now() - 1000) } });
+
+  it("are deleted by deleteExpiredSessions, which leaves live ones alone", async () => {
+    const building = await createBuilding();
+    const unit = await createUnit(building.id);
+    const expired = await createUnitSession(unit.id, building.id);
+    const live = await createUnitSession(unit.id, building.id);
+    await expire(expired);
+
+    expect(await deleteExpiredSessions()).toBe(1);
+
+    expect((await prisma.session.findMany()).map((session) => session.token)).toEqual([live]);
+  });
+
+  it.each(["a unit", "an admin"])("are deleted whenever %s signs in, whoever they belonged to", async (who) => {
+    const building = await createBuilding();
+    const unit = await createUnit(building.id);
+    const admin = await createAdmin("tenant_rep", building.id);
+    const live = await createUnitSession(unit.id, building.id);
+    await expire(await createUnitSession(unit.id, building.id));
+    await expire(await createAdminSession(admin.id, building.id));
+
+    const fresh =
+      who === "a unit" ? await createUnitSession(unit.id, building.id) : await createAdminSession(admin.id, building.id);
+
+    const tokens = (await prisma.session.findMany()).map((session) => session.token);
+    expect(tokens.sort()).toEqual([live, fresh].sort());
   });
 });
 

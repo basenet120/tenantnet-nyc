@@ -1,0 +1,30 @@
+// Stands in for after() from next/server, which only works inside a real request. A route
+// hands it work to do once the response has been sent; here the work waits until the test
+// asks for it, so a test can look at what was true when the response went out.
+//
+// A test file that calls such a route starts with:
+//
+//   vi.mock("next/server", async (original) => ({
+//     ...(await original<typeof import("next/server")>()),
+//     after: (await import("./helpers/after-response")).after,
+//   }));
+//
+// and empties the queue before each test: beforeEach(forgetAfterResponse).
+const waiting: (() => unknown)[] = [];
+
+export function after(task: () => unknown) {
+  waiting.push(task);
+}
+
+/** How much work is waiting for the response to be sent. */
+export const afterResponseTasks = () => waiting.length;
+
+/** Does the waiting work, as Next.js does once the response has been sent. */
+export async function runAfterResponse() {
+  while (waiting.length > 0) await waiting.shift()!();
+}
+
+/** Drops work left over from an earlier test. */
+export function forgetAfterResponse() {
+  waiting.length = 0;
+}

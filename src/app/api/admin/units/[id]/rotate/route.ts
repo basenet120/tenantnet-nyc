@@ -28,11 +28,30 @@ export async function POST(
 
   const newToken = randomBytes(16).toString("hex");
 
+  // A new code is for whoever lives in the unit now. The account the last tenant made goes
+  // with the old code: their sessions, their username, address and password, any reset link
+  // already sent to them, and their preferences. The unit's posts and comments stay.
   await prisma.$transaction(async (tx) => {
     await tx.session.deleteMany({ where: { unitId: id } });
+    await tx.passwordResetToken.deleteMany({ where: { unitId: id } });
     await tx.unit.update({
       where: { id },
-      data: { qrToken: newToken, qrTokenCreatedAt: new Date() },
+      data: {
+        qrToken: newToken,
+        qrTokenCreatedAt: new Date(),
+        isRegistered: false,
+        firstName: null,
+        lastName: null,
+        email: null,
+        username: null,
+        passwordHash: null,
+        phone: null,
+        language: "en",
+        notifyNewPosts: true,
+        notifyComments: true,
+        notifyStatusChange: true,
+        notifyBulletins: true,
+      },
     });
   });
 

@@ -143,6 +143,12 @@ export default function LoginPage() {
           </button>
         </form>
 
+        <p className="mt-5 text-center text-sm">
+          <Link href="/auth/forgot-password" style={{ color: "var(--color-terracotta-light)" }}>
+            {t("login_forgot_password")}
+          </Link>
+        </p>
+
         {/* Footer link */}
         <div
           className="mt-8 pt-6 text-center text-sm"
