@@ -89,7 +89,7 @@ function SendReportForm() {
             <p className="font-display text-lg uppercase text-[var(--color-sage)]">{t("report_sent_title")}</p>
             <p className="text-sm text-[var(--color-text-secondary)] mt-2">
               Your report was sent to <strong className="text-offwhite">{getRecipientEmail()}</strong>.
-              {" "}{t("report_sent_desc")}
+              {" "}{t("report_sent_copies")}
             </p>
             <div className="mt-6 flex flex-wrap gap-3 justify-center">
               {reportId && (
@@ -207,8 +207,14 @@ function SendReportForm() {
 
           <div className="border-2 border-[var(--color-border)] bg-[var(--color-charcoal-light)] p-4">
             <p className="text-xs text-[var(--color-text-secondary)]">
-              <strong className="text-offwhite">{t("report_how")}</strong> {t("report_how_desc")}
+              <strong className="text-offwhite">{t("report_how")}</strong> {t("report_how_copies")}
             </p>
+          </div>
+
+          {/* Said before the report is sent: the sender decides knowing that it is tracked. */}
+          <div className="border-2 border-[var(--color-amber)] bg-[var(--color-charcoal-light)] p-4" role="note">
+            <p className="text-sm font-semibold text-offwhite">{t("report_tracked_title")}</p>
+            <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{t("report_tracked_desc")}</p>
           </div>
 
           <button

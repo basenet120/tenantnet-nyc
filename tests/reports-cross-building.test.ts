@@ -43,7 +43,10 @@ async function twoBuildingsWithReports() {
     status: "replied",
   });
   const change = await prisma.reportStatusChange.create({ data: { reportId: report.id, from: "sent", to: "replied", markedBy: "unit" } });
-  f.other.ids.push(thread.id, report.id, change.id);
+  // What the tracking keeps of it: a wrapped link and the fact that it was followed.
+  const link = await prisma.reportLink.create({ data: { reportId: report.id, tokenHash: "otherside-token-hash", url: "https://otherside.example.test/photos" } });
+  const event = await prisma.emailEvent.create({ data: { reportId: report.id, kind: "click", linkId: link.id, agentClass: "browser", region: "US-NY" } });
+  f.other.ids.push(thread.id, report.id, change.id, link.id, event.id);
 
   return { ...f, home: { ...f.home, report: homeReport, thread: homeThread }, other: { ...f.other, report, thread } };
 }

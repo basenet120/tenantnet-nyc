@@ -23,6 +23,10 @@ export type ReportViewer =
 
 const NO_REPORTS: Prisma.ReportWhereInput = { id: { in: [] } };
 
+// The class of a scanner or a link preview (AgentClass in report-tracking.ts). Its requests
+// are kept and shown, and never counted as someone opening the email.
+const AUTOMATED = "automated";
+
 /** The tenant side's admins. Any other role, and one added later until it is added here, is not. */
 function onTenantSide(viewer: ReportViewer): boolean {
   return viewer.type === "admin" && (viewer.role === "tenant_rep" || viewer.role === "system_admin");
@@ -72,13 +76,24 @@ export type ReportSummary = {
 export type TimelineEntry =
   | { kind: "sent"; at: Date }
   /** Marked by hand. `by` is "unit" for the sender's household, or the admin's role. */
-  | { kind: "status"; at: Date; from: ReportStatus; to: ReportStatus; by: string };
+  | { kind: "status"; at: Date; from: ReportStatus; to: ReportStatus; by: string }
+  /** The tracking image in the recipient's copy was loaded. `agent` is an AgentClass. */
+  | { kind: "open"; at: Date; region: string | null; agent: string }
+  /** A link in the recipient's copy was followed: `url` is where it led. */
+  | { kind: "click"; at: Date; region: string | null; agent: string; url: string };
 
 export type ReportView = ReportSummary & {
   message: string;
   /** Who was sent a copy. */
   copies: { sender: boolean; tenantRep: boolean };
+  /** Whether the recipient's copy carried a tracking image. */
+  tracked: boolean;
   timeline: TimelineEntry[];
+  /**
+   * The opens and followed links that were not a machine's (a scanner, a link preview).
+   * Even these show that the email was loaded, not who read it: see AgentClass.
+   */
+  opens: { count: number; first: Date | null; last: Date | null; clicks: number };
 };
 
 const SUMMARY = {
@@ -150,7 +165,13 @@ export async function readReport(viewer: ReportViewer, id: string): Promise<Repo
       message: true,
       copyToSender: true,
       copyToTenantRep: true,
+      openTokenHash: true,
       statusChanges: { select: { createdAt: true, from: true, to: true, markedBy: true } },
+      // Neither a token nor its hash leaves this function: only where a followed link led.
+      events: {
+        orderBy: { createdAt: "asc" },
+        select: { createdAt: true, kind: true, region: true, agentClass: true, link: { select: { url: true } } },
+      },
     },
   });
   if (!report) return null;
@@ -160,8 +181,15 @@ export async function readReport(viewer: ReportViewer, id: string): Promise<Repo
   const timeline: TimelineEntry[] = [
     { kind: "sent", at: report.createdAt },
     ...report.statusChanges.map((change) => ({ kind: "status" as const, at: change.createdAt, from: change.from, to: change.to, by: change.markedBy })),
+    ...report.events.map((event): TimelineEntry => {
+      const asked = { at: event.createdAt, region: event.region, agent: event.agentClass };
+      return event.kind === "click" && event.link ? { kind: "click", ...asked, url: event.link.url } : { kind: "open", ...asked };
+    }),
   ];
   timeline.sort((a, b) => a.at.getTime() - b.at.getTime());
+
+  const byPeople = report.events.filter((event) => event.agentClass !== AUTOMATED);
+  const opened = byPeople.filter((event) => event.kind === "open");
 
   return {
     id: report.id,
@@ -173,7 +201,14 @@ export async function readReport(viewer: ReportViewer, id: string): Promise<Repo
     thread: thread ?? null,
     message: report.message,
     copies: { sender: report.copyToSender, tenantRep: report.copyToTenantRep },
+    tracked: report.openTokenHash !== null,
     timeline,
+    opens: {
+      count: opened.length,
+      first: opened.at(0)?.createdAt ?? null,
+      last: opened.at(-1)?.createdAt ?? null,
+      clicks: byPeople.length - opened.length,
+    },
   };
 }
 
@@ -208,8 +243,10 @@ export async function markReport(session: Session, id: string, asked: MarkableSt
     });
     if (!report) return null;
 
-    // "sent" takes a mark back: the report is waiting for an answer again.
-    const to: ReportStatus = asked;
+    // "sent" takes a mark back: the report is waiting for an answer again, as "opened" if
+    // the tracking has seen the recipient's copy loaded by something other than a machine.
+    const seen = asked === "sent" ? await tx.emailEvent.count({ where: { reportId: id, agentClass: { not: AUTOMATED } } }) : 0;
+    const to: ReportStatus = seen > 0 ? "opened" : asked;
     if (report.status === to) return to;
 
     await tx.report.update({ where: { id }, data: { status: to } });

@@ -5,7 +5,7 @@ import { ReportStatusControl } from "@/components/report-status-control";
 import { newYorkTime } from "@/lib/audit-log";
 import { getSession, signedOutPath } from "@/lib/auth";
 import { getAppStrings } from "@/lib/get-app-strings";
-import { roleText, senderText } from "@/lib/report-wording";
+import { agentText, roleText, senderText } from "@/lib/report-wording";
 import { readReport } from "@/lib/reports";
 
 /**
@@ -74,6 +74,25 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
 
         <ReportStatusControl reportId={report.id} status={report.status} />
 
+        {report.tracked && (
+          <section className="mt-10">
+            <h2 className="section-label">{t("report_tracking_title")}</h2>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm text-offwhite">
+              <dt className="text-[var(--color-text-secondary)]">{t("report_tracking_opens")}</dt>
+              <dd>{report.opens.count}</dd>
+              <dt className="text-[var(--color-text-secondary)]">{t("report_tracking_first")}</dt>
+              <dd>{report.opens.first ? newYorkTime(report.opens.first, lang) : t("report_tracking_never")}</dd>
+              <dt className="text-[var(--color-text-secondary)]">{t("report_tracking_last")}</dt>
+              <dd>{report.opens.last ? newYorkTime(report.opens.last, lang) : t("report_tracking_never")}</dd>
+              <dt className="text-[var(--color-text-secondary)]">{t("report_tracking_clicks")}</dt>
+              <dd>{report.opens.clicks}</dd>
+            </dl>
+            <p className="mt-4 border-2 border-[var(--color-border)] bg-[var(--color-charcoal-light)] p-4 text-xs text-[var(--color-text-secondary)]">
+              {t("report_tracking_note")}
+            </p>
+          </section>
+        )}
+
         <section className="mt-10">
           <h2 className="section-label">{t("report_timeline")}</h2>
           <p className="text-xs text-[var(--color-text-secondary)] mb-4">{t("audit_times")}</p>
@@ -90,6 +109,17 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                     <span className="font-semibold">{t("report_timeline_marked")}</span>
                     <ReportStatusBadge status={entry.to} t={t} />
                   </p>
+                )}
+                {(entry.kind === "open" || entry.kind === "click") && (
+                  <>
+                    <p className="mt-1 text-sm font-semibold text-offwhite">{entry.kind === "open" ? t("report_timeline_open") : t("report_timeline_click")}</p>
+                    {entry.kind === "click" && <p className="mt-1 text-xs break-all text-[var(--color-text-secondary)]" dir="ltr">{entry.url}</p>}
+                    <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                      {agentText(entry.agent, t)}
+                      <span aria-hidden="true"> · </span>
+                      {entry.region ? `${t("report_region")}: ${entry.region}` : t("report_region_unknown")}
+                    </p>
+                  </>
                 )}
               </li>
             ))}
