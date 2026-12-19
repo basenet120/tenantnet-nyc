@@ -4,7 +4,10 @@ import { FROM_ADDRESS, escapeHtml, resend, wrapHtml } from "./email";
 import { hashPassword } from "./passwords";
 import { getSiteUrl } from "./site-url";
 
-/** How long a reset link works. */
+/**
+ * How long a reset link works. The email below and the interface strings (forgot_sent_desc
+ * and reset_invalid_link in src/i18n/app.en.json) say "1 hour": change them together.
+ */
 export const PASSWORD_RESET_MINUTES = 60;
 
 type Account = { unitId: string } | { adminId: string };
