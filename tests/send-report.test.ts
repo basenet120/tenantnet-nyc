@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import DashboardPage from "@/app/dashboard/page";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
+import { ACCEPTED, REFUSED } from "./helpers/outbox";
 import { pageText } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
@@ -12,6 +13,11 @@ vi.mock("resend", () => ({
     emails = { send };
   },
 }));
+
+// Resend takes every email unless a test says otherwise.
+beforeEach(() => {
+  send.mockResolvedValue(ACCEPTED);
+});
 
 /**
  * The route reads RESEND_API_KEY when it is first loaded, so it is loaded again for each
@@ -76,6 +82,47 @@ describe("POST /api/send-report", () => {
     expect(html).toContain("Sent by &lt;b&gt;Ada&lt;/b&gt; O&#39;Brien (Unit 3B)");
     expect(html).toContain("&lt;i&gt;tenant&lt;/i&gt;@example.test");
     for (const markup of ["<script", "<a href", "<b>", "<i>", "<Friends>", "<Street>"]) expect(html).not.toContain(markup);
+  });
+
+  it("quotes the building's name in the From header, so its punctuation stays part of the name", async () => {
+    const sendReport = await sendReportRoute();
+    const { tenant } = await buildingWithTenant({ name: 'Smith, Jones & Co <rent@example.test> "East"\r\nBcc: x@example.test' });
+    await signInAsUnit(tenant);
+
+    await sendReport(reportRequest());
+
+    expect(sent().from).toBe('"Smith, Jones & Co <rent@example.test> \\"East\\" Bcc: x@example.test via TENANTNET.NYC" <notifications@tenantnet.nyc>');
+  });
+
+  it("leaves an ordinary building name as it has always been sent, from the building's reply address when it has one", async () => {
+    const sendReport = await sendReportRoute();
+    const { tenant } = await buildingWithTenant({ name: "449 West 125th Street", replyEmail: "449w125@example.test" });
+    await signInAsUnit(tenant);
+
+    await sendReport(reportRequest());
+
+    expect(sent().from).toBe("449 West 125th Street via TENANTNET.NYC <449w125@example.test>");
+  });
+
+  it("says the report was not sent when Resend refuses it, which it does by returning an error", async () => {
+    const sendReport = await sendReportRoute();
+    const { tenant } = await buildingWithTenant();
+    await signInAsUnit(tenant);
+    send.mockResolvedValue(REFUSED);
+
+    const response = await sendReport(reportRequest());
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "Failed to send email" });
+  });
+
+  it("says the report was not sent when Resend cannot be reached", async () => {
+    const sendReport = await sendReportRoute();
+    const { tenant } = await buildingWithTenant();
+    await signInAsUnit(tenant);
+    send.mockRejectedValue(new Error("network down"));
+
+    expect((await sendReport(reportRequest())).status).toBe(500);
   });
 
   it("escapes an admin sender's name too", async () => {

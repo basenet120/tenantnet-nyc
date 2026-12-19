@@ -16,6 +16,16 @@ const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 
+/**
+ * A name for the front of a From header. One that holds a character with a meaning there (a
+ * comma, an angle bracket, a quote) is quoted, so that it stays part of the name instead of
+ * starting another address. Any other name is sent as it is.
+ */
+function displayName(name: string): string {
+  const oneLine = name.replace(/[\r\n]+/g, " ");
+  return /[()<>[\]:;@\\,"]/.test(oneLine) ? `"${oneLine.replace(/["\\]/g, "\\$&")}"` : oneLine;
+}
+
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session || (session.type !== "unit" && session.type !== "admin")) {
@@ -85,9 +95,7 @@ export async function POST(request: Request) {
   });
 
   const replyTo = tenantRep?.email ?? (session.type === "admin" ? session.email : undefined);
-  const fromAddress = building.replyEmail
-    ? `${building.name} via TENANTNET.NYC <${building.replyEmail}>`
-    : `${building.name} via TENANTNET.NYC <notifications@tenantnet.nyc>`;
+  const fromAddress = `${displayName(`${building.name} via TENANTNET.NYC`)} <${building.replyEmail ?? "notifications@tenantnet.nyc"}>`;
 
   // Identify the sender and their email (to CC them on the outgoing report)
   let senderLabel: string;
@@ -126,7 +134,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    await resend.emails.send({
+    // Resend reports a refusal by returning an error, not by throwing.
+    const { error } = await resend.emails.send({
       from: fromAddress,
       to: to.trim(),
       cc: ccList.length > 0 ? ccList : undefined,
@@ -156,6 +165,11 @@ export async function POST(request: Request) {
 </body>
 </html>`.trim(),
     });
+
+    if (error) {
+      console.error(`[email] Resend refused a report: ${error.name}: ${error.message}`);
+      return NextResponse.json({ error: "Failed to send email" }, { status: 502 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {
