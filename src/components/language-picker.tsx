@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useBrowserValue } from "@/lib/use-browser-value";
 
 const LANGUAGES = [
   { code: "en", native: "English" },
@@ -20,15 +21,11 @@ const LANGUAGES = [
 const RTL_LANGS = ["yi", "ar"];
 
 export function LanguagePicker({ currentLang }: { currentLang?: string }) {
-  const [lang, setLang] = useState(currentLang ?? "en");
+  const [chosenLang, setChosenLang] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
-
-  useEffect(() => {
-    if (!currentLang) {
-      const match = document.cookie.match(/tn_lang=([a-z]{2})/);
-      if (match?.[1]) setLang(match[1]);
-    }
-  }, [currentLang]);
+  // A page that does not pass the language leaves it to the cookie.
+  const cookieLang = useBrowserValue(() => document.cookie.match(/tn_lang=([a-z]{2})/)?.[1] ?? null, null);
+  const lang = chosenLang ?? currentLang ?? cookieLang ?? "en";
 
   async function switchLang(code: string) {
     if (code === lang) return;
@@ -39,7 +36,7 @@ export function LanguagePicker({ currentLang }: { currentLang?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lang: code }),
       });
-      setLang(code);
+      setChosenLang(code);
       document.documentElement.setAttribute("dir", RTL_LANGS.includes(code) ? "rtl" : "ltr");
       document.documentElement.setAttribute("lang", code);
       window.location.reload();

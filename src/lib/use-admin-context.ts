@@ -1,18 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useBrowserValue } from "./use-browser-value";
+
+// The admin layout writes both attributes on the element that wraps every admin page.
+const adminAttribute = (name: string) => document.querySelector("[data-admin-role]")?.getAttribute(name) ?? null;
 
 export function useAdminContext() {
-  const [role, setRole] = useState("tenant_rep");
-  const [buildingName, setBuildingName] = useState("");
-
-  useEffect(() => {
-    const el = document.querySelector("[data-admin-role]");
-    if (el) {
-      setRole(el.getAttribute("data-admin-role") ?? "tenant_rep");
-      setBuildingName(el.getAttribute("data-admin-building") ?? "");
-    }
-  }, []);
+  const role = useBrowserValue(() => adminAttribute("data-admin-role"), null) ?? "tenant_rep";
+  const buildingName = useBrowserValue(() => adminAttribute("data-admin-building"), null);
 
   return { role, buildingName: buildingName || undefined };
 }

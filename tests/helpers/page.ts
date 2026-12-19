@@ -1,4 +1,5 @@
 import { expect, vi } from "vitest";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 
 // Pages are async Server Components. Vitest cannot render them, but it can call them:
@@ -37,13 +38,8 @@ export function elementsNamed(node: unknown, name: string): Record<string, unkno
   return [...own, ...Object.values(node.props).flatMap((value) => elementsNamed(value, name))];
 }
 
-/**
- * Runs `page` and returns, as JSON text, every row it read from the posts, comments and
- * units tables (with whatever was loaded alongside). Shows what reached the server's
- * memory, whether or not the page went on to display it.
- */
-export async function postRowsReadBy(page: () => Promise<unknown>): Promise<string> {
-  const reads = [prisma.post, prisma.comment, prisma.unit].flatMap((model) => [
+async function rowsRead(models: unknown[], page: () => Promise<unknown>): Promise<string> {
+  const reads = models.flatMap((model) => [
     vi.spyOn(model as typeof prisma.post, "findMany"),
     vi.spyOn(model as typeof prisma.post, "findFirst"),
     vi.spyOn(model as typeof prisma.post, "findUnique"),
@@ -56,3 +52,17 @@ export async function postRowsReadBy(page: () => Promise<unknown>): Promise<stri
     reads.forEach((read) => read.mockRestore());
   }
 }
+
+/**
+ * Runs `page` and returns, as JSON text, every row it read from the posts, comments and
+ * units tables (with whatever was loaded alongside). Shows what reached the server's
+ * memory, whether or not the page went on to display it.
+ */
+export const postRowsReadBy = (page: () => Promise<unknown>) => rowsRead([prisma.post, prisma.comment, prisma.unit], page);
+
+/** The same for every table: all the rows `page` read, the caller's own session included. */
+export const rowsReadBy = (page: () => Promise<unknown>) =>
+  rowsRead(
+    Object.values(Prisma.ModelName).map((name) => prisma[(name[0].toLowerCase() + name.slice(1)) as Uncapitalize<typeof name>]),
+    page,
+  );

@@ -5,19 +5,20 @@ import { prisma } from "@/lib/db";
 import { PostCard } from "@/components/post-card";
 import { PostStatus } from "@/generated/prisma/client";
 import { postVisibilityWhere } from "@/lib/post-filters";
-import { getAppStrings } from "@/lib/get-app-strings";
+import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 
 const STATUS_OPTIONS = ["all", "reported", "acknowledged", "fixed", "unresolved"] as const;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function roleText(role: string, t: (key: any) => string) {
+type Translate = (key: keyof AppStrings) => string;
+
+function roleText(role: string, t: Translate) {
   if (role === "system_admin") return t("role_system_admin");
   if (role === "tenant_rep") return t("role_tenant_rep");
   if (role === "mgmt_rep") return t("role_mgmt_rep");
   return t("role_admin");
 }
 
-function authorLabel(post: { admin: { email: string; role: string; name: string | null } | null; unit: { label: string } | null }, t: (key: any) => string) {
+function authorLabel(post: { admin: { email: string; role: string; name: string | null } | null; unit: { label: string } | null }, t: Translate) {
   if (post.admin) {
     const role = roleText(post.admin.role, t);
     return post.admin.name ? `${post.admin.name} (${role})` : role;
@@ -26,7 +27,7 @@ function authorLabel(post: { admin: { email: string; role: string; name: string 
   return t("post_unknown_author");
 }
 
-function roleBadgeLabel(session: NonNullable<Awaited<ReturnType<typeof getSession>>>, t: (key: any) => string) {
+function roleBadgeLabel(session: NonNullable<Awaited<ReturnType<typeof getSession>>>, t: Translate) {
   if (session.type === "unit") return `${t("common_unit")} ${session.unitLabel}`;
   return roleText(session.role, t);
 }

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import QRCode from "qrcode";
 import AdminNav from "@/components/admin-nav";
 import { useAdminContext } from "@/lib/use-admin-context";
+import { useBrowserValue } from "@/lib/use-browser-value";
 import { useAdminI18n } from "@/components/admin-i18n-provider";
 import type { AdminStrings } from "@/lib/get-admin-strings";
 import {
@@ -103,7 +104,13 @@ export default function AdminUnitsPage() {
   const [loading, setLoading] = useState(true);
   const [qrImages, setQrImages] = useState<Record<string, string>>({});
   const [confirmUnit, setConfirmUnit] = useState<UnitData | null>(null);
-  const [density, setDensity] = useState<Density>("comfortable");
+  const [chosenDensity, setChosenDensity] = useState<Density | null>(null);
+  // The density picked on an earlier visit, until another is picked on this one.
+  const savedDensity = useBrowserValue(() => {
+    const saved = localStorage.getItem(DENSITY_KEY);
+    return saved === "compact" || saved === "comfortable" || saved === "expanded" ? saved : null;
+  }, null);
+  const density = chosenDensity ?? savedDensity ?? "comfortable";
 
   useEffect(() => {
     fetch("/api/admin/units")
@@ -112,14 +119,10 @@ export default function AdminUnitsPage() {
         setUnits(data);
         setLoading(false);
       });
-    const saved = typeof window !== "undefined" ? localStorage.getItem(DENSITY_KEY) : null;
-    if (saved === "compact" || saved === "comfortable" || saved === "expanded") {
-      setDensity(saved);
-    }
   }, []);
 
   function changeDensity(d: Density) {
-    setDensity(d);
+    setChosenDensity(d);
     if (typeof window !== "undefined") localStorage.setItem(DENSITY_KEY, d);
   }
 
@@ -254,6 +257,7 @@ export default function AdminUnitsPage() {
                       {qrImages[unit.id] && (
                         <div className={`mt-${density === "compact" ? "2" : "4"} border-t-2 border-[var(--color-border)] pt-${density === "compact" ? "2" : "4"}`}>
                           <div className="bg-offwhite p-2 inline-block">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- A data: URL drawn in this browser, which next/image does not optimize. */}
                             <img
                               src={qrImages[unit.id]}
                               alt={`QR code for ${unit.label}`}
