@@ -304,7 +304,9 @@ export async function translateUiStrings(
         sourceHash: hash,
       },
     },
-    update: {},
+    // A row is already there when it did not parse (or another request has just stored
+    // one): replace it, or a page that does not parse is translated again on every request.
+    update: { content: JSON.stringify(translated) },
     create: {
       lang: toLang,
       sourceType: "ui",

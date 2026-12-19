@@ -287,10 +287,11 @@ export async function sendTenantRepInvite(
   }
 }
 
-export async function sendBuildingSignupConfirmation(
-  to: string,
-  address: string,
-) {
+/**
+ * Sent to an address typed into a public form, which may be anyone's. It therefore repeats
+ * nothing from the request: no text of a stranger's choosing goes out under this domain.
+ */
+export async function sendBuildingSignupConfirmation(to: string) {
   if (!resend) {
     console.warn("[email] RESEND_API_KEY not set — skipping signup confirmation");
     return;
@@ -300,13 +301,13 @@ export async function sendBuildingSignupConfirmation(
     await resend.emails.send({
       from: FROM_ADDRESS,
       to,
-      subject: `TENANTNET.NYC — We received your request for ${address}`,
+      subject: "TENANTNET.NYC — We received your request",
       html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           Request Received
         </h2>
         <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
-          Thanks for your interest in TENANTNET.NYC for <strong>${esc(address)}</strong>.
+          Thanks for your interest in bringing TENANTNET.NYC to your building.
         </p>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;line-height:1.6;">
           We've received your request and will review it shortly. If approved, we'll set up your building's private forum and send you login credentials.

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
+import { EMAIL_PATTERN } from "@/lib/constants";
 import { escapeHtml } from "@/lib/email";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
   }
 
   // Validate email
-  if (to.length > REPORT_LIMITS.to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())) {
+  if (to.length > REPORT_LIMITS.to || !EMAIL_PATTERN.test(to.trim())) {
     return NextResponse.json({ error: "Invalid recipient email" }, { status: 400 });
   }
 

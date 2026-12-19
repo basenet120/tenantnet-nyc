@@ -23,10 +23,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const formData = await request.formData();
-  const file = formData.get("file") as File | null;
+  const formData = await request.formData().catch(() => null);
+  const file = formData?.get("file");
 
-  if (!file) {
+  if (!(file instanceof File)) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
 

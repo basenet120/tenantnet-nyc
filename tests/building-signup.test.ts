@@ -27,7 +27,8 @@ describe("POST /api/building-signup", () => {
 
     expect(response.status).toBe(200);
     expect(await prisma.buildingSignup.findMany()).toMatchObject([{ ...SIGNUP, status: "pending" }]);
-    expect(sendBuildingSignupConfirmation.mock.calls).toEqual([["ada@example.test", "449 West 125th Street"]]);
+    // The confirmation is sent to an address nobody has verified, so it is given nothing the requester typed.
+    expect(sendBuildingSignupConfirmation.mock.calls).toEqual([["ada@example.test"]]);
   });
 
   it("needs only an address, a name and an email", async () => {
@@ -44,6 +45,9 @@ describe("POST /api/building-signup", () => {
     ["a name of 101 characters", { contactName: "n".repeat(101) }],
     ["an email of 321 characters", { contactEmail: `${"e".repeat(308)}@example.test` }],
     ["an email that is not an address", { contactEmail: "not-an-address" }],
+    ["an email with a display name around it", { contactEmail: "x<victim@example.test>" }],
+    ["two emails", { contactEmail: "one@example.test,two@example.test" }],
+    ["an email with a trailing dot", { contactEmail: "victim@example.test." }],
     ["a phone number of 31 characters", { contactPhone: "5".repeat(31) }],
     ["a zip code of 11 characters", { zip: "1".repeat(11) }],
     ["a message of 2,001 characters", { message: "m".repeat(2_001) }],
@@ -110,6 +114,16 @@ describe("POST /api/building-signup", () => {
 
     expect(blocked.status).toBe(429);
     expect(await prisma.buildingSignup.count()).toBe(3);
+    expect(sendBuildingSignupConfirmation).toHaveBeenCalledTimes(3);
+  });
+
+  it("counts the +tag spellings of one inbox as one person", async () => {
+    for (const contactEmail of ["inbox+1@example.test", "inbox+2@example.test", "Inbox+three@Example.test"]) {
+      expect((await signUp(signupRequest({ contactEmail }))).status).toBe(200);
+    }
+
+    expect((await signUp(signupRequest({ contactEmail: "inbox@example.test" }))).status).toBe(429);
+    expect((await signUp(signupRequest({ contactEmail: "inbox+4@example.test" }))).status).toBe(429);
     expect(sendBuildingSignupConfirmation).toHaveBeenCalledTimes(3);
   });
 });

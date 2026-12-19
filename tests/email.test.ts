@@ -49,7 +49,7 @@ const TEMPLATES: [name: keyof Email, call: (email: Email) => Promise<void>, fiel
   ],
   ["sendMgmtRepInvite", (email) => email.sendMgmtRepInvite("to@example.test", hostile("buildingName"), hostile("tempPassword")), ["buildingName", "tempPassword"]],
   ["sendTenantRepInvite", (email) => email.sendTenantRepInvite(hostile("to"), hostile("buildingName"), hostile("tempPassword")), ["to", "buildingName", "tempPassword"]],
-  ["sendBuildingSignupConfirmation", (email) => email.sendBuildingSignupConfirmation("to@example.test", hostile("address")), ["address"]],
+  ["sendBuildingSignupConfirmation", (email) => email.sendBuildingSignupConfirmation("to@example.test"), []],
   ["sendPostForwardEmail", (email) => email.sendPostForwardEmail("to@example.test", hostile("postTitle"), hostile("sectionName"), "building-id"), ["postTitle", "sectionName"]],
   [
     "sendWeeklyDigest",
@@ -83,6 +83,16 @@ describe("email templates", () => {
     await email.sendWelcomeEmail("to@example.test", "O'Brien & Sons", "3B");
 
     expect(sent().subject).toBe("Welcome to TENANTNET.NYC, O'Brien & Sons!");
+  });
+
+  it("send a signup confirmation that repeats nothing the requester typed", async () => {
+    const email = await emailWithKey();
+
+    // The form is open to anyone and the recipient is unverified: the function takes no text to repeat.
+    expect(email.sendBuildingSignupConfirmation).toHaveLength(1);
+    await email.sendBuildingSignupConfirmation("to@example.test");
+
+    expect(sent().subject).toBe("TENANTNET.NYC — We received your request");
   });
 
   it("leave ordinary values as they are", async () => {

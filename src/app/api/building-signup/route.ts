@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Borough } from "@/generated/prisma/client";
+import { EMAIL_PATTERN } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { sendBuildingSignupConfirmation } from "@/lib/email";
 import { enforceRateLimit, enforceRateLimitFor } from "@/lib/rate-limit";
@@ -26,6 +27,9 @@ const tooManyRequests = (retryAfterSeconds: number) =>
     { error: "Too many requests. Please try again later." },
     { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
   );
+
+/** One name for the spellings of one inbox: letter case, and a "+tag" before the @. */
+const inbox = (email: string) => email.toLowerCase().replace(/\+[^@]*(?=@)/, "");
 
 /** The value trimmed, "" if it was left out, or null if it is not text of at most `max` characters. */
 function text(value: unknown, max: number): string | null {
@@ -58,7 +62,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+  if (!EMAIL_PATTERN.test(contactEmail)) {
     return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
   }
 
@@ -72,7 +76,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid number of units" }, { status: 400 });
   }
 
-  const limitedForAddress = enforceRateLimitFor(contactEmail.toLowerCase(), "building-signup:confirmation", CONFIRMATION_RATE_LIMIT);
+  const limitedForAddress = enforceRateLimitFor(inbox(contactEmail), "building-signup:confirmation", CONFIRMATION_RATE_LIMIT);
   if (limitedForAddress) return tooManyRequests(limitedForAddress.retryAfterSeconds);
 
   const signup = await prisma.buildingSignup.create({
@@ -88,8 +92,9 @@ export async function POST(request: Request) {
     },
   });
 
-  // Send confirmation email (fire-and-forget)
-  sendBuildingSignupConfirmation(contactEmail, address);
+  // Send confirmation email (fire-and-forget). Nobody has verified this address, so the
+  // email carries nothing from the request.
+  sendBuildingSignupConfirmation(contactEmail);
 
   return NextResponse.json({ id: signup.id });
 }

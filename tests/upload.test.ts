@@ -32,6 +32,19 @@ describe("POST /api/upload", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
+  it("refuses a body that is not a form with a file in it", async () => {
+    await signInAsUnit(await createUnit((await createBuilding()).id));
+    const json = new NextRequest("http://localhost:3000/api/upload", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ file: "photo.png" }),
+    });
+
+    expect((await upload(json)).status).toBe(400);
+    expect((await upload(new NextRequest("http://localhost:3000/api/upload", { method: "POST" }))).status).toBe(400);
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it("stores the image under uploads/ at an address nobody can guess, which a post then accepts", async () => {
     await signInAsUnit(await createUnit((await createBuilding()).id));
 

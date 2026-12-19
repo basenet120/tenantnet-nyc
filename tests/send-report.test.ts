@@ -94,6 +94,8 @@ describe("POST /api/send-report", () => {
     ["a recipient of 321 characters", { to: `${"a".repeat(308)}@example.test` }],
     ["a recipient that is not an address", { to: "not-an-address" }],
     ["two recipients", { to: "one@example.test, two@example.test" }],
+    ["two recipients without a space", { to: "one@example.test,two@example.test" }],
+    ["a recipient with a display name around it", { to: "x<victim@example.test>" }],
     ["a subject that is not text", { subject: { text: "x" } }],
     ["a message that is not text", { message: ["x"] }],
     ["a blank message", { message: "   " }],
