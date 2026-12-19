@@ -119,9 +119,11 @@ export default async function DashboardPage() {
             ) : (
               <span className="badge badge-terracotta">{t("common_unit")} {session.unitLabel}</span>
             )}
-            <Link href="/send-report" className="btn btn-outline btn-sm no-underline">
-              {t("dashboard_send_report")}
-            </Link>
+            {!isMgmtRep && (
+              <Link href="/send-report" className="btn btn-outline btn-sm no-underline">
+                {t("dashboard_send_report")}
+              </Link>
+            )}
             {!isMgmtRep && (
               <Link href="/new-post" className="btn btn-primary btn-sm no-underline">
                 {t("dashboard_new_post")}
