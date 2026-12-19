@@ -71,12 +71,12 @@ export function wrapLinks(text: string): { html: string; links: WrappedLink[] } 
   return { html: html + escapeHtml(text.slice(from)), links: [...links.values()] };
 }
 
-/** `text` as an http or https address in the form a Location header can carry, or null. */
+/**
+ * `text`, which wrapLinks() found to start with http:// or https://, as an address in the
+ * form a Location header can carry. Null if it is not one, or is too long to be worth storing.
+ */
 function webAddress(text: string): string | null {
-  if (text.length > URL_LIMIT || !URL.canParse(text)) return null;
-  const url = new URL(text);
-  if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.hostname) return null;
-  return url.href;
+  return text.length <= URL_LIMIT && URL.canParse(text) ? new URL(text).href : null;
 }
 
 // ─── Who asked ───────────────────────────────────────────

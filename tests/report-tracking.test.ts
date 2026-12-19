@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { inspect } from "node:util";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PATCH as markRoute } from "@/app/api/reports/[id]/route";
 import { GET as linkRoute } from "@/app/r/l/[token]/route";
@@ -107,13 +108,33 @@ describe("GET /r/o/[token]", () => {
     await open(f.openToken, { ip: "203.0.113.77", agent: `${CHROME} SecretBrowser/9`, headers: { "x-real-ip": "203.0.113.77", "x-vercel-forwarded-for": "203.0.113.77" } });
 
     const changes = JSON.stringify(rowsChanged(before, await everyRow()));
-    const logged = JSON.stringify(logs.flatMap((log) => log.mock.calls));
+    const logged = inspect(logs.flatMap((log) => log.mock.calls), { depth: 6 });
     expect(changes).toContain(f.report.id);
     for (const identifying of ["203.0.113.77", "203.0.113", "SecretBrowser", "Chrome/131", "Mozilla"]) {
       expect(changes).not.toContain(identifying);
       expect(logged).not.toContain(identifying);
     }
     expect(await events()).toMatchObject([{ agentClass: "browser", region: null }]);
+  });
+
+  it("answers the same when the event cannot be recorded, and logs nothing of the request", async () => {
+    const f = await trackedReport();
+    const real = await answer(await open(f.openToken));
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(prisma, "$transaction").mockRejectedValue(new Error(`the database is gone (${f.openToken})`));
+
+    const failed = await answer(await open(f.openToken, { ip: "203.0.113.77" }));
+    const followed = await follow(f.linkToken, { ip: "203.0.113.77" });
+
+    expect(failed).toEqual(real);
+    expect(followed.headers.get("location")).toBe(STORED_URL);
+    // inspect(), not JSON: an Error that was logged has to be read with its message.
+    const logged = inspect(errors.mock.calls, { depth: 6 });
+    expect(errors).toHaveBeenCalledTimes(2);
+    expect(logged).toContain("[tracking]");
+    for (const secret of [f.openToken, f.linkToken, trackingTokenHash(f.openToken), trackingTokenHash(f.linkToken), "203.0.113.77", "Mozilla"]) {
+      expect(logged).not.toContain(secret);
+    }
   });
 
   it("takes the region from the platform's headers, a country and a state and nothing finer, and only on the platform", async () => {
