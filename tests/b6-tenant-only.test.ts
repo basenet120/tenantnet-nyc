@@ -240,6 +240,17 @@ describe("a management rep, in a building with a tenant-only section", () => {
     }
   });
 
+  it("is not given the place of a section in the building's order, where a gap would show that one is missing", async () => {
+    const w = await buildingWithTenantOnlySection();
+    // Three sections in order: management reads the first and the third.
+    await createPost(await createSection(w.building.id, { slug: "community", sortOrder: 3 }), { unitId: w.author.id });
+    await w.signInAs.mgmtRep();
+
+    const answers = [await (await listSections()).text(), await (await adminPosts()).text(), await (await adminUnits()).text()];
+
+    for (const text of answers) expect(text).not.toMatch(/sortOrder|sort_order/);
+  });
+
   it("cannot comment on a post in it, and is answered as for a post that does not exist", async () => {
     const w = await buildingWithTenantOnlySection();
     await w.signInAs.mgmtRep();

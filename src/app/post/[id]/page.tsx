@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { CommentForm } from "@/components/comment-form";
 import { DraftActions } from "@/components/draft-actions";
 import { ModerationToolbar } from "@/components/moderation-toolbar";
+import { TenantOnlyNotice } from "@/components/tenant-only-notice";
 import { TranslatedText } from "@/components/translated-text";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 import { postVisibilityWhere } from "@/lib/post-filters";
@@ -101,8 +102,6 @@ export default async function PostPage({
           <h1 className="font-display text-lg uppercase tracking-tight text-offwhite flex-1">
             {post.section.name}
           </h1>
-          {/* Whoever writes a comment here is told that management cannot read it. */}
-          {post.section.tenantOnly && <span className="badge badge-sage">{t("tenant_only_badge")}</span>}
         </div>
       </header>
 
@@ -264,6 +263,11 @@ export default async function PostPage({
                 </div>
               ))}
             </div>
+          )}
+
+          {/* Whoever writes a comment here is told who cannot read it, and what that does not protect against. */}
+          {post.section.tenantOnly && (
+            <TenantOnlyNotice className="mb-6" badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
           )}
 
           {/* A draft takes no comments: POST /api/comments refuses one. */}

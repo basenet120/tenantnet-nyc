@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PostCard } from "@/components/post-card";
+import { TenantOnlyNotice } from "@/components/tenant-only-notice";
 import { PostStatus } from "@/generated/prisma/client";
 import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
@@ -120,13 +121,7 @@ export default async function SectionFeedPage({
       <main className="container-narrow py-8">
         {/* Who cannot read this section, and what that does not protect against. */}
         {section.tenantOnly && (
-          <div className="mb-8 border-2 border-sage bg-[var(--color-charcoal-light)] p-4">
-            <p className="text-sm text-offwhite">
-              <span className="badge badge-sage me-2">{t("tenant_only_badge")}</span>
-              {t("tenant_only_notice")}
-            </p>
-            <p className="mt-3 text-xs text-[var(--color-text-secondary)]">{t("tenant_only_discovery")}</p>
-          </div>
+          <TenantOnlyNotice className="mb-8" badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
         )}
 
         {/* Status filter pills */}

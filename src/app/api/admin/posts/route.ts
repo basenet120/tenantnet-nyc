@@ -18,7 +18,9 @@ export async function GET() {
     where: postVisibilityWhere(session),
     orderBy: { createdAt: "desc" },
     include: {
-      section: true,
+      // Not the whole row: a section's place in the building's order would show a
+      // management rep, by a gap, that a section it is not shown comes in between.
+      section: { select: { id: true, name: true, slug: true, hasIssueTracking: true, tenantOnly: true } },
       unit: { select: { id: true, label: true, firstName: canSeeTenantNames(session) } },
       admin: { select: { id: true, email: true, name: true, role: true } },
     },

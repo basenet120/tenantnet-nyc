@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { ImageUpload } from "@/components/image-upload";
 import { useI18n } from "@/components/i18n-provider";
+import { TenantOnlyNotice } from "@/components/tenant-only-notice";
 import { IMAGE_LIMITS } from "@/lib/constants";
 
 // The levels a post can have (posts.visibility). Which of them this caller may use is
@@ -39,7 +40,9 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
   const [content, setContent] = useState(draft?.content ?? "");
   const [keptImages, setKeptImages] = useState(draft?.imageUrls ?? []);
   const [newImages, setNewImages] = useState<string[]>([]);
-  const [visibility, setVisibility] = useState<Level>("building");
+  // A draft that is opened again stays a draft until its author chooses who it is for:
+  // saving a correction must not post it to the building.
+  const [visibility, setVisibility] = useState<Level>(draft ? "draft" : "building");
   const [chosenUnits, setChosenUnits] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -166,13 +169,7 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
               ))}
             </select>
             {tenantOnly && (
-              <div className="mt-3 border-2 border-sage bg-[var(--color-charcoal-light)] p-4">
-                <p className="text-sm text-offwhite">
-                  <span className="badge badge-sage me-2">{t("tenant_only_badge")}</span>
-                  {t("tenant_only_notice")}
-                </p>
-                <p className="mt-3 text-xs text-[var(--color-text-secondary)]">{t("tenant_only_discovery")}</p>
-              </div>
+              <TenantOnlyNotice className="mt-3" badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
             )}
           </div>
 

@@ -75,8 +75,8 @@ async function buildingWithEveryLevel() {
       title: TITLES[level],
       body: `Body of: ${TITLES[level]}`,
       visibility: level,
-      // A draft has no status until it is posted.
-      status: level === "draft" ? null : "reported",
+      // An open issue where an admin can see it: a draft and a post to named units have no status.
+      status: level === "building" || level === "admin_only" ? "reported" : null,
       ...(level === "units" && { recipients: { create: [{ unitId: named.id }] } }),
     });
     // No route puts a comment on a draft; a row made by hand shows that the rule would hide it too.
@@ -239,8 +239,8 @@ describe.each(VIEWERS)("a post at each level, for $who", ({ viewer, sees }) => {
     }
 
     expect(titlesIn(pageText(await sectionPage("issues")))).toEqual(sees);
-    // The filter by status must not open another way in. A draft has no status.
-    expect(titlesIn(pageText(await sectionPage("issues", "reported")))).toEqual(sees.filter((level) => level !== "draft"));
+    // The filter by status must not open another way in. Only these two levels have a status.
+    expect(titlesIn(pageText(await sectionPage("issues", "reported")))).toEqual(sees.filter((level) => level === "building" || level === "admin_only"));
     expect(titlesIn(pageText(await DashboardPage()))).toEqual(sees);
     // Nothing more was read from the database than was shown.
     expect(titlesIn(await rowsReadBy(() => DashboardPage()))).toEqual(sees);
@@ -286,7 +286,7 @@ describe.each(ADMINS_INSIDE)("a post at each level, for $who", ({ viewer, sees }
     const page = await AdminDashboardPage();
 
     expect(titlesIn(pageText(page))).toEqual(sees);
-    // Open issues, posts today, total posts. Every post that is not a draft is an open issue.
+    // Open issues, posts today, total posts. Every post an admin can see is an open issue here.
     expect(elementsNamed(page, "StatCard").map((card) => card.value)).toEqual([sees.length, sees.length, sees.length]);
   });
 
@@ -494,6 +494,12 @@ describe("POST /api/posts", () => {
     const { id } = await response.json();
     // A draft is no open issue: nobody has been told of it.
     expect(await storedPost(id)).toMatchObject({ visibility: level, unitId: w.author.id, recipients: [], status: level === "draft" ? null : "reported" });
+    // An admin's post is a bulletin, at any level: it is never an issue.
+    await w.signInAs.tenantRep();
+    if (level !== "draft") {
+      const bulletin = await (await create({ ...LEAK, sectionId: w.section.id, visibility: level })).json();
+      expect(await storedPost(bulletin.id)).toMatchObject({ visibility: level, adminId: w.tenantRep.id, status: null });
+    }
   });
 
   it("stores a post to named units with the units it names, each once, and never its own unit", async () => {
@@ -504,7 +510,8 @@ describe("POST /api/posts", () => {
 
     expect(response.status).toBe(200);
     const post = await storedPost((await response.json()).id);
-    expect(post).toMatchObject({ visibility: "units", status: "reported" });
+    // No status, in a section that tracks issues: no admin could ever acknowledge it.
+    expect(post).toMatchObject({ visibility: "units", status: null });
     expect(post?.recipients.map((recipient) => recipient.unitId).sort()).toEqual([w.named.id, w.other.id].sort());
   });
 
@@ -631,7 +638,7 @@ describe("a draft", () => {
     expect(await canViewPost(viewerOf(w, "other"), draft.id)).toBe(false);
   });
 
-  it.each(["building", "admin_only", "units"] as const)("is posted at the level %s by its author, dated from that moment and open as an issue", async (level) => {
+  it.each(["building", "admin_only", "units"] as const)("is posted at the level %s by its author, dated from that moment, and an open issue where an admin can see it", async (level) => {
     const w = await buildingWithEveryLevel();
     const lastMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const draft = await draftBy(w, { createdAt: lastMonth });
@@ -648,7 +655,7 @@ describe("a draft", () => {
 
     expect(response.status).toBe(200);
     const post = await storedPost(draft.id);
-    expect(post).toMatchObject({ visibility: level, status: "reported", unitId: w.author.id });
+    expect(post).toMatchObject({ visibility: level, status: level === "units" ? null : "reported", unitId: w.author.id });
     expect(post?.recipients).toEqual(level === "units" ? [{ unitId: w.named.id }] : []);
     // Nobody could read it before now, so it is not dated before now.
     expect(post!.createdAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
@@ -682,6 +689,22 @@ describe("a draft", () => {
       const removal = await changesBy(() => discard(w.posts[level].id));
       expect(removal.response.status).toBe(409);
       expect(removal.changes).toEqual([]);
+      // Refused before what was sent is read: nothing of it is checked, counted or translated.
+      expect((await save(w.posts[level].id, { title: "" })).status).toBe(409);
+    }
+  });
+
+  it("is all that this route changes: a post by another unit is not found, even one the caller can read", async () => {
+    const w = await buildingWithEveryLevel();
+    await w.signInAs.named();
+    const body = { title: "Taken over", content: "Not mine.", sectionId: w.section.id, visibility: "draft" };
+
+    for (const level of ["building", "units"] as const) {
+      const change = await changesBy(() => save(w.posts[level].id, body));
+      const removal = await changesBy(() => discard(w.posts[level].id));
+      // 404, not the 409 its author gets: only the author is told what can be done with it.
+      expect([change.response.status, removal.response.status]).toEqual([404, 404]);
+      expect([...change.changes, ...removal.changes]).toEqual([]);
     }
   });
 

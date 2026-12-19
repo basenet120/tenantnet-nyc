@@ -71,13 +71,12 @@ export async function readPostInput(session: Session, buildingId: string, body: 
     return refuse(`Post is too long. Maximum ${CONTENT_LIMITS.postBody} characters`);
   }
 
-  // A misspelled level must not quietly open the post to the whole building.
-  const level = POST_LEVELS.find((known) => known === visibility);
+  // One of the levels this caller may post at. A misspelled level must not quietly open
+  // the post to the whole building.
+  const allowed = postLevelsFor(session);
+  const level = allowed.find((known) => known === visibility);
   if (!level) {
-    return refuse(`Visibility must be one of: ${POST_LEVELS.join(", ")}`);
-  }
-  if (!postLevelsFor(session).includes(level)) {
-    return refuse("An admin account posts to the whole building or to the tenant rep only");
+    return refuse(`Visibility must be one of: ${allowed.join(", ")}`);
   }
 
   // Named units belong to one level. With any other, a list of them means the sender and
@@ -133,12 +132,15 @@ export async function readPostInput(session: Session, buildingId: string, body: 
 
 /**
  * The columns of a post as `input` has them, with the English version of a post written in
- * another language. A draft has no status: an issue is open from the moment it is posted.
+ * another language. A status is the issue tracker's, and the tracker is kept by the admins:
+ * a unit's post has one where an admin can open it. A draft has none until it is posted,
+ * and a post to named units never has one, because nobody could ever acknowledge it.
  */
 export async function postColumns(session: Session, input: PostInput) {
   const title = await getEnglishContent(input.title, input.language);
   const body = await getEnglishContent(input.content, input.language);
-  const isIssue = input.visibility !== "draft" && session.type === "unit" && input.section.hasIssueTracking;
+  const tracked = input.visibility === "building" || input.visibility === "admin_only";
+  const isIssue = tracked && session.type === "unit" && input.section.hasIssueTracking;
   return {
     title: title.original,
     titleEn: input.language !== "en" ? title.english : null,
