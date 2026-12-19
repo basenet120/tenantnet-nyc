@@ -48,7 +48,7 @@ async function oneBuilding(name = "Home House", other = "") {
   const mgmtRep = await createAdmin("mgmt_rep", building.id, { email: `${other}manager@example.test`, name: "Pat Manager" });
   const systemAdmin = await createAdmin("system_admin", null, { email: `${other}system@example.test`, name: "Sam System" });
   const publicPost = await createPost(section, { unitId: unitA.id, title: PUBLIC_TITLE, status: "reported" });
-  const privatePost = await createPost(section, { unitId: unitA.id, title: PRIVATE_TITLE, status: "reported", visibility: "private" });
+  const privatePost = await createPost(section, { unitId: unitA.id, title: PRIVATE_TITLE, status: "reported", visibility: "admin_only" });
   const pinnedPost = await createPost(section, { unitId: unitB.id, title: "Pinned by the rep", isPinned: true });
   const bulletin = await createPost(section, { adminId: tenantRep.id, title: BULLETIN_TITLE });
   const comment = await createComment(publicPost.id, { unitId: unitB.id, body: "Mine too" });

@@ -4,6 +4,7 @@ import { getSession, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { StatusBadge } from "@/components/status-badge";
 import { CommentForm } from "@/components/comment-form";
+import { DraftActions } from "@/components/draft-actions";
 import { ModerationToolbar } from "@/components/moderation-toolbar";
 import { TranslatedText } from "@/components/translated-text";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
@@ -43,6 +44,9 @@ export default async function PostPage({
       unit: { select: { label: true } },
       admin: { select: { email: true, role: true, name: true } },
       images: { orderBy: { createdAt: "asc" } },
+      // The units a post is addressed to, by label: whoever may open the post is shown who
+      // else can read it, and what they write under it.
+      recipients: { select: { unit: { select: { label: true } } }, orderBy: [{ unit: { floor: "asc" } }, { unit: { letter: "asc" } }] },
       comments: {
         include: {
           unit: { select: { label: true } },
@@ -60,6 +64,10 @@ export default async function PostPage({
   // any other address would report every reader to whoever posted it.
   const ownImages = <T extends { url: string }>(images: T[]) => images.filter((image) => uploadedImageUrl(image.url) !== null);
   const postImages = ownImages(post.images);
+
+  // Only the unit that wrote a draft is shown it: postVisibilityWhere above has seen to that.
+  const isDraft = post.visibility === "draft";
+  const sharedWith = post.visibility === "units" ? post.recipients.map(({ unit }) => `${t("common_unit")} ${unit.label}`).join(", ") : "";
 
   const authorLabelText = post.admin
     ? roleLabel(post.admin, t)
@@ -97,6 +105,18 @@ export default async function PostPage({
       </header>
 
       <main className="container-narrow py-8">
+        {isDraft && (
+          <div className="mb-6 border-2 border-[var(--color-border)] bg-[var(--color-charcoal-light)] p-4">
+            <p className="text-sm text-offwhite">{t("post_draft_notice")}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <Link href={`/new-post?draft=${post.id}`} className="btn btn-primary btn-sm no-underline">
+                {t("post_draft_edit")}
+              </Link>
+              <DraftActions postId={post.id} />
+            </div>
+          </div>
+        )}
+
         {/* Post */}
         <article
           className="card"
@@ -128,15 +148,20 @@ export default async function PostPage({
                 <span className="badge badge-amber">{t("post_pinned")}</span>
               )}
               {post.status && <StatusBadge status={post.status} />}
-              {post.visibility === "private" && (
+              {post.visibility !== "building" && (
                 <span className="badge badge-muted flex items-center gap-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
                   </svg>
-                  {t("post_private")}
+                  {t(`level_${post.visibility}`)}
                 </span>
               )}
             </div>
+            {sharedWith && (
+              <p className="mt-2 text-xs" style={{ color: "var(--color-charcoal-lighter)" }}>
+                {`${t("post_shared_with")}: ${sharedWith}`}
+              </p>
+            )}
           </div>
 
           <TranslatedText
@@ -239,7 +264,8 @@ export default async function PostPage({
             </div>
           )}
 
-          <CommentForm postId={post.id} />
+          {/* A draft takes no comments: POST /api/comments refuses one. */}
+          {!isDraft && <CommentForm postId={post.id} />}
         </section>
       </main>
     </div>

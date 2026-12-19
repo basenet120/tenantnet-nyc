@@ -15,9 +15,13 @@ enum AdminRole {
   mgmt_rep
 }
 
+// Who a post is for. The rule is postVisibilityWhere() in src/lib/post-filters.ts: nothing
+// else reads this column to decide who sees a post.
 enum PostVisibility {
-  public
-  private
+  building   // every unit and every admin of its building ("public" until December 2026)
+  admin_only // its author and the tenant side's admins ("private" until December 2026)
+  units      // its author and the units named in post_recipients
+  draft      // its author alone, until the author posts it
 }
 
 enum PostStatus {
@@ -152,6 +156,7 @@ model Unit {
   posts    Post[]
   comments Comment[]
   passwordResetTokens PasswordResetToken[]
+  postsNamedIn PostRecipient[]
 
   @@unique([buildingId, label])
   @@map("units")
@@ -219,6 +224,10 @@ model Section {
   description      String  @default("")
   hasIssueTracking Boolean @default(false) @map("has_issue_tracking")
   sortOrder        Int     @default(0) @map("sort_order")
+  // True: the section, and every post and comment in it, is for the tenant side only. A
+  // management rep is never shown it or told that it exists: sectionVisibilityWhere() and
+  // postVisibilityWhere() in src/lib/post-filters.ts.
+  tenantOnly       Boolean @default(false) @map("tenant_only")
 
   building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   posts    Post[]
@@ -240,7 +249,7 @@ model Post {
   language   String         @default("en")
   isPinned   Boolean        @default(false) @map("is_pinned")
   status     PostStatus?
-  visibility PostVisibility @default(public)
+  visibility PostVisibility @default(building)
   createdAt  DateTime       @default(now()) @map("created_at")
   updatedAt  DateTime       @updatedAt @map("updated_at")
 
@@ -250,8 +259,24 @@ model Post {
   admin    Admin?    @relation(fields: [adminId], references: [id])
   comments Comment[]
   images   Image[]
+  recipients PostRecipient[]
 
   @@map("posts")
+}
+
+// A unit that a post with visibility "units" is addressed to. The post's author chooses
+// them; a row counts for nothing on a post of any other visibility.
+model PostRecipient {
+  id     String @id @default(uuid())
+  postId String @map("post_id")
+  unitId String @map("unit_id")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, unitId])
+  @@index([unitId])
+  @@map("post_recipients")
 }
 
 model Comment {

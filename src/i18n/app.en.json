@@ -31,7 +31,6 @@
   "dashboard_no_posts": "No posts yet. Be the first to post!",
 
   "post_pinned": "Pinned",
-  "post_private": "Private",
   "post_comments": "comments",
   "post_comment": "Comment",
   "post_unknown_author": "Unknown",
@@ -51,9 +50,7 @@
   "new_post_title_placeholder": "What's this about?",
   "new_post_details_label": "Details",
   "new_post_details_placeholder": "Describe the issue or topic...",
-  "new_post_visibility": "Visibility",
-  "new_post_public": "Public — visible to all tenants",
-  "new_post_private": "Private — only you and admins",
+  "new_post_visibility": "Who can read this",
   "new_post_photos": "Photos",
   "new_post_posting": "Posting...",
   "new_post_create": "Create Post",

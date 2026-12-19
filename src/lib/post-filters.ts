@@ -11,15 +11,30 @@ export type PostViewer =
 
 const NO_POSTS: Prisma.PostWhereInput = { id: { in: [] } };
 
+// What the tenant side's admins are shown. A post to named units and a draft are for the
+// units they name and for nobody else: no admin account opens either.
+const FOR_TENANT_SIDE_ADMINS: Prisma.PostWhereInput = { visibility: { in: ["building", "admin_only"] } };
+
 /**
  * THE rule for which posts a viewer may see. Every page, route, email and lookup that reads
  * posts, or anything that hangs off a post (comments, images, translations, counts), filters
  * through this one function, so a change to who sees what is made here and nowhere else.
  *
- * - A unit sees its building's public posts, and its own posts whatever their visibility.
- * - A tenant rep sees every post in its building.
- * - A management rep is the party tenants organize against: public posts of its building only.
- * - A system admin sees every post, in the building it has entered or, with none, in all.
+ * A post has one of four levels (posts.visibility), chosen by its author and fixed once the
+ * post is posted:
+ *
+ *   building    every unit and every admin of its building
+ *   admin_only  the unit that wrote it, the tenant rep and a system admin
+ *   units       the unit that wrote it and the units it names (post_recipients)
+ *   draft       the unit that wrote it, until that unit posts it
+ *
+ * - A unit sees its building's posts at the level "building", the posts that name it, and
+ *   its own posts whatever their level.
+ * - A tenant rep sees the "building" and "admin_only" posts of its building.
+ * - A management rep is the party tenants organize against: "building" posts of its building
+ *   only.
+ * - A system admin sees what a tenant rep sees, in the building it has entered or, with
+ *   none, in all.
  *
  * Combine it with other conditions through AND, never by spreading: both sides may use OR.
  *   where: { AND: [postVisibilityWhere(session), { sectionId }] }
@@ -30,18 +45,24 @@ export function postVisibilityWhere(viewer: PostViewer): Prisma.PostWhereInput {
   if (viewer.type === "unit") {
     return {
       buildingId: viewer.buildingId,
-      OR: [{ visibility: "public" }, { unitId: viewer.unitId }],
+      OR: [
+        { visibility: "building" },
+        { unitId: viewer.unitId },
+        // The level is asked for as well: a unit named on a post of another level (a draft
+        // that was addressed and saved again) is not one of its readers.
+        { visibility: "units", recipients: { some: { unitId: viewer.unitId } } },
+      ],
     };
   }
   if (viewer.role === "system_admin") {
-    return viewer.buildingId ? { buildingId: viewer.buildingId } : {};
+    return viewer.buildingId ? { buildingId: viewer.buildingId, ...FOR_TENANT_SIDE_ADMINS } : FOR_TENANT_SIDE_ADMINS;
   }
   // Building admins never see outside their building. Without one (getSession() gives such
   // an admin no session, but a viewer can also be built by hand) they see nothing.
   if (!viewer.buildingId) return NO_POSTS;
-  if (viewer.role === "tenant_rep") return { buildingId: viewer.buildingId };
+  if (viewer.role === "tenant_rep") return { buildingId: viewer.buildingId, ...FOR_TENANT_SIDE_ADMINS };
   // mgmt_rep, and any role added later until it is given a rule of its own.
-  return { buildingId: viewer.buildingId, visibility: "public" };
+  return { buildingId: viewer.buildingId, visibility: "building" };
 }
 
 /** Whether `viewer` may see one post: the rule above, asked of the database. */
