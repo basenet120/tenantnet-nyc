@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
+import { getSession, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { StatusBadge } from "@/components/status-badge";
 import { CommentForm } from "@/components/comment-form";
@@ -27,7 +27,7 @@ export default async function PostPage({
 }) {
   const session = await getSession();
   if (!session || (session.type !== "unit" && session.type !== "admin")) {
-    redirect("/");
+    redirect(await signedOutPath());
   }
   const isAdmin = session.type === "admin";
   const canModerate = isAdmin && session.role !== "mgmt_rep";

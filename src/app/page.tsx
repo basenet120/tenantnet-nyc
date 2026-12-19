@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/auth";
+import { getSession, signedOutPath } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { BuildingSignupForm } from "@/components/building-signup-form";
@@ -20,6 +20,10 @@ export default async function Home() {
       redirect("/admin/system");
     }
     redirect("/dashboard");
+  }
+  // A unit whose door code was scanned has no session until it registers.
+  if ((await signedOutPath()) === "/register") {
+    redirect("/register");
   }
 
   const lang = await getLang();

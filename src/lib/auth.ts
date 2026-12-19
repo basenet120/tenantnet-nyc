@@ -81,6 +81,15 @@ export async function getRegisteringUnit(): Promise<{ unitId: string; unitLabel:
   return { unitId: session.unit.id, unitLabel: session.unit.label, isRegistered: session.unit.isRegistered };
 }
 
+/**
+ * Where a page sends a visitor who has no session: to the registration form if their door
+ * code was scanned and nobody has registered the unit yet, otherwise to the landing page.
+ */
+export async function signedOutPath(): Promise<"/register" | "/"> {
+  const unit = await getRegisteringUnit();
+  return unit && !unit.isRegistered ? "/register" : "/";
+}
+
 export async function requireUnit() {
   const session = await getSession();
   if (!session || session.type !== "unit") {
