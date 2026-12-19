@@ -6,12 +6,13 @@ import { StatusBadge } from "@/components/status-badge";
 import { CommentForm } from "@/components/comment-form";
 import { ModerationToolbar } from "@/components/moderation-toolbar";
 import { TranslatedText } from "@/components/translated-text";
-import { getAppStrings } from "@/lib/get-app-strings";
+import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 import { postVisibilityWhere } from "@/lib/post-filters";
 import { uploadedImageUrl } from "@/lib/uploads";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function roleLabel(admin: { role: string; name: string | null }, t: (key: any) => string) {
+type Translate = (key: keyof AppStrings) => string;
+
+function roleLabel(admin: { role: string; name: string | null }, t: Translate) {
   const tag = admin.role === "system_admin" ? t("role_system_admin")
     : admin.role === "tenant_rep" ? t("role_tenant_rep")
     : admin.role === "mgmt_rep" ? t("role_mgmt_rep")
@@ -157,6 +158,7 @@ export default async function PostPage({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- next/image would pass tenants' photos through Vercel's image optimizer: billed usage, and another place the photos go. */}
                   <img
                     src={image.url}
                     alt=""
@@ -222,6 +224,7 @@ export default async function PostPage({
                           target="_blank"
                           rel="noopener noreferrer"
                         >
+                          {/* eslint-disable-next-line @next/next/no-img-element -- As for the post's images above. */}
                           <img
                             src={image.url}
                             alt=""

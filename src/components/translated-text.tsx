@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useBrowserValue } from "@/lib/use-browser-value";
 
 /**
  * Displays text translated to the user's preferred language.
@@ -26,21 +27,17 @@ export function TranslatedText({
   as?: "span" | "p" | "div" | "h2" | "h3";
   className?: string;
 }) {
-  const [translated, setTranslated] = useState(text);
+  const needsTranslation = lang !== "en" && text.trim() !== "";
+  const cacheKey = `tn_t_${lang}_${sourceType}_${sourceId}`;
+
+  // A translation this browser already has is shown once the page has hydrated.
+  const cached = useBrowserValue(() => (needsTranslation ? localStorage.getItem(cacheKey) : null), null);
+  const [fetched, setFetched] = useState<{ cacheKey: string; text: string } | null>(null);
 
   useEffect(() => {
-    if (lang === "en" || !text.trim()) {
-      setTranslated(text);
-      return;
-    }
-
-    // Check localStorage cache first
-    const cacheKey = `tn_t_${lang}_${sourceType}_${sourceId}`;
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      setTranslated(cached);
-      return;
-    }
+    // Check localStorage cache first. Read here, not from `cached`: while the page hydrates
+    // `cached` is still empty, and the request would go out for text the browser has.
+    if (!needsTranslation || localStorage.getItem(cacheKey)) return;
 
     let cancelled = false;
 
@@ -53,7 +50,7 @@ export function TranslatedText({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && data?.translated) {
-          setTranslated(data.translated);
+          setFetched({ cacheKey, text: data.translated });
           localStorage.setItem(cacheKey, data.translated);
         }
       })
@@ -62,7 +59,9 @@ export function TranslatedText({
     return () => {
       cancelled = true;
     };
-  }, [text, lang, sourceType, sourceId]);
+  }, [needsTranslation, cacheKey, text, lang, sourceType, sourceId]);
+
+  const translated = needsTranslation ? cached || (fetched?.cacheKey === cacheKey ? fetched.text : text) : text;
 
   return <Tag className={className}>{translated}</Tag>;
 }

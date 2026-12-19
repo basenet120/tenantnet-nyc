@@ -1,8 +1,9 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef, useState, useEffect } from "react";
+import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { useBrowserValue } from "@/lib/use-browser-value";
 
 /**
  * Brutalist low-poly NYC skyline:
@@ -831,12 +832,13 @@ function Helicopter() {
   const rotorRef = useRef<THREE.Mesh>(null);
   const { viewport } = useThree();
   const elapsed = useElapsed();
+  const [firstSpawnAt] = useState(() => 12 + Math.random() * 10); // first heli 12-22s in
   const stateRef = useRef({
     active: false,
     x: 0,
     y: 0,
     speed: 0,
-    nextSpawnAt: 12 + Math.random() * 10, // first heli 12-22s in
+    nextSpawnAt: firstSpawnAt,
   });
 
   useFrame((_, delta) => {
@@ -1001,7 +1003,8 @@ function Clouds() {
 function StaticSkyline() {
   const { viewport } = useThree();
   const elapsed = useElapsed();
-  const nextToggleAt = useRef(10 + Math.random() * 10);
+  const [firstToggleAt] = useState(() => 10 + Math.random() * 10);
+  const nextToggleAt = useRef(firstToggleAt);
   const [toggledKeys, setToggledKeys] = useState<Set<string>>(new Set());
 
   // Buildings are 3x bigger now, so fewer needed to fill the same screen width
@@ -1057,8 +1060,7 @@ function StaticSkyline() {
 }
 
 export function LandingSkyline() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useBrowserValue(() => true, false);
 
   if (!mounted) {
     return <div className="w-full h-full" aria-hidden="true" />;

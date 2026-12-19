@@ -78,6 +78,7 @@ export function ImageUpload({ maxImages, onImagesChange }: ImageUploadProps) {
         <div className="mb-3 flex flex-wrap gap-3">
           {urls.map((url, i) => (
             <div key={url} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element -- next/image would pass tenants' photos through Vercel's image optimizer: billed usage, and another place the photos go. */}
               <img
                 src={url}
                 alt={`Upload ${i + 1}`}
