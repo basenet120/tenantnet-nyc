@@ -10,6 +10,8 @@ const allNavItems = [
   { key: "building_moderation" as const, href: "/admin/moderation", roles: ["system_admin", "tenant_rep"] },
   // An admin's own email settings. A system admin belongs to no building and is sent nothing.
   { key: "building_notifications" as const, href: "/admin/notifications", roles: ["tenant_rep", "mgmt_rep"] },
+  // The audit log is a tenant page: the same one the building's tenants read.
+  { key: "building_log" as const, href: "/audit-log", roles: ["system_admin", "tenant_rep"] },
 ];
 
 export default function AdminNav({

@@ -29,21 +29,39 @@ import { GET as listSections } from "@/app/api/sections/route";
 import { POST as setLanguage } from "@/app/api/set-language/route";
 import { GET as readSettings, PATCH as updateSettings } from "@/app/api/settings/route";
 import { POST as translate } from "@/app/api/translate/route";
+import AuditLogPage from "@/app/audit-log/page";
 import DashboardPage from "@/app/dashboard/page";
 import PostPage from "@/app/post/[id]/page";
 import SectionFeedPage from "@/app/section/[slug]/page";
-import { createUnitSession, getSession } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { everyRow, rowsChanged } from "./helpers/database";
-import { createAdmin, createBuilding, createComment, createPost, createSection, createUnit } from "./helpers/factories";
+import { forgetAfterResponse } from "./helpers/after-response";
+import {
+  BUILDING_ACCOUNTS,
+  BY_ADMINS,
+  BY_ANYONE,
+  BY_POSTERS,
+  CALLERS,
+  HOME_TITLE,
+  MARK,
+  changesMadeBy,
+  expectNothingOfOther,
+  expectOutOfReach,
+  fromOther,
+  twoBuildings,
+  type Attempt,
+  type Fixture,
+} from "./helpers/cross-building";
+import { createUnit } from "./helpers/factories";
 import { ACCEPTED } from "./helpers/outbox";
-import { NOT_FOUND, pageText, redirectTo, rowsReadBy } from "./helpers/page";
+import { NOT_FOUND, pageText, redirectTo } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
 
-// Two buildings. Everyone who signs in here belongs to the first, "home". Every route and
-// page that takes an id or acts inside a building is then asked about the second, and must
-// neither show nor change a single row of it.
+// Two buildings (tests/helpers/cross-building.ts). Everyone who signs in here belongs to the
+// first, "home". Every route and page that takes an id or acts inside a building is then
+// asked about the second, and must neither show nor change a single row of it. This file
+// covers what existed before Part B and the audit log; a later phase has its own file.
 
 // No email leaves the machine: the Resend client is replaced by `send`.
 const send = vi.hoisted(() => vi.fn());
@@ -55,137 +73,29 @@ vi.mock("resend", () => ({
 }));
 
 // after() only works inside a real request. Here it keeps the work a route hands it, and
-// the work is done before a test looks at what the request changed.
-const afterTasks = vi.hoisted(() => [] as (() => unknown)[]);
+// changesMadeBy() does the work before it looks at what the request changed.
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
-  after: (task: () => unknown) => void afterTasks.push(task),
+  after: (await import("./helpers/after-response")).after,
 }));
 
 // The public-records routes ask NYC Open Data. Nothing here may reach it.
 const fetchSpy = vi.spyOn(globalThis, "fetch");
 
 beforeEach(() => {
-  afterTasks.length = 0;
+  forgetAfterResponse();
   // Resend answers with { data, error }; it does not throw when it refuses.
   send.mockResolvedValue(ACCEPTED);
   fetchSpy.mockRejectedValue(new Error("A test tried to reach the network"));
 });
-
-/** Every text that belongs to the other building carries this word, in some letter case. */
-const MARK = "Otherside";
-
-const HOME_TITLE = "Home hallway light";
-
-async function twoBuildings() {
-  // Home has no block and lot, so its own public records need no request to the city.
-  const home = await createBuilding({ name: "Home House", address: "1 Home Street" });
-  const homeSection = await createSection(home.id, { slug: "issues", name: "Home issues", hasIssueTracking: true });
-  const homeUnit = await createUnit(home.id, { label: "1A" });
-  const homePost = await createPost(homeSection, { unitId: homeUnit.id, title: HOME_TITLE, status: "reported" });
-  await createComment(homePost.id, { unitId: homeUnit.id, body: "Home comment" });
-  await prisma.buildingRecord.create({
-    data: { buildingId: home.id, recordType: "hpd_violations", url: "https://example.test/home", label: "Home HPD record" },
-  });
-  const tenantRep = await createAdmin("tenant_rep", home.id);
-  const mgmtRep = await createAdmin("mgmt_rep", home.id);
-  const systemAdmin = await createAdmin("system_admin", null);
-
-  const building = await createBuilding({
-    name: `${MARK} Towers`,
-    address: `9 ${MARK} Avenue`,
-    block: "1966",
-    lot: "36",
-    bin: "1059999",
-    managementCompany: `${MARK} Realty`,
-    replyEmail: "otherside-building@example.test",
-  });
-  // The same slug and the same unit label as at home: neither is unique across buildings.
-  const section = await createSection(building.id, { slug: "issues", name: `${MARK} issues`, description: `${MARK} description`, hasIssueTracking: true });
-  const ownSection = await createSection(building.id, { slug: "otherside-only", name: `${MARK} organizing` });
-  const unit = await createUnit(building.id, {
-    label: "1A",
-    qrToken: "otherside-qr-token",
-    passwordHash: "otherside-password-hash",
-    firstName: `${MARK}-first`,
-    lastName: `${MARK}-last`,
-    email: "otherside-tenant@example.test",
-    username: "otherside_1a",
-    phone: "212-555-0199",
-  });
-  await createUnitSession(unit.id, building.id);
-  const byUnit = { unitId: unit.id, status: "reported", isPinned: true } as const;
-  const publicPost = await createPost(section, { ...byUnit, title: `${MARK} lobby door`, body: `${MARK} public body` });
-  const privatePost = await createPost(ownSection, { ...byUnit, title: `${MARK} rent strike`, body: `${MARK} private body`, visibility: "private" });
-  const publicComment = await createComment(publicPost.id, { unitId: unit.id, body: `${MARK} public comment` });
-  const privateComment = await createComment(privatePost.id, { unitId: unit.id, body: `${MARK} private comment` });
-  const record = await prisma.buildingRecord.create({
-    data: { buildingId: building.id, recordType: "hpd_violations", url: "https://example.test/otherside", label: `${MARK} HPD record` },
-  });
-  const otherTenantRep = await createAdmin("tenant_rep", building.id, { email: "otherside-rep@example.test", name: `${MARK} rep` });
-  const otherMgmtRep = await createAdmin("mgmt_rep", building.id, { email: "otherside-mgmt@example.test", name: `${MARK} management` });
-  // Someone asking for their building to be added: seen by system admins only.
-  const signup = await prisma.buildingSignup.create({
-    data: { address: `5 ${MARK} Signup Street`, contactName: `${MARK} applicant`, contactEmail: "otherside-applicant@example.test" },
-  });
-
-  const rows = [building, section, ownSection, unit, publicPost, privatePost, publicComment, privateComment, record, otherTenantRep, otherMgmtRep, signup];
-  const signInAs = {
-    unit: () => signInAsUnit(homeUnit),
-    tenantRep: () => signInAsAdmin(tenantRep),
-    mgmtRep: () => signInAsAdmin(mgmtRep),
-    // A system admin who has entered the home building.
-    systemAdmin: () => signInAsAdmin(systemAdmin, home.id),
-  };
-  return {
-    home: { building: home, section: homeSection, unit: homeUnit, post: homePost, systemAdmin },
-    other: { building, section, ownSection, unit, publicPost, privatePost, publicComment, privateComment, signup, ids: rows.map((row) => row.id) },
-    signInAs,
-  };
-}
-
-type Fixture = Awaited<ReturnType<typeof twoBuildings>>;
-type Caller = keyof Fixture["signInAs"];
-
-const CALLERS = [
-  { caller: "unit", who: "a unit" },
-  { caller: "tenantRep", who: "the tenant rep" },
-  { caller: "mgmtRep", who: "a management rep" },
-  { caller: "systemAdmin", who: "a system admin who has entered a building" },
-] as const;
-
-// The accounts of one building. The system routes and pages are closed to all of them.
-const BUILDING_ACCOUNTS = CALLERS.filter(({ caller }) => caller !== "systemAdmin");
-
-/** What `text` holds of the other building: the marker, or the id of one of its rows. */
-function fromOther(text: string, { other }: Fixture): string[] {
-  const found = other.ids.filter((id) => text.includes(id));
-  if (text.toLowerCase().includes(MARK.toLowerCase())) found.push(MARK);
-  return found;
-}
-
-/** Does the request, then the work it left for after the response, and says which rows changed. */
-async function changesMadeBy(request: () => Promise<Response>) {
-  const before = await everyRow();
-  const response = await request();
-  for (const task of afterTasks.splice(0)) await task();
-  return { response, changes: rowsChanged(before, await everyRow()) };
-}
 
 const withId = (id: string) => ({ params: Promise.resolve({ id }) });
 const postPage = (id: string) => PostPage({ params: Promise.resolve({ id }) });
 const sectionPage = (slug: string) => SectionFeedPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve({}) });
 const buildingPage = (buildingId: string) => BuildingDetailPage({ params: Promise.resolve({ buildingId }) });
 const adminLayout = () => AdminLayout({ children: null });
+const auditLogPage = () => AuditLogPage({ searchParams: Promise.resolve({}) });
 const recordsRequest = (buildingId: string, type: string) => buildingRecords(apiRequest(`/api/building-records?buildingId=${buildingId}&type=${type}`));
-
-// Who is refused how. A unit has no admin session; a management rep may change nothing;
-// the others are told the row does not exist.
-const BY_ADMINS = { unit: 401, tenantRep: 404, mgmtRep: 403, systemAdmin: 404 };
-const BY_POSTERS = { unit: 404, tenantRep: 404, mgmtRep: 403, systemAdmin: 404 };
-const BY_ANYONE = { unit: 404, tenantRep: 404, mgmtRep: 404, systemAdmin: 404 };
-
-type Attempt = { attempt: string; request: (f: Fixture) => Promise<Response>; status: Record<Caller, number> };
 
 const moderate = (action: string, value?: string) => ({
   attempt: `PATCH /api/admin/posts/[id]/moderate (${action}) on its post`,
@@ -275,15 +185,10 @@ const ATTEMPTS: Attempt[] = [
 ];
 
 describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) => {
-  it.each(ATTEMPTS)("are out of reach of $attempt", async ({ request, status }) => {
+  it.each(ATTEMPTS)("are out of reach of $attempt", async (attempt) => {
     const f = await twoBuildings();
-    await f.signInAs[caller]();
 
-    const { response, changes } = await changesMadeBy(() => request(f));
-
-    expect(response.status).toBe(status[caller]);
-    expect(fromOther(await response.text(), f)).toEqual([]);
-    expect(changes).toEqual([]);
+    await expectOutOfReach(f, caller, attempt);
   });
 
   it("are missing from the lists of sections, posts and units, and from the caller's settings", async () => {
@@ -318,19 +223,20 @@ describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) =>
     await expect(postPage(f.home.post.id)).resolves.toBeDefined();
   });
 
-  it("are neither read nor shown by the dashboard, a section with the same slug, the admin pages or the admin layout", async () => {
+  it("are neither read nor shown by the dashboard, a section with the same slug, the audit log, the admin pages or the admin layout", async () => {
     const f = await twoBuildings();
     await f.signInAs[caller]();
-    // A unit has no admin pages to open.
+    // A unit has no admin pages to open, and a management rep no audit log.
     const adminPages = caller === "unit" ? [] : [() => AdminDashboardPage(), () => AdminNotificationsPage()];
-    const pages = [() => DashboardPage(), () => sectionPage("issues"), adminLayout, ...adminPages];
+    const tenantSidePages = caller === "mgmtRep" ? [] : [auditLogPage];
+    const pages = [() => DashboardPage(), () => sectionPage("issues"), adminLayout, ...tenantSidePages, ...adminPages];
 
-    for (const page of pages) {
-      expect(fromOther(await rowsReadBy(page), f)).toEqual([]);
-      expect(fromOther(pageText(await page()), f)).toEqual([]);
-    }
+    for (const page of pages) await expectNothingOfOther(f, page);
     expect(pageText(await DashboardPage())).toContain(HOME_TITLE);
     expect(pageText(await sectionPage("issues"))).toContain(HOME_TITLE);
+    // The audit log is not simply empty either: the caller's own building is in it.
+    if (caller === "mgmtRep") await expect(auditLogPage()).rejects.toMatchObject(NOT_FOUND);
+    else expect(pageText(await auditLogPage())).toContain("Home laundry");
     if (caller === "unit") {
       await expect(AdminDashboardPage()).rejects.toMatchObject(redirectTo("/admin/login"));
       await expect(AdminNotificationsPage()).rejects.toMatchObject(redirectTo("/admin/login"));
@@ -381,7 +287,11 @@ describe("a building named in the body of a request", () => {
 
     expect(response.status).toBe(201);
     expectChangesAtHomeOnly(changes, f);
-    expect(changes).toMatchObject([{ table: "sections", change: "added", row: { slug: "parking", building_id: f.home.building.id } }]);
+    // The section, and the entry in the audit log that says it was added: both at home.
+    expect(changes.sort((a, b) => a.table.localeCompare(b.table))).toMatchObject([
+      { table: "audit_log", change: "added", row: { kind: "section_created", building_id: f.home.building.id } },
+      { table: "sections", change: "added", row: { slug: "parking", building_id: f.home.building.id } },
+    ]);
   });
 
   it.each(["unit", "tenantRep", "systemAdmin"] as const)("is ignored by POST /api/posts for %s: the post is added at home", async (caller) => {
@@ -594,6 +504,21 @@ describe("a system admin", () => {
       expect(changes).toEqual([]);
     }
     expect(await (await listSections()).json()).toEqual([]);
+  });
+
+  it("reads the audit log of the building it has entered, and with none entered only what belongs to no building", async () => {
+    const f = await twoBuildings();
+
+    await f.signInAs.systemAdmin();
+    const inside = pageText(await auditLogPage());
+    await signInAsAdmin(f.home.systemAdmin);
+    const outside = pageText(await auditLogPage());
+
+    expect(inside).toContain("Home laundry");
+    expect(fromOther(inside, f)).toEqual([]);
+    // Outside: the signup request's entry, and neither building's.
+    expect(outside).toContain(`${MARK} pending`);
+    expect(outside).not.toMatch(/Home laundry|repairs|1A/);
   });
 
   // The two places where a system admin reaches a building other than the one it has

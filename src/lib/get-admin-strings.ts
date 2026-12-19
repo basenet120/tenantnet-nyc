@@ -1,6 +1,6 @@
 import { getLang } from "./get-lang";
 import { translateUiStrings } from "./i18n";
-import adminStrings from "@/i18n/admin.en.json";
+import { adminStrings } from "@/i18n/strings";
 
 export type AdminStrings = Record<keyof typeof adminStrings, string>;
 

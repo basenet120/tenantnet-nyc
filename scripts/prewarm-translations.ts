@@ -5,8 +5,8 @@ import { PrismaClient } from "../src/generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "crypto";
-import * as fs from "fs";
-import * as path from "path";
+import landingStrings from "../src/i18n/landing.en.json";
+import { adminStrings, appStrings } from "../src/i18n/strings.js";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
@@ -183,14 +183,17 @@ async function cacheTranslation(
 async function main() {
   console.log("=== TENANTNET.NYC Translation Pre-Warm ===\n");
 
-  // ─── 1. UI String Files ───────────────────────────────
-  const i18nDir = path.resolve(__dirname, "../src/i18n");
-  const jsonFiles = fs.readdirSync(i18nDir).filter((f) => f.endsWith(".en.json"));
+  // ─── 1. UI Strings ────────────────────────────────────
+  // The objects the app itself translates, under the names it stores them by
+  // (getAppStrings(), getAdminStrings(), the landing page). A translation is found again by
+  // the hash of the whole object, so one made from anything else would never be used.
+  const uiStrings: Record<string, Record<string, string>> = {
+    admin: adminStrings,
+    app: appStrings,
+    landing: landingStrings,
+  };
 
-  for (const file of jsonFiles) {
-    const page = file.replace(".en.json", "");
-    const raw = fs.readFileSync(path.join(i18nDir, file), "utf8");
-    const strings: Record<string, string> = JSON.parse(raw);
+  for (const [page, strings] of Object.entries(uiStrings)) {
     const keyCount = Object.keys(strings).length;
 
     for (const lang of LANGS) {

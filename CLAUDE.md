@@ -78,7 +78,7 @@ prisma/seed.ts            first building and admins
 src/app/                  pages and route handlers (API under src/app/api/)
 src/components/           client and server components; ui/ is shadcn
 src/lib/                  everything shared: see below
-src/i18n/*.en.json        interface strings, English only
+src/i18n/                 interface strings, English only; strings.ts puts the files together
 src/generated/prisma/     generated client, gitignored
 scripts/                  prewarm-translations.ts
 tests/                    *.test.ts, helpers/, setup/
@@ -94,6 +94,7 @@ code.
 | --- | --- |
 | `auth.ts` | `getSession()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()` |
 | `post-filters.ts` | `postVisibilityWhere()`, `canViewPost()`, `canSeeTenantNames()`: who sees which post |
+| `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `auditWording()`, `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()` |
 | `password-reset.ts` | `createPasswordResetToken()`, `passwordResetLink()`, `sendPasswordResetLinks()`, `resetPassword()` |
@@ -168,10 +169,10 @@ Two kinds of account. A **unit** is an apartment: one shared account per househo
 
 | Who | Belongs to | May |
 | --- | --- | --- |
-| unit | one building | read its building's public posts and its own private ones; post, comment, upload, send reports |
-| `tenant_rep` | one building | read every post in the building; post, comment and send reports; post bulletins; moderate; manage sections; see and rotate door codes; invite a management rep; see tenant names |
-| `mgmt_rep` | one building | read the building's **public** posts and comment on them. It cannot post, send reports, moderate, manage sections, see or rotate door codes, or invite anyone, and is never given a tenant's name, which units have registered, or a count that includes a private post |
-| `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can |
+| unit | one building | read its building's public posts and its own private ones; post, comment, upload, send reports; read the building's audit log |
+| `tenant_rep` | one building | read every post in the building; post, comment and send reports; post bulletins; moderate; manage sections; see and rotate door codes; invite a management rep; see tenant names; read the building's audit log |
+| `mgmt_rep` | one building | read the building's **public** posts and comment on them. It cannot post, send reports, moderate, manage sections, see or rotate door codes, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a private post, or any of the audit log |
+| `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building |
 
 **The post rule is one function: `postVisibilityWhere(viewer)` in
 `src/lib/post-filters.ts`.** It returns a Prisma `where` that includes the building scope.
@@ -205,7 +206,93 @@ management rep whose building was deleted gets no session.
 **In a route:** call `getSession()`, answer 401 without one, 403 for a role that may not
 (`session.role === "mgmt_rep"` is the usual check), 400 when a building is needed and
 there is none. The `require…()` helpers in `auth.ts` throw instead of answering and no
-route uses them.
+route uses them. A route in which an admin changes or removes something does it inside
+`audited()`: see "Audit log".
+
+## Audit log
+
+What an admin did, when, and in which role: the table `audit_log` (model `AuditLogEntry`),
+written and read only through `src/lib/audit-log.ts`. The tenant side of a building reads
+it at `/audit-log`, to check what its admins do with tenants' posts.
+
+**A route in which an admin changes or removes something does it inside `audited()`.** The
+work and its entries are one transaction: an entry that cannot be written undoes the
+action, and an action that fails leaves no entry.
+
+```ts
+await audited(session, async (tx, record) => {
+  await record({ kind: "post_deleted", postId: id });   // about a post, or a comment on it
+  await tx.post.delete({ where: { id } });
+});
+
+await audited(session, async (tx, record) => {
+  const section = await tx.section.create({ data });
+  await record({ kind: "section_created", buildingId, subjectId: section.id, details: { section: section.name } });
+});
+```
+
+- Make every change through `tx`. Call `record` once for each thing that changed, and not
+  at all when nothing did (a status set to what it already was). The actor and the role
+  are taken from the session.
+- **About a post, or a comment on one:** pass `postId` and nothing about the building. The
+  building, the author's unit and whether the details are restricted are read from the
+  post, through `postVisibilityWhere()`, so record before deleting the post.
+  `details.author` is filled in.
+- **About anything else:** pass `buildingId`, read from the row acted on: never from the
+  request, and not from the session either, because a system admin may have entered no
+  building, or another one. `null` is for what belongs to no building. `unitId` is the unit
+  an entry concerns; `restricted: true` keeps the details to that unit, the tenant rep and
+  a system admin. Restrict whenever the details would tell the other units something they
+  are not told elsewhere (a rotated door code says a unit has no registered tenant).
+- **A kind is its string: there is no list to add it to.** A kind exists when the app's
+  strings have `audit_kind_<kind>`: what happened, in words that name nothing ("Deleted a
+  post"), because every reader of the log is shown it. A phase puts the string in its own
+  file, `src/i18n/app/<phase>.en.json` (see "Translation"); the kinds recorded before Part
+  B are in `app.en.json`. `AuditKind` is made from the keys of all those files, so
+  `record()` with a kind that has no string does not compile.
+  `audit_detail_<kind>` is optional: one line with `{names}` filled from `details`, shown
+  to the readers who may see them. A value is text as someone typed it (a section's
+  name), `{ code }` for a status or a role, worded by `audit_value_<code>`, or
+  `{ unit: label }`.
+- **Never in an entry:** a title, a body, a person's name, an email address, a phone
+  number, a token. An entry cannot be removed, so it would keep what a deletion was meant
+  to remove. A post's title is read from the post when the log is shown, through the
+  visibility rule, and is gone when the post is.
+- **Nothing updates or deletes an entry.** No code does, `tests/audit-log.test.ts` fails
+  if any appears, and the database refuses both (trigger `audit_log_append_only`, which
+  exists only in the migration SQL). The table has no foreign keys: an entry outlives the
+  post, the unit, the admin and the building it names. `TRUNCATE` is not refused: the
+  tests empty every table with it.
+
+**Who reads it** is `canReadAuditLog()`: the units and the tenant rep of the building, and
+a system admin who has entered it. A system admin who has entered no building reads the
+entries that belong to no building, never every building's. A management rep, and any role
+added later until it is added there, reads none: the page answers 404. `readAuditLog()`
+gives every reader the time, the role and what happened. The details and the post's title
+are for everyone when the entry is not restricted; otherwise for the unit concerned, the
+tenant rep, a system admin, and anyone who may open the post now. Which admin account
+acted is stored (`actorId`) and shown to nobody. Times are shown in New York time
+(`newYorkTime()`), whatever zone the server keeps.
+
+| Kind | Recorded by |
+| --- | --- |
+| `post_deleted` | `DELETE /api/admin/posts/[id]`, `PATCH /api/admin/posts/[id]/moderate` (delete) |
+| `post_status_changed`, `post_pinned`, `post_unpinned` | `PATCH /api/admin/posts/[id]`, `PATCH /api/admin/posts/[id]/moderate` |
+| `comment_deleted` | `DELETE /api/admin/comments/[id]` |
+| `role_granted` | `POST /api/admin/invite-mgmt` (a management rep), `POST /api/admin/system/onboard` (the new building's tenant rep) |
+| `unit_qr_rotated` | `POST /api/admin/units/[id]/rotate` |
+| `section_created`, `section_renamed`, `section_updated` | `POST /api/admin/sections`, `PUT /api/admin/sections` |
+| `building_entered`, `building_left` | `POST /api/admin/system/switch-building`, in the log of the building entered or left |
+| `signup_status_changed` | `PATCH /api/admin/system/signups`, in no building |
+
+Not recorded: a bulletin (the post is its own record, under the admin's role), an admin's
+own notification settings and password, what a unit does with its own account, and the
+accounts the seed creates. Signing out, or a session that expires, inside a building
+leaves no `building_left`.
+
+A route that records is tested for three things, with `tests/helpers/audit-log.ts`: the
+action leaves exactly the entries it should, a refused attempt leaves none, and the action
+is undone when its entry cannot be written. `tests/README.md` says how.
 
 ## Input rules the routes share
 
@@ -299,15 +386,32 @@ Six languages (`SUPPORTED_LANGS` in `src/lib/i18n.ts`): English, Spanish, Chines
 Russian, and right-to-left Yiddish and Arabic. The viewer's language is the `tn_lang`
 cookie (`getLang()`), set by `POST /api/set-language`.
 
-- **Interface strings** live in three English files: `src/i18n/app.en.json` (the app),
-  `admin.en.json` (admin pages), `landing.en.json` (the landing page). There are no files
-  per language. A whole file is translated at run time by Claude (`translateUiStrings()`)
-  and stored in the `translations` table under a hash of the file, so changing any string
-  re-translates that file once per language.
-- **Adding a string:** add the key to the English file. Server components read it with
+- **Interface strings** are three sets, in English: the app's, the admin pages' and the
+  landing page's (`src/i18n/landing.en.json`). There are no files per language. A whole
+  set is translated at run time by Claude (`translateUiStrings()`) and stored in the
+  `translations` table under its name (`app`, `admin`, `landing`) and a hash of all of
+  it, so changing any string re-translates that set once per language.
+- **The app's and the admin pages' strings are each kept in several files**, which
+  `src/i18n/strings.ts` puts together as `appStrings` and `adminStrings`: `app.en.json`
+  followed by one file per phase in `src/i18n/app/`, and `admin.en.json` followed by one
+  per phase in `src/i18n/admin/` (`b2-print.en.json` to `b14-messages.en.json`, each `{}`
+  until its phase fills it). Phases that are worked on at the same time each have a file
+  of their own, so that no two of them edit the same one. Everything reads the two objects
+  from `strings.ts`, never a JSON file: `getAppStrings()`, `getAdminStrings()`, the
+  `AppStrings` and `AdminStrings` types, the audit log, and
+  `scripts/prewarm-translations.ts`, which has to translate exactly the object the app
+  serves or its translations are stored under a hash the app never asks for.
+- **Adding a string:** add the key to your phase's file in `src/i18n/app/` or
+  `src/i18n/admin/` (a fix to something older goes where its strings already are).
+  Nothing else needs editing: the types, both providers and the prewarm script follow.
+  A key belongs to one file: `tests/interface-strings.test.ts` fails when a key is in two
+  files of a set, or twice in one, and when a file in either folder is not listed in
+  `strings.ts`. A phase that is not in the list adds its file there, named
+  `b<number>-<name>.en.json`. Server components read a string with
   `const { t } = await getAppStrings()` or `getAdminStrings()`; client components with
-  `useI18n()` or `useAdminI18n()`. Do not hard-code interface text. `app.en.json` is sent
-  to every visitor, so put nothing in it that only one role should read.
+  `useI18n()` or `useAdminI18n()`. Do not hard-code interface text. The app's strings,
+  `src/i18n/app/` included, are sent to every visitor, so put nothing in them that only
+  one role should read.
 - **Posts and comments** are stored as written, with an English version in `titleEn` and
   `bodyEn` when the author's language is not English (`getEnglishContent()`, called when
   the post is created). Pages render them through `TranslatedText`, which asks
@@ -334,9 +438,12 @@ short:
 - Route handlers are imported and called; pages are called as functions.
 - `ANTHROPIC_API_KEY`, `RESEND_API_KEY` and `BLOB_READ_WRITE_TOKEN` are forced empty.
   Nothing may leave the machine.
-- **A new route or page that takes an id, or reads or writes inside a building, gets a
-  line in `tests/cross-building.test.ts`.** What each role sees inside its own building is
-  in `tests/post-visibility.test.ts`.
+- **A new route or page that takes an id, or reads or writes inside a building, is asked
+  about another building's rows.** A phase does that in its own file,
+  `tests/<phase>-cross-building.test.ts`, with the two buildings and the checks in
+  `tests/helpers/cross-building.ts`; `tests/cross-building.test.ts` covers what existed
+  before Part B. What each role sees inside its own building is in
+  `tests/post-visibility.test.ts`.
 - A test that passed the first time has not shown that it can fail: break the rule it
   guards and watch it fail once.
 
@@ -403,6 +510,7 @@ Each change updates the documents it makes false, in the same pull request:
 | add a migration | nothing here; report it in the pull request for `BLOCKERS.md` |
 | add or change a role, or who may see or do what | `postVisibilityWhere()` first, then "Roles, and who may see what" here, and the role tests |
 | add a rate limit, an input limit or a notification | the matching table here |
+| record a new kind of admin action, or change who reads the audit log | the table and the rules under "Audit log" here |
 | add a file to `src/lib/`, or a convention later sessions must follow | "Where things are" or "Conventions" here |
 | change how tests are written or run | `tests/README.md` |
 | ship a feature from `ROADMAP.md` | mark it shipped in `ROADMAP.md`, and add what a later session needs to know here |
@@ -410,3 +518,13 @@ Each change updates the documents it makes false, in the same pull request:
 
 Document what the code does. If the code and a document disagree, the code is right: fix
 the document, or report the code.
+
+Where a phase's own additions go, so that phases worked on at the same time do not edit
+the same file:
+
+| What | Where |
+| --- | --- |
+| Interface strings | the phase's file in `src/i18n/app/` and in `src/i18n/admin/` ("Translation") |
+| Kinds of audit log entry | `audit_kind_<kind>` and `audit_detail_<kind>` in the phase's file in `src/i18n/app/` ("Audit log") |
+| Checks against another building | `tests/<phase>-cross-building.test.ts`, on `tests/helpers/cross-building.ts` |
+| Tests of routes that record in the audit log | the phase's own test file, on `tests/helpers/audit-log.ts` |

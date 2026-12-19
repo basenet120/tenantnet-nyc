@@ -15,6 +15,8 @@ buildings side by side.
   and Arabic.
 - Three kinds of admin: a tenant rep runs a building, a management rep reads its public
   posts, and a system admin sets up buildings.
+- What an admin does (deleting a post, changing a status, rotating a door code and so on)
+  is recorded in a log that the building's tenants can read and nobody can change.
 
 Next.js 16, React 19, Prisma 7 on PostgreSQL, Tailwind CSS 4, deployed on Vercel.
 

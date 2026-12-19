@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
+import { audited } from "@/lib/audit-log";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
@@ -31,7 +32,10 @@ export async function POST(
   // A new code is for whoever lives in the unit now. The account the last tenant made goes
   // with the old code: their sessions, their username, address and password, any reset link
   // already sent to them, and their preferences. The unit's posts and comments stay.
-  await prisma.$transaction(async (tx) => {
+  await audited(session, async (tx, record) => {
+    // Which unit it was is for that unit and the tenant side's admins: a rotation says a
+    // unit has no registered tenant for now, and units are not told that about each other.
+    await record({ kind: "unit_qr_rotated", buildingId: unit.buildingId, unitId: id, subjectId: id, restricted: true, details: { unit: { unit: unit.label } } });
     await tx.session.deleteMany({ where: { unitId: id } });
     await tx.passwordResetToken.deleteMany({ where: { unitId: id } });
     await tx.unit.update({

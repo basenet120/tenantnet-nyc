@@ -28,14 +28,16 @@ describe("the footer on a building's admin pages", () => {
 });
 
 describe("the footer on the tenant pages", () => {
-  it.each(["unit", "tenant_rep", "system_admin"] as const)("lists the new-post page for a %s", (role) => {
-    expect(links("/dashboard", role)).toEqual(["/dashboard", "/new-post", "/settings"]);
+  it.each(["unit", "tenant_rep", "system_admin"] as const)("lists the new-post page and the audit log for a %s", (role) => {
+    expect(links("/dashboard", role)).toEqual(["/dashboard", "/new-post", "/audit-log", "/settings"]);
+    expect(links("/audit-log", role)).toEqual(["/dashboard", "/new-post", "/audit-log", "/settings"]);
   });
 
-  it("does not list it for a management rep, who cannot post", () => {
+  it("lists neither for a management rep, who cannot post and is not shown the log", () => {
     expect(links("/dashboard", "mgmt_rep")).toEqual(["/dashboard", "/settings"]);
     expect(links("/post/some-id", "mgmt_rep")).toEqual(["/dashboard", "/settings"]);
     expect(links("/settings", "mgmt_rep")).toEqual(["/dashboard", "/settings"]);
+    expect(links("/audit-log", "mgmt_rep")).toEqual(["/dashboard", "/settings"]);
   });
 });
 
@@ -50,7 +52,7 @@ describe("the footer on the system pages", () => {
 });
 
 describe("the footer for a visitor with no session", () => {
-  it.each(["/dashboard", "/new-post", "/settings", "/admin", "/admin/units", "/admin/system", "/no-such-page"])("lists nothing on %s", (pathname) => {
+  it.each(["/dashboard", "/new-post", "/audit-log", "/settings", "/admin", "/admin/units", "/admin/system", "/no-such-page"])("lists nothing on %s", (pathname) => {
     expect(links(pathname, null)).toEqual([]);
   });
 });

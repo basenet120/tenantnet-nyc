@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { ACCOUNT_LIMITS, boundedText, normalizeEmail } from "@/lib/account-input";
 import { afterResponse } from "@/lib/after-response";
+import { audited } from "@/lib/audit-log";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { sendMgmtRepInvite } from "@/lib/email";
@@ -64,15 +65,19 @@ export async function POST(request: Request) {
   });
 
   try {
-    await prisma.admin.create({
-      data: {
-        email,
-        passwordHash,
-        role: "mgmt_rep",
-        buildingId,
-        name: name || null,
-        invitedBy: session.adminId,
-      },
+    await audited(session, async (tx, record) => {
+      const invited = await tx.admin.create({
+        data: {
+          email,
+          passwordHash,
+          role: "mgmt_rep",
+          buildingId,
+          name: name || null,
+          invitedBy: session.adminId,
+        },
+      });
+      // The role, not the person: the log names nobody.
+      await record({ kind: "role_granted", buildingId, subjectId: invited.id, details: { role: { code: "mgmt_rep" } } });
     });
   } catch (error) {
     // Someone else was given the address between the check above and this write.

@@ -10,7 +10,13 @@
 //   }));
 //
 // and empties the queue before each test: beforeEach(forgetAfterResponse).
-const waiting: (() => unknown)[] = [];
+//
+// The queue is kept on globalThis, not in this module. After vi.resetModules() a route that
+// is loaded again gets a new copy of this file, and work it handed to that copy's after()
+// would wait in a queue the test never runs: a test that looks for what a request changed
+// would then find nothing, and pass. Each test file has its own globalThis.
+const shared = globalThis as { afterResponseQueue?: (() => unknown)[] };
+const waiting = (shared.afterResponseQueue ??= []);
 
 export function after(task: () => unknown) {
   waiting.push(task);

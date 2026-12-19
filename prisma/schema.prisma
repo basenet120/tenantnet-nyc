@@ -285,6 +285,38 @@ model Image {
   @@map("images")
 }
 
+// What an admin did, when, and in which role. Written through audited() in
+// src/lib/audit-log.ts and never changed afterwards: no code updates or deletes a row, and
+// the database refuses both (trigger "audit_log_append_only", which Prisma cannot express
+// here and which exists only in the migration SQL).
+//
+// There are no relations on purpose. An entry outlives the post, the comment, the unit, the
+// admin and the building it names, so every id below is a plain value, not a foreign key.
+model AuditLogEntry {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now()) @map("created_at")
+  // The building of the thing acted on. Null: it belongs to no building (a signup request).
+  buildingId String?  @map("building_id")
+  // What happened. Its wording is the string "audit_kind_<kind>" among the app's strings.
+  kind       String
+  // The admin's role when they acted, and their id. The role is shown; the id never is.
+  actorRole  String   @map("actor_role")
+  actorId    String   @map("actor_id")
+  // The post the entry is about, if any: readers who may open it are shown its title.
+  postId     String?  @map("post_id")
+  // The unit the entry concerns (the post's author, the unit whose code was rotated).
+  unitId     String?  @map("unit_id")
+  // The row acted on when it is not that post (a comment, a section, an admin). Never shown.
+  subjectId  String?  @map("subject_id")
+  // True: `details` are for that unit, the tenant rep and a system admin only.
+  restricted Boolean  @default(false)
+  // Values for the line "audit_detail_<kind>". Never a title, a body, a name or an address.
+  details    Json     @default("{}")
+
+  @@index([buildingId, createdAt])
+  @@map("audit_log")
+}
+
 model Translation {
   id         String   @id @default(uuid())
   lang       String

@@ -88,6 +88,7 @@ function buildBreadcrumb(pathname: string, t: (key: any) => string): Segment[] {
     "/settings": t("settings_title"),
     "/new-post": t("new_post_title"),
     "/send-report": t("report_title"),
+    "/audit-log": t("audit_title"),
   };
   if (TENANT_ROUTES[pathname]) {
     crumbs.push({ href: pathname, label: TENANT_ROUTES[pathname] });
