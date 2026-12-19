@@ -7,6 +7,23 @@ const resend = process.env.RESEND_API_KEY
 const FROM_ADDRESS =
   "TENANTNET.NYC <notifications@tenantnet.nyc>";
 
+/**
+ * Makes a value safe to put into the HTML of an email, as text or inside a quoted attribute.
+ * Every value a template interpolates goes through this: names, titles, labels and
+ * addresses are typed by people, and unescaped they would be markup in the reader's inbox.
+ * Subjects are plain text and are not escaped.
+ */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const esc = escapeHtml;
+
 function wrapHtml(content: string): string {
   return `
 <!DOCTYPE html>
@@ -53,11 +70,11 @@ export async function sendWelcomeEmail(
           Welcome Home
         </h2>
         <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
-          Hey ${firstName} — we're excited to have you join our building's community.
+          Hey ${esc(firstName)} — we're excited to have you join our building's community.
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:20px;margin-bottom:24px;">
           <p style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:0.15em;color:#a8a29e;">Your Unit</p>
-          <p style="margin:0;font-size:22px;font-weight:900;color:#f5f0eb;font-family:'Archivo Black',Impact,sans-serif;">${unitLabel}</p>
+          <p style="margin:0;font-size:22px;font-weight:900;color:#f5f0eb;font-family:'Archivo Black',Impact,sans-serif;">${esc(unitLabel)}</p>
         </div>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;line-height:1.6;">
           TENANTNET.NYC is your building's private forum. Report maintenance issues, document landlord disputes, stay informed with bulletins, and connect with your neighbors.
@@ -94,12 +111,12 @@ export async function sendNewPostNotification(
           New Post
         </h2>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
-          <strong style="color:#f5f0eb;">${unitLabel}</strong> posted in <strong style="color:#d4795f;">${sectionName}</strong>
+          <strong style="color:#f5f0eb;">${esc(unitLabel)}</strong> posted in <strong style="color:#d4795f;">${esc(sectionName)}</strong>
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:16px;margin-bottom:24px;">
-          <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${postTitle}</p>
+          <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${esc(postTitle)}</p>
         </div>
-        <a href="${postUrl}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
+        <a href="${esc(postUrl)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           View Post
         </a>
       `),
@@ -131,12 +148,12 @@ export async function sendCommentNotification(
           New Comment
         </h2>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
-          <strong style="color:#f5f0eb;">${commenterLabel}</strong> commented on your post
+          <strong style="color:#f5f0eb;">${esc(commenterLabel)}</strong> commented on your post
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:16px;margin-bottom:24px;">
-          <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${postTitle}</p>
+          <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${esc(postTitle)}</p>
         </div>
-        <a href="${postUrl}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
+        <a href="${esc(postUrl)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           View Post
         </a>
       `),
@@ -172,14 +189,14 @@ export async function sendStatusChangeNotification(
           Your post status has changed
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:16px;margin-bottom:24px;">
-          <p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#f5f0eb;">${postTitle}</p>
+          <p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#f5f0eb;">${esc(postTitle)}</p>
           <p style="margin:0;font-size:13px;">
-            <span style="color:#a8a29e;text-transform:uppercase;">${oldStatus}</span>
+            <span style="color:#a8a29e;text-transform:uppercase;">${esc(oldStatus)}</span>
             <span style="color:#a8a29e;margin:0 8px;">&rarr;</span>
-            <span style="color:#d4a843;font-weight:700;text-transform:uppercase;">${newStatus}</span>
+            <span style="color:#d4a843;font-weight:700;text-transform:uppercase;">${esc(newStatus)}</span>
           </p>
         </div>
-        <a href="${postUrl}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
+        <a href="${esc(postUrl)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           View Post
         </a>
       `),
@@ -209,15 +226,15 @@ export async function sendMgmtRepInvite(
           Management Rep Invite
         </h2>
         <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
-          You've been invited as a management representative for <strong>${buildingName}</strong> on TENANTNET.NYC.
+          You've been invited as a management representative for <strong>${esc(buildingName)}</strong> on TENANTNET.NYC.
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:20px;margin-bottom:24px;">
           <p style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:0.15em;color:#a8a29e;">Your Temporary Password</p>
-          <p style="margin:0;font-size:18px;font-weight:700;color:#f5f0eb;font-family:monospace;">${tempPassword}</p>
+          <p style="margin:0;font-size:18px;font-weight:700;color:#f5f0eb;font-family:monospace;">${esc(tempPassword)}</p>
           <p style="margin:8px 0 0;font-size:12px;color:#a8a29e;">Please change this after your first login.</p>
         </div>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
-          As a management rep, you can view all posts and comment, helping maintain open communication with tenants.
+          As a management rep, you can view the building's public posts and comment on them, helping maintain open communication with tenants.
         </p>
         <a href="https://tenantnet.nyc/admin/login" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
           Sign In
@@ -249,12 +266,12 @@ export async function sendTenantRepInvite(
           Tenant Rep Account
         </h2>
         <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
-          <strong>${buildingName}</strong> has been set up on TENANTNET.NYC. You are the building's Tenant Representative.
+          <strong>${esc(buildingName)}</strong> has been set up on TENANTNET.NYC. You are the building's Tenant Representative.
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:20px;margin-bottom:24px;">
           <p style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:0.15em;color:#a8a29e;">Your Login Credentials</p>
-          <p style="margin:0;font-size:14px;color:#f5f0eb;">Email: <strong>${to}</strong></p>
-          <p style="margin:4px 0 0;font-size:14px;color:#f5f0eb;">Password: <strong style="font-family:monospace;">${tempPassword}</strong></p>
+          <p style="margin:0;font-size:14px;color:#f5f0eb;">Email: <strong>${esc(to)}</strong></p>
+          <p style="margin:4px 0 0;font-size:14px;color:#f5f0eb;">Password: <strong style="font-family:monospace;">${esc(tempPassword)}</strong></p>
           <p style="margin:8px 0 0;font-size:12px;color:#a8a29e;">Please change your password after first login.</p>
         </div>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
@@ -289,7 +306,7 @@ export async function sendBuildingSignupConfirmation(
           Request Received
         </h2>
         <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
-          Thanks for your interest in TENANTNET.NYC for <strong>${address}</strong>.
+          Thanks for your interest in TENANTNET.NYC for <strong>${esc(address)}</strong>.
         </p>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;line-height:1.6;">
           We've received your request and will review it shortly. If approved, we'll set up your building's private forum and send you login credentials.
@@ -325,10 +342,10 @@ export async function sendPostForwardEmail(
           Auto-Forwarded Post
         </h2>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
-          A new post was created in <strong style="color:#d4795f;">${sectionName}</strong>
+          A new post was created in <strong style="color:#d4795f;">${esc(sectionName)}</strong>
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:16px;margin-bottom:24px;">
-          <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${postTitle}</p>
+          <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${esc(postTitle)}</p>
         </div>
         <a href="https://tenantnet.nyc/dashboard" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           View on TENANTNET.NYC
@@ -356,8 +373,8 @@ export async function sendWeeklyDigest(
   const postRows = posts.map((p) => `
     <tr>
       <td style="padding:8px 0;font-size:13px;color:#f5f0eb;border-bottom:1px solid #3a3a3a;">
-        <strong>${p.title}</strong>
-        <br><span style="font-size:11px;color:#a8a29e;">${p.sectionName} &middot; ${p.createdAt.toLocaleDateString()}</span>
+        <strong>${esc(p.title)}</strong>
+        <br><span style="font-size:11px;color:#a8a29e;">${esc(p.sectionName)} &middot; ${p.createdAt.toLocaleDateString()}</span>
       </td>
     </tr>
   `).join("");
@@ -372,7 +389,7 @@ export async function sendWeeklyDigest(
           Weekly Digest
         </h2>
         <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
-          ${buildingName} — ${posts.length} new ${posts.length === 1 ? "post" : "posts"} this week
+          ${esc(buildingName)} — ${posts.length} new ${posts.length === 1 ? "post" : "posts"} this week
         </p>
         <table style="margin:0 0 24px;width:100%;" cellpadding="0" cellspacing="0">
           ${postRows || '<tr><td style="padding:8px 0;font-size:13px;color:#a8a29e;">No new posts this week.</td></tr>'}
