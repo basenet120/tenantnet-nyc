@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { afterResponse } from "@/lib/after-response";
+import { audited } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 import { notifyStatusChange } from "@/lib/notifications";
 import { canViewPost } from "@/lib/post-filters";
@@ -44,15 +44,21 @@ export async function PATCH(
     );
   }
 
-  // Read first, so that a status set to what it already was is not announced as a change.
-  const before = data.status ? await prisma.post.findUnique({ where: { id }, select: { status: true } }) : null;
+  const newStatus = data.status;
 
-  const post = await prisma.post.update({
-    where: { id },
-    data,
+  const { post, before } = await audited(session, async (tx, record) => {
+    // Read first, so that a pin or a status set to what it already was is neither recorded
+    // nor announced as a change.
+    const before = await tx.post.findUnique({ where: { id }, select: { status: true, isPinned: true } });
+    if (before && data.isPinned !== undefined && before.isPinned !== data.isPinned) {
+      await record({ kind: data.isPinned ? "post_pinned" : "post_unpinned", postId: id });
+    }
+    if (before && newStatus && before.status !== newStatus) {
+      await record({ kind: "post_status_changed", postId: id, details: { from: { code: before.status ?? "none" }, to: { code: newStatus } } });
+    }
+    return { post: await tx.post.update({ where: { id }, data }), before };
   });
 
-  const newStatus = data.status;
   if (before && newStatus && before.status !== newStatus) {
     await afterResponse(() => notifyStatusChange(id, before.status, newStatus, session.email));
   }
@@ -80,7 +86,11 @@ export async function DELETE(
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 
-  await prisma.post.delete({ where: { id } });
+  await audited(session, async (tx, record) => {
+    // Before the post goes: the entry takes its building and its author from it.
+    await record({ kind: "post_deleted", postId: id });
+    await tx.post.delete({ where: { id } });
+  });
 
   return NextResponse.json({ success: true });
 }

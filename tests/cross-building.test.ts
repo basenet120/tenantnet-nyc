@@ -29,6 +29,7 @@ import { GET as listSections } from "@/app/api/sections/route";
 import { POST as setLanguage } from "@/app/api/set-language/route";
 import { GET as readSettings, PATCH as updateSettings } from "@/app/api/settings/route";
 import { POST as translate } from "@/app/api/translate/route";
+import AuditLogPage from "@/app/audit-log/page";
 import DashboardPage from "@/app/dashboard/page";
 import PostPage from "@/app/post/[id]/page";
 import SectionFeedPage from "@/app/section/[slug]/page";
@@ -90,6 +91,9 @@ async function twoBuildings() {
   const tenantRep = await createAdmin("tenant_rep", home.id);
   const mgmtRep = await createAdmin("mgmt_rep", home.id);
   const systemAdmin = await createAdmin("system_admin", null);
+  await prisma.auditLogEntry.create({
+    data: { buildingId: home.id, kind: "section_created", actorRole: "tenant_rep", actorId: tenantRep.id, details: { section: "Home laundry" } },
+  });
 
   const building = await createBuilding({
     name: `${MARK} Towers`,
@@ -129,7 +133,22 @@ async function twoBuildings() {
     data: { address: `5 ${MARK} Signup Street`, contactName: `${MARK} applicant`, contactEmail: "otherside-applicant@example.test" },
   });
 
-  const rows = [building, section, ownSection, unit, publicPost, privatePost, publicComment, privateComment, record, otherTenantRep, otherMgmtRep, signup];
+  // Its audit log: a renamed section, something done to a post, and an entry that belongs to
+  // no building at all, which only a system admin outside every building may read.
+  const byOtherRep = { actorRole: "tenant_rep", actorId: otherTenantRep.id };
+  const logEntries = [
+    await prisma.auditLogEntry.create({
+      data: { ...byOtherRep, buildingId: building.id, kind: "section_renamed", details: { from: `${MARK} issues`, to: `${MARK} repairs` } },
+    }),
+    await prisma.auditLogEntry.create({
+      data: { ...byOtherRep, buildingId: building.id, kind: "post_pinned", postId: publicPost.id, unitId: unit.id, details: { author: { unit: `${MARK} 1A` } } },
+    }),
+    await prisma.auditLogEntry.create({
+      data: { actorRole: "system_admin", actorId: systemAdmin.id, buildingId: null, kind: "signup_status_changed", subjectId: signup.id, details: { from: `${MARK} pending`, to: "approved" } },
+    }),
+  ];
+
+  const rows = [building, section, ownSection, unit, publicPost, privatePost, publicComment, privateComment, record, otherTenantRep, otherMgmtRep, signup, ...logEntries];
   const signInAs = {
     unit: () => signInAsUnit(homeUnit),
     tenantRep: () => signInAsAdmin(tenantRep),
@@ -177,6 +196,7 @@ const postPage = (id: string) => PostPage({ params: Promise.resolve({ id }) });
 const sectionPage = (slug: string) => SectionFeedPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve({}) });
 const buildingPage = (buildingId: string) => BuildingDetailPage({ params: Promise.resolve({ buildingId }) });
 const adminLayout = () => AdminLayout({ children: null });
+const auditLogPage = () => AuditLogPage({ searchParams: Promise.resolve({}) });
 const recordsRequest = (buildingId: string, type: string) => buildingRecords(apiRequest(`/api/building-records?buildingId=${buildingId}&type=${type}`));
 
 // Who is refused how. A unit has no admin session; a management rep may change nothing;
@@ -318,12 +338,13 @@ describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) =>
     await expect(postPage(f.home.post.id)).resolves.toBeDefined();
   });
 
-  it("are neither read nor shown by the dashboard, a section with the same slug, the admin pages or the admin layout", async () => {
+  it("are neither read nor shown by the dashboard, a section with the same slug, the audit log, the admin pages or the admin layout", async () => {
     const f = await twoBuildings();
     await f.signInAs[caller]();
-    // A unit has no admin pages to open.
+    // A unit has no admin pages to open, and a management rep no audit log.
     const adminPages = caller === "unit" ? [] : [() => AdminDashboardPage(), () => AdminNotificationsPage()];
-    const pages = [() => DashboardPage(), () => sectionPage("issues"), adminLayout, ...adminPages];
+    const tenantSidePages = caller === "mgmtRep" ? [] : [auditLogPage];
+    const pages = [() => DashboardPage(), () => sectionPage("issues"), adminLayout, ...tenantSidePages, ...adminPages];
 
     for (const page of pages) {
       expect(fromOther(await rowsReadBy(page), f)).toEqual([]);
@@ -331,6 +352,9 @@ describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) =>
     }
     expect(pageText(await DashboardPage())).toContain(HOME_TITLE);
     expect(pageText(await sectionPage("issues"))).toContain(HOME_TITLE);
+    // The audit log is not simply empty either: the caller's own building is in it.
+    if (caller === "mgmtRep") await expect(auditLogPage()).rejects.toMatchObject(NOT_FOUND);
+    else expect(pageText(await auditLogPage())).toContain("Home laundry");
     if (caller === "unit") {
       await expect(AdminDashboardPage()).rejects.toMatchObject(redirectTo("/admin/login"));
       await expect(AdminNotificationsPage()).rejects.toMatchObject(redirectTo("/admin/login"));
@@ -381,7 +405,11 @@ describe("a building named in the body of a request", () => {
 
     expect(response.status).toBe(201);
     expectChangesAtHomeOnly(changes, f);
-    expect(changes).toMatchObject([{ table: "sections", change: "added", row: { slug: "parking", building_id: f.home.building.id } }]);
+    // The section, and the entry in the audit log that says it was added: both at home.
+    expect(changes.sort((a, b) => a.table.localeCompare(b.table))).toMatchObject([
+      { table: "audit_log", change: "added", row: { kind: "section_created", building_id: f.home.building.id } },
+      { table: "sections", change: "added", row: { slug: "parking", building_id: f.home.building.id } },
+    ]);
   });
 
   it.each(["unit", "tenantRep", "systemAdmin"] as const)("is ignored by POST /api/posts for %s: the post is added at home", async (caller) => {
@@ -594,6 +622,21 @@ describe("a system admin", () => {
       expect(changes).toEqual([]);
     }
     expect(await (await listSections()).json()).toEqual([]);
+  });
+
+  it("reads the audit log of the building it has entered, and with none entered only what belongs to no building", async () => {
+    const f = await twoBuildings();
+
+    await f.signInAs.systemAdmin();
+    const inside = pageText(await auditLogPage());
+    await signInAsAdmin(f.home.systemAdmin);
+    const outside = pageText(await auditLogPage());
+
+    expect(inside).toContain("Home laundry");
+    expect(fromOther(inside, f)).toEqual([]);
+    // Outside: the signup request's entry, and neither building's.
+    expect(outside).toContain(`${MARK} pending`);
+    expect(outside).not.toMatch(/Home laundry|repairs|1A/);
   });
 
   // The two places where a system admin reaches a building other than the one it has

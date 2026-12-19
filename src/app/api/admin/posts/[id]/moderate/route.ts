@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { afterResponse } from "@/lib/after-response";
+import { audited } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 import { notifyStatusChange } from "@/lib/notifications";
 import { canViewPost } from "@/lib/post-filters";
@@ -34,18 +34,16 @@ export async function PATCH(
   }
 
   switch (action) {
-    case "pin": {
-      const post = await prisma.post.update({
-        where: { id },
-        data: { isPinned: true },
-      });
-      return NextResponse.json(post);
-    }
-
+    case "pin":
     case "unpin": {
-      const post = await prisma.post.update({
-        where: { id },
-        data: { isPinned: false },
+      const isPinned = action === "pin";
+      const post = await audited(session, async (tx, record) => {
+        // A post that is already pinned (or already is not) has not been changed.
+        const before = await tx.post.findUnique({ where: { id }, select: { isPinned: true } });
+        if (before && before.isPinned !== isPinned) {
+          await record({ kind: isPinned ? "post_pinned" : "post_unpinned", postId: id });
+        }
+        return tx.post.update({ where: { id }, data: { isPinned } });
       });
       return NextResponse.json(post);
     }
@@ -58,11 +56,14 @@ export async function PATCH(
         );
       }
       const newStatus = value as PostStatus;
-      // Read first, so that a status set to what it already was is not announced as a change.
-      const before = await prisma.post.findUnique({ where: { id }, select: { status: true } });
-      const post = await prisma.post.update({
-        where: { id },
-        data: { status: newStatus },
+      const { post, before } = await audited(session, async (tx, record) => {
+        // Read first, so that a status set to what it already was is neither recorded nor
+        // announced as a change.
+        const before = await tx.post.findUnique({ where: { id }, select: { status: true } });
+        if (before && before.status !== newStatus) {
+          await record({ kind: "post_status_changed", postId: id, details: { from: { code: before.status ?? "none" }, to: { code: newStatus } } });
+        }
+        return { post: await tx.post.update({ where: { id }, data: { status: newStatus } }), before };
       });
       if (before && before.status !== newStatus) {
         await afterResponse(() => notifyStatusChange(id, before.status, newStatus, session.email));
@@ -71,7 +72,11 @@ export async function PATCH(
     }
 
     case "delete": {
-      await prisma.post.delete({ where: { id } });
+      await audited(session, async (tx, record) => {
+        // Before the post goes: the entry takes its building and its author from it.
+        await record({ kind: "post_deleted", postId: id });
+        await tx.post.delete({ where: { id } });
+      });
       return NextResponse.json({ success: true });
     }
 

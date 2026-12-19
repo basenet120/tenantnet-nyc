@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { afterResponse } from "@/lib/after-response";
+import { audited } from "@/lib/audit-log";
 import { randomBytes } from "crypto";
 import { ACCOUNT_LIMITS, boundedText, normalizeEmail, passwordProblem } from "@/lib/account-input";
 import { generateBuildingRecordUrls, lookupHpdBuildingId } from "@/lib/nyc-records";
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
   const passwordHash = await hashPassword(tenantRepPassword);
 
   // Single transaction
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await audited(session, async (tx, record) => {
     // 1. Create building
     const building = await tx.building.create({
       data: {
@@ -137,6 +138,8 @@ export async function POST(request: Request) {
         invitedBy: session.adminId,
       },
     });
+    // The first entry of the new building's log.
+    await record({ kind: "role_granted", buildingId: building.id, subjectId: admin.id, details: { role: { code: "tenant_rep" } } });
 
     return { building, admin, unitCount: units.length };
   });

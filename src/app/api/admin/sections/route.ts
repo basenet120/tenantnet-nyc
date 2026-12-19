@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { audited } from "@/lib/audit-log";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
@@ -34,9 +35,21 @@ export async function PUT(request: NextRequest) {
   if (hasIssueTracking !== undefined) data.hasIssueTracking = hasIssueTracking;
   if (sortOrder !== undefined) data.sortOrder = sortOrder;
 
-  const section = await prisma.section.update({
-    where: { id },
-    data,
+  const section = await audited(session, async (tx, record) => {
+    const section = await tx.section.update({ where: { id }, data });
+    // Compared as stored, so a section saved as it was leaves no entry. The entry belongs
+    // to the section's own building, whichever building a system admin has entered.
+    if (section.name !== existing.name) {
+      await record({ kind: "section_renamed", buildingId: section.buildingId, subjectId: id, details: { from: existing.name, to: section.name } });
+    }
+    if (
+      section.description !== existing.description ||
+      section.hasIssueTracking !== existing.hasIssueTracking ||
+      section.sortOrder !== existing.sortOrder
+    ) {
+      await record({ kind: "section_updated", buildingId: section.buildingId, subjectId: id, details: { section: section.name } });
+    }
+    return section;
   });
 
   return NextResponse.json(section);
@@ -74,15 +87,19 @@ export async function POST(request: NextRequest) {
   });
   const nextSortOrder = (maxResult._max.sortOrder ?? 0) + 1;
 
-  const section = await prisma.section.create({
-    data: {
-      name,
-      slug,
-      buildingId,
-      description: description ?? "",
-      hasIssueTracking: hasIssueTracking ?? false,
-      sortOrder: nextSortOrder,
-    },
+  const section = await audited(session, async (tx, record) => {
+    const section = await tx.section.create({
+      data: {
+        name,
+        slug,
+        buildingId,
+        description: description ?? "",
+        hasIssueTracking: hasIssueTracking ?? false,
+        sortOrder: nextSortOrder,
+      },
+    });
+    await record({ kind: "section_created", buildingId, subjectId: section.id, details: { section: section.name } });
+    return section;
   });
 
   return NextResponse.json(section, { status: 201 });

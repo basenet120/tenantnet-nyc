@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { audited } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 
 export async function GET() {
@@ -28,9 +29,18 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "id and status are required" }, { status: 400 });
   }
 
-  const signup = await prisma.buildingSignup.update({
-    where: { id },
-    data: { status },
+  const signup = await audited(session, async (tx, record) => {
+    const before = await tx.buildingSignup.findUnique({ where: { id }, select: { status: true } });
+    const signup = await tx.buildingSignup.update({
+      where: { id },
+      data: { status },
+    });
+    // A signup request is in no building, and neither is its entry. The entry holds the
+    // two statuses and nothing about whoever asked.
+    if (before && before.status !== signup.status) {
+      await record({ kind: "signup_status_changed", buildingId: null, subjectId: id, details: { from: { code: before.status }, to: { code: signup.status } } });
+    }
+    return signup;
   });
 
   return NextResponse.json(signup);
