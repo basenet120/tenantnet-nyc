@@ -6,6 +6,7 @@ import { AppFooter } from "@/components/app-footer";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { NavigationCursor } from "@/components/navigation-cursor";
 import { getAppStrings } from "@/lib/get-app-strings";
+import { getSession } from "@/lib/auth";
 import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
@@ -87,6 +88,11 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const { strings, lang, dir } = await getAppStrings();
+  // The footer lists the links this visitor's role can use. A layout is not rendered again
+  // on navigation, so whatever signs someone in or out calls router.refresh() to have this
+  // read again.
+  const session = await getSession();
+  const footerRole = session ? (session.type === "unit" ? "unit" : session.role) : null;
 
   return (
     <html
@@ -105,7 +111,7 @@ export default async function RootLayout({
           <div className="pb-16">
             {children}
           </div>
-          <AppFooter />
+          <AppFooter role={footerRole} />
         </I18nProvider>
         <ToasterProvider />
       </body>
