@@ -44,10 +44,11 @@ export function TranslatedText({
 
     let cancelled = false;
 
+    // The server translates the stored text of the post or comment that sourceId names.
     fetch("/api/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, toLang: lang, sourceType, sourceId }),
+      body: JSON.stringify({ toLang: lang, sourceType, sourceId }),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
