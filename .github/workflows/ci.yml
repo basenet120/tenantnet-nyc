@@ -1,0 +1,75 @@
+name: CI
+
+# Lint, typecheck, tests and a production build, on every pull request and on every push
+# to the two long-lived branches. It needs no secrets: the tests build their own database,
+# and email, translation and uploads are skipped when their keys are missing.
+on:
+  pull_request:
+  push:
+    branches: [main, integration]
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request or branch replaces the run in progress.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      # The same major version as local development. Trust authentication, as locally: the
+      # server is reachable from this job only, and holds nothing but rows the tests make.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: tenantnet
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      # The tests never use this database itself: they add "_test" to its name and rebuild
+      # that one from the migrations on every run (see tests/README.md).
+      DATABASE_URL: postgresql://postgres@localhost:5432/tenantnet
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 26: what the app is developed on, and the current LTS line.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          node --version
+          npm --version
+          npm ci
+
+      # Fails on errors. Warnings are reported and do not fail the run.
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
