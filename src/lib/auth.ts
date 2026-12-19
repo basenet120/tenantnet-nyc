@@ -9,7 +9,8 @@ export type SessionData =
   | { type: "admin"; adminId: string; email: string; role: "tenant_rep" | "mgmt_rep"; buildingId: string; name: string | null }
   | null;
 
-export async function getSession(): Promise<SessionData> {
+/** The session row that the request's cookie names, unless it has expired. */
+async function currentSessionRow() {
   const cookieStore = await cookies();
   const sessionToken = cookieStore.get(COOKIE_NAME)?.value;
   if (!sessionToken) return null;
@@ -23,8 +24,18 @@ export async function getSession(): Promise<SessionData> {
   });
 
   if (!session || session.expiresAt < new Date()) return null;
+  return session;
+}
+
+export async function getSession(): Promise<SessionData> {
+  const session = await currentSessionRow();
+  if (!session) return null;
 
   if (session.unit) {
+    // Scanning a door code starts a session before anyone has registered. That session can
+    // register (see getRegisteringUnit) and nothing else: to every page and every other
+    // route, a unit has no session until it has an account. So isRegistered is true below.
+    if (!session.unit.isRegistered) return null;
     return {
       type: "unit",
       unitId: session.unit.id,
@@ -58,6 +69,16 @@ export async function getSession(): Promise<SessionData> {
     };
   }
   return null;
+}
+
+/**
+ * The unit whose door code was scanned, registered or not. Only the registration flow asks
+ * this: everything else goes through getSession().
+ */
+export async function getRegisteringUnit(): Promise<{ unitId: string; unitLabel: string; isRegistered: boolean } | null> {
+  const session = await currentSessionRow();
+  if (!session?.unit) return null;
+  return { unitId: session.unit.id, unitLabel: session.unit.label, isRegistered: session.unit.isRegistered };
 }
 
 export async function requireUnit() {
@@ -116,6 +137,16 @@ export function sessionBuildingId(session: NonNullable<SessionData>): string | n
   return session.buildingId;
 }
 
+/**
+ * Deletes every session that has expired, and says how many there were. An expired session
+ * is never accepted again, so nothing else would remove its row. This runs each time someone
+ * signs in; a scheduled job may call it as well.
+ */
+export async function deleteExpiredSessions(): Promise<number> {
+  const { count } = await prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  return count;
+}
+
 export async function createUnitSession(unitId: string, buildingId: string): Promise<string> {
   const token = randomBytes(32).toString("hex");
   const expiresAt = new Date();
@@ -124,6 +155,7 @@ export async function createUnitSession(unitId: string, buildingId: string): Pro
   await prisma.session.create({
     data: { unitId, buildingId, token, expiresAt },
   });
+  await deleteExpiredSessions();
 
   return token;
 }
@@ -136,6 +168,7 @@ export async function createAdminSession(adminId: string, buildingId: string | n
   await prisma.session.create({
     data: { adminId, buildingId, token, expiresAt },
   });
+  await deleteExpiredSessions();
 
   return token;
 }
