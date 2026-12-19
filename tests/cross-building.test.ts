@@ -34,6 +34,7 @@ import { createUnitSession, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { everyRow, rowsChanged } from "./helpers/database";
 import { createAdmin, createBuilding, createComment, createPost, createSection, createUnit } from "./helpers/factories";
+import { ACCEPTED } from "./helpers/outbox";
 import { NOT_FOUND, pageText, redirectTo, rowsReadBy } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
@@ -64,6 +65,8 @@ const fetchSpy = vi.spyOn(globalThis, "fetch");
 
 beforeEach(() => {
   afterTasks.length = 0;
+  // Resend answers with { data, error }; it does not throw when it refuses.
+  send.mockResolvedValue(ACCEPTED);
   fetchSpy.mockRejectedValue(new Error("A test tried to reach the network"));
 });
 

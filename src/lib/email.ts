@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { getSiteUrl } from "./site-url";
 
 // The client, sender and page frame are exported for modules that send their own emails.
 export const resend = process.env.RESEND_API_KEY
@@ -51,22 +52,75 @@ export function wrapHtml(content: string): string {
 </html>`.trim();
 }
 
+type Message = { to: string; subject: string; html: string };
+
+// The most emails Resend takes in one batch call.
+const BATCH_SIZE = 100;
+
+/**
+ * Hands emails to Resend and returns how many it accepted. Every message has one recipient,
+ * so nobody is shown another person's address; several messages go in one batch call,
+ * because Resend limits how many calls it takes per second.
+ *
+ * Never throws. Resend reports a refusal (an unverified domain, a spent quota, a bad
+ * address) by returning `{ error }` rather than throwing: both that and a thrown error are
+ * logged, and neither counts as sent.
+ */
+async function deliver(kind: string, messages: Message[]): Promise<number> {
+  if (messages.length === 0) return 0;
+
+  if (!resend) {
+    console.warn(`[email] RESEND_API_KEY not set — skipping ${kind}`);
+    // On a developer's machine, show what would have gone out. Never in production: these are people's addresses.
+    if (process.env.NODE_ENV === "development") {
+      for (const { to, subject, html } of messages) {
+        const links = [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1]);
+        console.info(`[email] would send ${kind}: ${JSON.stringify({ to, subject, links })}`);
+      }
+    }
+    return 0;
+  }
+
+  let accepted = 0;
+  try {
+    for (let start = 0; start < messages.length; start += BATCH_SIZE) {
+      const batch = messages.slice(start, start + BATCH_SIZE).map(({ to, subject, html }) => ({
+        from: FROM_ADDRESS,
+        to,
+        // A title can hold a line break; a subject cannot.
+        subject: subject.replace(/[\r\n]+/g, " "),
+        html,
+      }));
+      const { error } = batch.length === 1 ? await resend.emails.send(batch[0]) : await resend.batch.send(batch);
+      if (error) {
+        console.error(`[email] Resend refused ${kind}: ${error.name}: ${error.message}`);
+      } else {
+        accepted += batch.length;
+      }
+    }
+  } catch (err) {
+    console.error(`[email] Failed to send ${kind}:`, err);
+  }
+  return accepted;
+}
+
+/** The line under a notification that says why it came and where to turn it off. */
+function manageNote(reason: string, path: string): string {
+  return `
+        <p style="margin:16px 0 0;font-size:12px;color:#a8a29e;">
+          ${reason} <a href="${esc(`${getSiteUrl()}${path}`)}" style="color:#d4795f;">Change your notification settings</a>.
+        </p>`;
+}
+
 export async function sendWelcomeEmail(
   to: string,
   firstName: string,
   unitLabel: string,
 ) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping welcome email");
-    return;
-  }
-
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: `Welcome to TENANTNET.NYC, ${firstName}!`,
-      html: wrapHtml(`
+  return deliver("welcome email", [{
+    to,
+    subject: `Welcome to TENANTNET.NYC, ${firstName}!`,
+    html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           Welcome Home
         </h2>
@@ -80,71 +134,84 @@ export async function sendWelcomeEmail(
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;line-height:1.6;">
           TENANTNET.NYC is your building's private forum. Report maintenance issues, document landlord disputes, stay informed with bulletins, and connect with your neighbors.
         </p>
-        <a href="https://tenantnet.nyc/dashboard" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
+        <a href="${esc(`${getSiteUrl()}/dashboard`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
           Go to Your Dashboard
         </a>
       `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send welcome email:", err);
-  }
+  }]);
 }
 
-export async function sendNewPostNotification(
-  to: string[],
-  unitLabel: string,
-  postTitle: string,
-  sectionName: string,
-  postUrl: string,
-) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping new-post notification");
-    return;
-  }
-
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: `New post in ${sectionName}: ${postTitle}`,
-      html: wrapHtml(`
+/**
+ * What an email about a new post holds: who posted, in which section, the title and a link.
+ * Never the post's text: that is read on the site, by someone who has signed in.
+ */
+function newPostHtml(heading: string, authorLabel: string, postTitle: string, sectionName: string, postUrl: string, note: string) {
+  return wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
-          New Post
+          ${heading}
         </h2>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
-          <strong style="color:#f5f0eb;">${esc(unitLabel)}</strong> posted in <strong style="color:#d4795f;">${esc(sectionName)}</strong>
+          <strong style="color:#f5f0eb;">${esc(authorLabel)}</strong> posted in <strong style="color:#d4795f;">${esc(sectionName)}</strong>
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:16px;margin-bottom:24px;">
           <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${esc(postTitle)}</p>
         </div>
         <a href="${esc(postUrl)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           View Post
-        </a>
-      `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send new-post notification:", err);
-  }
+        </a>${note}
+      `);
+}
+
+/** A tenant's post, to the units that asked to hear of new posts. One email for each address in `to`. */
+export async function sendNewPostNotification(
+  to: string[],
+  authorLabel: string,
+  postTitle: string,
+  sectionName: string,
+  postUrl: string,
+) {
+  const subject = `New post in ${sectionName}: ${postTitle}`;
+  const html = newPostHtml(
+    "New Post",
+    authorLabel,
+    postTitle,
+    sectionName,
+    postUrl,
+    manageNote("You receive this because new-post emails are on for your unit.", "/settings"),
+  );
+  return deliver("new-post notification", to.map((address) => ({ to: address, subject, html })));
+}
+
+/** An admin's post, to the units that asked to hear of bulletins. One email for each address in `to`. */
+export async function sendBulletinNotification(
+  to: string[],
+  authorLabel: string,
+  postTitle: string,
+  sectionName: string,
+  postUrl: string,
+) {
+  const subject = `New bulletin: ${postTitle}`;
+  const html = newPostHtml(
+    "New Bulletin",
+    authorLabel,
+    postTitle,
+    sectionName,
+    postUrl,
+    manageNote("You receive this because bulletin emails are on for your unit.", "/settings"),
+  );
+  return deliver("bulletin notification", to.map((address) => ({ to: address, subject, html })));
 }
 
 export async function sendCommentNotification(
   to: string,
-  unitLabel: string,
   commenterLabel: string,
   postTitle: string,
   postUrl: string,
 ) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping comment notification");
-    return;
-  }
-
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: `${commenterLabel} commented on "${postTitle}"`,
-      html: wrapHtml(`
+  return deliver("comment notification", [{
+    to,
+    subject: `${commenterLabel} commented on "${postTitle}"`,
+    html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           New Comment
         </h2>
@@ -156,33 +223,27 @@ export async function sendCommentNotification(
         </div>
         <a href="${esc(postUrl)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           View Post
-        </a>
+        </a>${manageNote("You receive this because comment emails are on for your unit.", "/settings")}
       `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send comment notification:", err);
-  }
+  }]);
 }
 
+/** `oldStatus` is null for a post that had no status until now. */
 export async function sendStatusChangeNotification(
   to: string,
-  unitLabel: string,
   postTitle: string,
-  oldStatus: string,
+  oldStatus: string | null,
   newStatus: string,
   postUrl: string,
 ) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping status-change notification");
-    return;
-  }
-
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: `Status updated: "${postTitle}" is now ${newStatus}`,
-      html: wrapHtml(`
+  const from = oldStatus
+    ? `<span style="color:#a8a29e;text-transform:uppercase;">${esc(oldStatus)}</span>
+            <span style="color:#a8a29e;margin:0 8px;">&rarr;</span>`
+    : "";
+  return deliver("status-change notification", [{
+    to,
+    subject: `Status updated: "${postTitle}" is now ${newStatus}`,
+    html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           Status Update
         </h2>
@@ -192,19 +253,15 @@ export async function sendStatusChangeNotification(
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:16px;margin-bottom:24px;">
           <p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#f5f0eb;">${esc(postTitle)}</p>
           <p style="margin:0;font-size:13px;">
-            <span style="color:#a8a29e;text-transform:uppercase;">${esc(oldStatus)}</span>
-            <span style="color:#a8a29e;margin:0 8px;">&rarr;</span>
+            ${from}
             <span style="color:#d4a843;font-weight:700;text-transform:uppercase;">${esc(newStatus)}</span>
           </p>
         </div>
         <a href="${esc(postUrl)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           View Post
-        </a>
+        </a>${manageNote("You receive this because status emails are on for your unit.", "/settings")}
       `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send status-change notification:", err);
-  }
+  }]);
 }
 
 export async function sendMgmtRepInvite(
@@ -212,17 +269,10 @@ export async function sendMgmtRepInvite(
   buildingName: string,
   tempPassword: string,
 ) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping mgmt rep invite");
-    return;
-  }
-
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: `You've been invited to TENANTNET.NYC — ${buildingName}`,
-      html: wrapHtml(`
+  return deliver("mgmt rep invite", [{
+    to,
+    subject: `You've been invited to TENANTNET.NYC — ${buildingName}`,
+    html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           Management Rep Invite
         </h2>
@@ -237,14 +287,11 @@ export async function sendMgmtRepInvite(
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
           As a management rep, you can view the building's public posts and comment on them, helping maintain open communication with tenants.
         </p>
-        <a href="https://tenantnet.nyc/admin/login" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
+        <a href="${esc(`${getSiteUrl()}/admin/login`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
           Sign In
         </a>
       `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send mgmt rep invite:", err);
-  }
+  }]);
 }
 
 export async function sendTenantRepInvite(
@@ -252,17 +299,10 @@ export async function sendTenantRepInvite(
   buildingName: string,
   tempPassword: string,
 ) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping tenant rep invite");
-    return;
-  }
-
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: `Your building is on TENANTNET.NYC — ${buildingName}`,
-      html: wrapHtml(`
+  return deliver("tenant rep invite", [{
+    to,
+    subject: `Your building is on TENANTNET.NYC — ${buildingName}`,
+    html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           Tenant Rep Account
         </h2>
@@ -278,14 +318,11 @@ export async function sendTenantRepInvite(
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
           As Tenant Rep, you can manage units, sections, moderate posts, and invite management representatives.
         </p>
-        <a href="https://tenantnet.nyc/admin/login" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
+        <a href="${esc(`${getSiteUrl()}/admin/login`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
           Sign In
         </a>
       `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send tenant rep invite:", err);
-  }
+  }]);
 }
 
 /**
@@ -293,17 +330,10 @@ export async function sendTenantRepInvite(
  * nothing from the request: no text of a stranger's choosing goes out under this domain.
  */
 export async function sendBuildingSignupConfirmation(to: string) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping signup confirmation");
-    return;
-  }
-
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: "TENANTNET.NYC — We received your request",
-      html: wrapHtml(`
+  return deliver("signup confirmation", [{
+    to,
+    subject: "TENANTNET.NYC — We received your request",
+    html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           Request Received
         </h2>
@@ -317,29 +347,18 @@ export async function sendBuildingSignupConfirmation(to: string) {
           Questions? Reply to this email.
         </p>
       `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send signup confirmation:", err);
-  }
+  }]);
 }
 
+/** A new post, to the admins who asked to have posts forwarded. One email for each address in `to`. */
 export async function sendPostForwardEmail(
-  to: string,
+  to: string[],
   postTitle: string,
   sectionName: string,
-  buildingId: string,
+  postUrl: string,
 ) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping post forward");
-    return;
-  }
-
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: `[Auto-Forward] New post in ${sectionName}: ${postTitle}`,
-      html: wrapHtml(`
+  const subject = `[Auto-Forward] New post in ${sectionName}: ${postTitle}`;
+  const html = wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           Auto-Forwarded Post
         </h2>
@@ -349,44 +368,31 @@ export async function sendPostForwardEmail(
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:16px;margin-bottom:24px;">
           <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${esc(postTitle)}</p>
         </div>
-        <a href="https://tenantnet.nyc/dashboard" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
+        <a href="${esc(postUrl)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           View on TENANTNET.NYC
-        </a>
-        <p style="margin:16px 0 0;font-size:12px;color:#a8a29e;">
-          You receive this because auto-forward is enabled. Manage in your admin settings.
-        </p>
-      `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send post forward:", err);
-  }
+        </a>${manageNote("You receive this because auto-forward is enabled.", "/admin/notifications")}
+      `);
+  return deliver("post forward", to.map((address) => ({ to: address, subject, html })));
 }
 
 export async function sendWeeklyDigest(
   to: string,
-  posts: { title: string; sectionName: string; createdAt: Date }[],
+  posts: { title: string; sectionName: string; createdAt: Date; url: string }[],
   buildingName: string,
 ) {
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY not set — skipping weekly digest");
-    return;
-  }
-
   const postRows = posts.map((p) => `
     <tr>
       <td style="padding:8px 0;font-size:13px;color:#f5f0eb;border-bottom:1px solid #3a3a3a;">
-        <strong>${esc(p.title)}</strong>
+        <a href="${esc(p.url)}" style="color:#f5f0eb;font-weight:700;">${esc(p.title)}</a>
         <br><span style="font-size:11px;color:#a8a29e;">${esc(p.sectionName)} &middot; ${p.createdAt.toLocaleDateString()}</span>
       </td>
     </tr>
   `).join("");
 
-  try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to,
-      subject: `Weekly Digest — ${buildingName} (${posts.length} posts)`,
-      html: wrapHtml(`
+  return deliver("weekly digest", [{
+    to,
+    subject: `Weekly Digest — ${buildingName} (${posts.length} posts)`,
+    html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           Weekly Digest
         </h2>
@@ -396,12 +402,9 @@ export async function sendWeeklyDigest(
         <table style="margin:0 0 24px;width:100%;" cellpadding="0" cellspacing="0">
           ${postRows || '<tr><td style="padding:8px 0;font-size:13px;color:#a8a29e;">No new posts this week.</td></tr>'}
         </table>
-        <a href="https://tenantnet.nyc/dashboard" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
+        <a href="${esc(`${getSiteUrl()}/dashboard`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:10px 20px;text-decoration:none;">
           Go to Dashboard
-        </a>
+        </a>${manageNote("You receive this because the weekly digest is on for your account.", "/admin/notifications")}
       `),
-    });
-  } catch (err) {
-    console.error("[email] Failed to send weekly digest:", err);
-  }
+  }]);
 }

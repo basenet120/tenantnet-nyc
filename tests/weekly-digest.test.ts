@@ -9,6 +9,11 @@ vi.mock("@/lib/email", () => ({ sendWeeklyDigest }));
 
 const SECRET = "a-test-cron-secret";
 
+// The digest reports how many emails Resend accepted: one for each it is handed, unless a test says otherwise.
+beforeEach(() => {
+  sendWeeklyDigest.mockResolvedValue(1);
+});
+
 const digestRequest = (authorization?: string) =>
   apiRequest("/api/cron/weekly-digest", { headers: authorization === undefined ? {} : { authorization } });
 
@@ -64,6 +69,7 @@ describe("GET /api/cron/weekly-digest", () => {
 
   it("sends each admin the posts of the past week that their role may see", async () => {
     vi.stubEnv("CRON_SECRET", SECRET);
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://tenants.example.test");
     const building = await createBuilding({ name: "Digest Building" });
     const section = await createSection(building.id, { name: "Maintenance" });
     const unit = await createUnit(building.id);
@@ -72,7 +78,7 @@ describe("GET /api/cron/weekly-digest", () => {
     await createAdmin("tenant_rep", building.id); // has not asked for the digest
     const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
     await createPost(section, { unitId: unit.id, title: "Old news", createdAt: eightDaysAgo });
-    await createPost(section, { unitId: unit.id, title: "Hallway light is out" });
+    const recent = await createPost(section, { unitId: unit.id, title: "Hallway light is out" });
     await createPost(section, { unitId: unit.id, title: "Rent strike meeting", visibility: "private" });
     const elsewhere = await createBuilding();
     await createPost(await createSection(elsewhere.id), { title: "In another building" });
@@ -97,5 +103,32 @@ describe("GET /api/cron/weekly-digest", () => {
       sections: ["Maintenance"],
       buildingName: "Digest Building",
     });
+    // Each post comes with a link to it on the site this is served from.
+    const [, mgmtPosts] = (sendWeeklyDigest.mock.calls as [string, { url: string }[]][]).find(([to]) => to === mgmtRep.email)!;
+    expect(mgmtPosts.map((post) => post.url)).toEqual([`https://tenants.example.test/post/${recent.id}`]);
+  });
+
+  it("counts only the digests that were sent", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    const building = await createBuilding();
+    await createAdmin("tenant_rep", building.id, { notifyDigest: true });
+    await createAdmin("mgmt_rep", building.id, { notifyDigest: true });
+    // What sendWeeklyDigest reports without RESEND_API_KEY, or when Resend refuses.
+    sendWeeklyDigest.mockResolvedValue(0);
+
+    const response = await weeklyDigest(digestRequest(`Bearer ${SECRET}`));
+
+    expect(sendWeeklyDigest).toHaveBeenCalledTimes(2);
+    expect(await response.json()).toEqual({ sent: 0 });
+  });
+
+  it("sends nothing to a system admin, whose account belongs to no building", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    await createAdmin("system_admin", null, { notifyDigest: true });
+
+    const response = await weeklyDigest(digestRequest(`Bearer ${SECRET}`));
+
+    expect(await response.json()).toEqual({ sent: 0 });
+    expect(sendWeeklyDigest).not.toHaveBeenCalled();
   });
 });

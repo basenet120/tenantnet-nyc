@@ -1,0 +1,69 @@
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+
+/**
+ * An admin's own email settings: whether new posts are forwarded, from which sections
+ * (none chosen means all of them), and whether the weekly digest is sent.
+ *
+ * The caller is the only admin this can change: nothing in the body says whose settings
+ * these are. Any role may turn them on. What is then sent is decided when it is sent, by
+ * the post visibility rule: a management rep is forwarded public posts and nothing else.
+ */
+export async function PATCH(request: Request) {
+  const session = await getSession();
+  if (!session || session.type !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Forwarding and the digest cover the building an admin belongs to, which is not the one
+  // a system admin happens to have entered. An account with no building is sent nothing,
+  // so it is not offered a switch that would do nothing.
+  const admin = await prisma.admin.findUnique({ where: { id: session.adminId }, select: { buildingId: true } });
+  if (!admin?.buildingId) {
+    return NextResponse.json({ error: "This account belongs to no building, so there is nothing to send it" }, { status: 400 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const { autoForwardPosts, autoForwardSections, notifyDigest } = (body ?? {}) as Record<string, unknown>;
+
+  const data: { autoForwardPosts?: boolean; autoForwardSections?: string[]; notifyDigest?: boolean } = {};
+
+  if (autoForwardPosts !== undefined) {
+    if (typeof autoForwardPosts !== "boolean") {
+      return NextResponse.json({ error: "autoForwardPosts must be true or false" }, { status: 400 });
+    }
+    data.autoForwardPosts = autoForwardPosts;
+  }
+
+  if (notifyDigest !== undefined) {
+    if (typeof notifyDigest !== "boolean") {
+      return NextResponse.json({ error: "notifyDigest must be true or false" }, { status: 400 });
+    }
+    data.notifyDigest = notifyDigest;
+  }
+
+  if (autoForwardSections !== undefined) {
+    if (!Array.isArray(autoForwardSections) || autoForwardSections.some((id) => typeof id !== "string" || id.includes("\0"))) {
+      return NextResponse.json({ error: "autoForwardSections must be a list of section ids" }, { status: 400 });
+    }
+    const ids = [...new Set(autoForwardSections as string[])];
+    const found = await prisma.section.count({ where: { id: { in: ids }, buildingId: admin.buildingId } });
+    if (found !== ids.length) {
+      return NextResponse.json({ error: "Section not found" }, { status: 400 });
+    }
+    data.autoForwardSections = ids;
+  }
+
+  if (Object.keys(data).length === 0) {
+    return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
+  }
+
+  const saved = await prisma.admin.update({
+    where: { id: session.adminId },
+    data,
+    select: { autoForwardPosts: true, autoForwardSections: true, notifyDigest: true },
+  });
+
+  return NextResponse.json(saved);
+}

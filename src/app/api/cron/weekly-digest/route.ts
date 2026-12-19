@@ -2,11 +2,13 @@ import { createHash, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendWeeklyDigest } from "@/lib/email";
+import { postUrl } from "@/lib/notifications";
 import { postVisibilityWhere } from "@/lib/post-filters";
 
 /**
- * Vercel Cron sends "Authorization: Bearer $CRON_SECRET". With no secret configured nobody
- * is let in: comparing against `Bearer ${undefined}` would accept "Bearer undefined".
+ * Called once a week by the "weekly-digest" schedule in vercel.json. Vercel sends
+ * "Authorization: Bearer $CRON_SECRET" with it. With no secret configured nobody is let
+ * in: comparing against `Bearer ${undefined}` would accept "Bearer undefined".
  */
 function isCron(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
@@ -44,20 +46,21 @@ export async function GET(request: NextRequest) {
           { createdAt: { gte: oneWeekAgo } },
         ],
       },
-      select: { title: true, createdAt: true, section: { select: { name: true } } },
+      select: { id: true, title: true, createdAt: true, section: { select: { name: true } } },
       orderBy: { createdAt: "desc" },
     });
 
-    await sendWeeklyDigest(
+    // Counts the digests Resend accepted: none without RESEND_API_KEY.
+    sentCount += await sendWeeklyDigest(
       admin.email,
       posts.map((p) => ({
         title: p.title,
         sectionName: p.section.name,
         createdAt: p.createdAt,
+        url: postUrl(p.id),
       })),
       admin.building?.name ?? "Your Building",
     );
-    sentCount++;
   }
 
   return NextResponse.json({ sent: sentCount });

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { afterResponse } from "@/lib/after-response";
 import { getSession } from "@/lib/auth";
 import { canViewPost } from "@/lib/post-filters";
 import { CONTENT_LIMITS, IMAGE_LIMITS } from "@/lib/constants";
 import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
+import { notifyNewComment } from "@/lib/notifications";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 import { checkImageUrls } from "@/lib/uploads";
 
@@ -25,6 +27,11 @@ export async function POST(request: Request) {
       { error: "Missing required fields: postId, content" },
       { status: 400 },
     );
+  }
+
+  // Postgres cannot store a NUL character in text, or look one up.
+  if (postId.includes("\0") || content.includes("\0")) {
+    return NextResponse.json({ error: "Text cannot contain a NUL character" }, { status: 400 });
   }
 
   if (content.length > CONTENT_LIMITS.commentBody) {
@@ -77,6 +84,9 @@ export async function POST(request: Request) {
           : undefined,
     },
   });
+
+  // An email to the unit that wrote the post, if it asked for one.
+  await afterResponse(() => notifyNewComment(comment.id));
 
   return NextResponse.json({ id: comment.id });
 }

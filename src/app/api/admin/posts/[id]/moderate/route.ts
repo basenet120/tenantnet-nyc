@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { afterResponse } from "@/lib/after-response";
 import { getSession } from "@/lib/auth";
+import { notifyStatusChange } from "@/lib/notifications";
 import { canViewPost } from "@/lib/post-filters";
 import { PostStatus } from "@/generated/prisma/client";
 
@@ -55,10 +57,16 @@ export async function PATCH(
           { status: 400 },
         );
       }
+      const newStatus = value as PostStatus;
+      // Read first, so that a status set to what it already was is not announced as a change.
+      const before = await prisma.post.findUnique({ where: { id }, select: { status: true } });
       const post = await prisma.post.update({
         where: { id },
-        data: { status: value as PostStatus },
+        data: { status: newStatus },
       });
+      if (before && before.status !== newStatus) {
+        await afterResponse(() => notifyStatusChange(id, before.status, newStatus, session.email));
+      }
       return NextResponse.json(post);
     }
 

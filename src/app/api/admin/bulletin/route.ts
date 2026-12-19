@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { afterResponse } from "@/lib/after-response";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { CONTENT_LIMITS } from "@/lib/constants";
+import { notifyNewPost } from "@/lib/notifications";
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -33,6 +35,11 @@ export async function POST(request: Request) {
     );
   }
 
+  // Postgres cannot store a NUL character in text, or look one up.
+  if ([title, content, sectionId].some((text) => text.includes("\0"))) {
+    return NextResponse.json({ error: "Text cannot contain a NUL character" }, { status: 400 });
+  }
+
   // A bulletin is a post: the same limits as POST /api/posts.
   if (title.length > CONTENT_LIMITS.postTitle || content.length > CONTENT_LIMITS.postBody) {
     return NextResponse.json(
@@ -57,6 +64,9 @@ export async function POST(request: Request) {
       isPinned: false,
     },
   });
+
+  // Emails to the units that asked for bulletins, and to the admins who have posts forwarded.
+  await afterResponse(() => notifyNewPost(post.id));
 
   return NextResponse.json({ id: post.id });
 }
