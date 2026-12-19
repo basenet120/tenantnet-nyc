@@ -1058,7 +1058,10 @@ describe("clearAbandonedDocuments()", () => {
     const almostADay = new Date(Date.now() - 23 * 60 * 60 * 1000);
     const gone = await createBuilding();
     const goneUnit = await createUnit(gone.id);
+    // A unit that is removed from a building that stays.
+    const removedUnit = await createUnit(s.building.id);
     const abandoned = {
+      ofRemovedUnit: await createVaultDocument(store, { unit: removedUnit }),
       stalePending: await createVaultDocument(store, { unit: s.unit }, { storedAt: null, createdAt: longAgo }),
       staleBuildingPending: await createVaultDocument(store, { buildingId: s.building.id, audience: "reps" }, { storedAt: null, createdAt: longAgo }),
       ofGoneUnit: await createVaultDocument(store, { unit: goneUnit }),
@@ -1069,6 +1072,7 @@ describe("clearAbandonedDocuments()", () => {
       oldStored: await createVaultDocument(store, { unit: s.unit }, { createdAt: longAgo }),
     };
     await prisma.building.delete({ where: { id: gone.id } });
+    await prisma.unit.delete({ where: { id: removedUnit.id } });
 
     const removed = await clearAbandonedDocuments();
 
@@ -1122,7 +1126,7 @@ describe("The table vault_documents", () => {
 
 describe.each([
   ["no token", {}],
-  ["a token that names no store", { VAULT_READ_WRITE_TOKEN: "not-a-blob-token" }],
+  ["a token that names no store", { VAULT_READ_WRITE_TOKEN: "not-a-blob-token", BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_PhotoStore123_notarealsecret" }],
   // The photo store is public: whoever has a file's address can read it.
   ["the token of the store the photos are in", { VAULT_READ_WRITE_TOKEN: VAULT_TOKEN, BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_VaultStore456_anothersecret" }],
 ])("Without a private store (%s)", (_why, env) => {

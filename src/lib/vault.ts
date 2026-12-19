@@ -193,7 +193,6 @@ export async function removeDocuments(documents: { id: string; pathname: string 
  * that no longer exists. Runs after each upload is authorized; safe to call at any time.
  */
 export async function clearAbandonedDocuments(): Promise<number> {
-  if (!vaultToken()) return 0;
   const longAgo = new Date(Date.now() - VAULT_LIMITS.abandonedAfterHours * 60 * 60 * 1000);
   const pick = { id: true, pathname: true } as const;
   const [dropped, ownerless] = await Promise.all([
