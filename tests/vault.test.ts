@@ -309,6 +309,10 @@ describe("POST /api/vault/uploads", () => {
     const row = await prisma.vaultDocument.findUniqueOrThrow({ where: { id: (await response.json()).id } });
     // A unit adds to its own vault and to nothing else: not a neighbor's, not the building's.
     expect(row).toMatchObject({ buildingId: s.building.id, unitId: s.unit.id, audience: null });
+
+    // An audience is not a unit's to give, so what it sends for one is not even read.
+    expect((await authorize({ ...PDF, audience: "the whole city" })).status).toBe(201);
+    expect((await vaultRows()).filter((document) => document.unitId === s.unit.id).every((document) => document.audience === null)).toBe(true);
   });
 
   it("does not let the name of a file choose where it is stored", async () => {
@@ -642,10 +646,14 @@ describe("GET /api/vault/[id]", () => {
     const s = await scene();
     await s.signInAs.unit();
 
+    // Whatever type the store has for the file, the one sent is the one on record.
+    store.set(s.docs.own.pathname, { size: 1000, contentType: "text/html" });
+
     const response = await fetchFile(s.docs.own.id);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(FILE_BYTES);
+    expect(response.headers.get("content-length")).toBe(String(FILE_BYTES.length));
     expect(blob.get).toHaveBeenCalledWith(s.docs.own.pathname, { access: "private", token: VAULT_TOKEN });
     expect(Object.fromEntries(response.headers)).toMatchObject({
       "content-type": "application/pdf",
@@ -811,27 +819,31 @@ describe("DELETE /api/vault/[id]", () => {
     expect(await auditEntries()).toEqual([]);
   });
 
-  it("hides the document at once when the store cannot delete the file, and keeps the row until it can", async () => {
+  it.each([
+    ["tenantRep", "everyone"],
+    ["unit", "own"],
+  ] as const)("hides a document %s deletes at once when the store cannot delete the file, and keeps the row until it can", async (keeper, key) => {
     const s = await scene();
-    await s.signInAs.tenantRep();
+    await s.signInAs[keeper]();
     blob.del.mockRejectedValueOnce(new Error("the store is down"));
 
-    const response = await remove(s.docs.everyone.id);
+    const response = await remove(s.docs[key].id);
 
     expect(response.status).toBe(200);
     // Gone for every reader, though the file is still there.
     for (const viewer of ["tenantRep", "mgmtRep", "unit"] as const) {
       await s.signInAs[viewer]();
-      expect((await fetchFile(s.docs.everyone.id)).status).toBe(404);
+      expect((await fetchFile(s.docs[key].id)).status).toBe(404);
+      expect(pageText(await VaultPage())).not.toContain(s.docs[key].title);
     }
-    const row = await prisma.vaultDocument.findUniqueOrThrow({ where: { id: s.docs.everyone.id } });
+    const row = await prisma.vaultDocument.findUniqueOrThrow({ where: { id: s.docs[key].id } });
     expect(row.removedAt).toBeInstanceOf(Date);
-    expect(store.has(s.docs.everyone.pathname)).toBe(true);
+    expect(store.has(s.docs[key].pathname)).toBe(true);
 
     // The next sweep finishes the job.
     await clearAbandonedDocuments();
-    expect(store.has(s.docs.everyone.pathname)).toBe(false);
-    expect(await prisma.vaultDocument.findUnique({ where: { id: s.docs.everyone.id } })).toBeNull();
+    expect(store.has(s.docs[key].pathname)).toBe(false);
+    expect(await prisma.vaultDocument.findUnique({ where: { id: s.docs[key].id } })).toBeNull();
   });
 
   describe("when the entry cannot be written", () => {
