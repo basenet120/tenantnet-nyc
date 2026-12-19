@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n-provider";
+import { ACCOUNT_LIMITS, PASSWORD_MAX_LENGTH } from "@/lib/account-input";
+import { clearTranslationCache } from "@/lib/translation-cache";
 
 type Settings = {
   type?: "unit" | "admin";
@@ -34,6 +36,8 @@ export default function SettingsPage() {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
+  // A password reset link goes to the email address, so changing it takes the current password.
+  const [emailPassword, setEmailPassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password form
@@ -74,6 +78,10 @@ export default function SettingsPage() {
       });
   }, []);
 
+  // Addresses are stored trimmed and in lowercase.
+  const typedEmail = email.trim().toLowerCase();
+  const emailChanged = typedEmail !== (settings?.email ?? "");
+
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
     setSavingProfile(true);
@@ -81,7 +89,14 @@ export default function SettingsPage() {
       const res = await fetch("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, email, username, phone }),
+        body: JSON.stringify({
+          firstName,
+          lastName,
+          email,
+          username,
+          phone,
+          ...(emailChanged && { currentPassword: emailPassword }),
+        }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -89,6 +104,8 @@ export default function SettingsPage() {
         return;
       }
       toast.success(t("settings_profile_updated"));
+      setSettings((current) => current && { ...current, email: typedEmail });
+      setEmailPassword("");
     } catch {
       toast.error(t("settings_error"));
     } finally {
@@ -240,13 +257,13 @@ export default function SettingsPage() {
                 <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_first_name")} <span style={{ color: "var(--color-terracotta)" }}>*</span>
                 </label>
-                <input type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+                <input type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} required maxLength={ACCOUNT_LIMITS.name} />
               </div>
               <div>
                 <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_last_name")}
                 </label>
-                <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={ACCOUNT_LIMITS.name} />
               </div>
             </div>
 
@@ -254,8 +271,26 @@ export default function SettingsPage() {
               <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                 {t("settings_email")} <span style={{ color: "var(--color-terracotta)" }}>*</span>
               </label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={ACCOUNT_LIMITS.email} />
             </div>
+
+            {emailChanged && (
+              <div>
+                <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                  {t("settings_current_password")} <span style={{ color: "var(--color-terracotta)" }}>*</span>
+                </label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={emailPassword}
+                  onChange={(e) => setEmailPassword(e.target.value)}
+                  required
+                />
+                <p className="text-xs mt-1" style={{ color: "var(--color-text-secondary)" }}>
+                  {t("settings_email_needs_password")}
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -275,7 +310,7 @@ export default function SettingsPage() {
                 <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_phone")}
                 </label>
-                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 555-5555" />
+                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 555-5555" maxLength={ACCOUNT_LIMITS.phone} />
               </div>
             </div>
 
@@ -286,8 +321,7 @@ export default function SettingsPage() {
         </section>
         )}
 
-        {/* ── PASSWORD (unit only) ── */}
-        {settings?.type !== "admin" && (
+        {/* ── PASSWORD (everyone) ── */}
         <section>
           <h2
             className="font-display text-sm uppercase tracking-widest pb-2 mb-6 border-b-2"
@@ -300,20 +334,20 @@ export default function SettingsPage() {
               <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                 {t("settings_current_password")}
               </label>
-              <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+              <input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_new_password")}
                 </label>
-                <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} />
+                <input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} maxLength={PASSWORD_MAX_LENGTH} />
               </div>
               <div>
                 <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_confirm_password")}
                 </label>
-                <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                <input type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required maxLength={PASSWORD_MAX_LENGTH} />
               </div>
             </div>
             <button type="submit" disabled={savingPassword} className="btn btn-outline">
@@ -321,7 +355,6 @@ export default function SettingsPage() {
             </button>
           </form>
         </section>
-        )}
 
         {/* ── NOTIFICATIONS (unit only) ── */}
         {settings?.type !== "admin" && (
@@ -392,6 +425,13 @@ export default function SettingsPage() {
                 setLoggingOut(true);
                 try {
                   await fetch("/api/auth/logout", { method: "POST" });
+                  // Translations of the posts this person could read, private ones included,
+                  // are cached in this browser. They leave with the session.
+                  try {
+                    clearTranslationCache(window.localStorage);
+                  } catch {
+                    // No storage in this browser: nothing was cached.
+                  }
                   toast.success(t("settings_logged_out"));
                   router.push("/");
                 } catch {
