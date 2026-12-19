@@ -43,6 +43,21 @@ enum BuildingType {
   other
 }
 
+// Where a sent report stands. "opened" is set by the tracking (first open or followed link);
+// "replied", "resolved" and "unresolved" are marked by hand by the sender or the tenant rep.
+enum ReportStatus {
+  sent
+  opened
+  replied
+  resolved
+  unresolved
+}
+
+enum EmailEventKind {
+  open
+  click
+}
+
 enum RecordType {
   dob_profile
   dob_violations
@@ -84,6 +99,8 @@ model Building {
   sections Section[]
   posts    Post[]
   records  BuildingRecord[]
+  reports  Report[]
+  reportThreads ReportThread[]
 
   @@map("buildings")
 }
@@ -152,6 +169,7 @@ model Unit {
   posts    Post[]
   comments Comment[]
   passwordResetTokens PasswordResetToken[]
+  reports  Report[]
 
   @@unique([buildingId, label])
   @@map("units")
@@ -176,6 +194,7 @@ model Admin {
   posts    Post[]
   comments Comment[]
   passwordResetTokens PasswordResetToken[]
+  reports  Report[]
 
   @@map("admins")
 }
@@ -283,6 +302,112 @@ model Image {
   comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@map("images")
+}
+
+// A report emailed to management or a city agency from /send-report, kept as it was sent.
+// It is evidence: no code edits its text or deletes it, and the database refuses a change to
+// the recipient, the subject, the message or the time (trigger "reports_keep_what_was_sent",
+// which Prisma cannot express here and which exists only in the migration SQL). The status
+// and the thread may change. Who may read one is reportVisibilityWhere() in
+// src/lib/reports.ts: the sender, the tenant rep and a system admin inside the building.
+model Report {
+  id         String       @id @default(uuid())
+  buildingId String       @map("building_id")
+  // The sender: a unit (the household, as everywhere) or an admin of the tenant side.
+  unitId     String?      @map("unit_id")
+  adminId    String?      @map("admin_id")
+  // The admin's role when it sent the report. Null for a unit's report.
+  senderRole AdminRole?   @map("sender_role")
+  recipient  String
+  subject    String
+  message    String
+  // Who was sent a copy. Their addresses are not kept.
+  copyToSender    Boolean @default(false) @map("copy_to_sender")
+  copyToTenantRep Boolean @default(false) @map("copy_to_tenant_rep")
+  status     ReportStatus @default(sent)
+  threadId   String?      @map("thread_id")
+  // SHA-256 of the token in the address of the tracking image, which only the recipient's
+  // copy carries. The token itself is in that email and nowhere else.
+  openTokenHash String?   @unique @map("open_token_hash")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  building Building      @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unit     Unit?         @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  admin    Admin?        @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  thread   ReportThread? @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  statusChanges ReportStatusChange[]
+  links    ReportLink[]
+  events   EmailEvent[]
+
+  @@index([buildingId, createdAt])
+  @@map("reports")
+}
+
+// Reports about the same issue, put together by the tenant rep in the building's inbox.
+model ReportThread {
+  id         String   @id @default(uuid())
+  buildingId String   @map("building_id")
+  title      String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  reports  Report[]
+
+  @@map("report_threads")
+}
+
+// Each time a report's status was marked by hand, for the timeline on the report. Rows are
+// only ever added.
+model ReportStatusChange {
+  id        String       @id @default(uuid())
+  reportId  String       @map("report_id")
+  createdAt DateTime     @default(now()) @map("created_at")
+  from      ReportStatus
+  to        ReportStatus
+  // Who marked it: "unit" for the sender's household, or the admin's role. Never an account.
+  markedBy  String       @map("marked_by")
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, createdAt])
+  @@map("report_status_changes")
+}
+
+// A link in a report's text, as the recipient's copy carries it: an address on this site
+// that redirects to `url`, and to nothing else. Only the hash of its token is kept.
+model ReportLink {
+  id        String @id @default(uuid())
+  reportId  String @map("report_id")
+  tokenHash String @unique @map("token_hash")
+  url       String
+
+  report Report       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  events EmailEvent[]
+
+  @@map("report_links")
+}
+
+// The recipient's copy of a report was opened (its tracking image was loaded) or one of its
+// links was followed. What is kept about whoever asked: the time, a coarse region (a country
+// and a state, from the platform) and the kind of program. Never an IP address, and never
+// the user-agent text itself. Rows are only ever added.
+model EmailEvent {
+  id         String         @id @default(uuid())
+  reportId   String         @map("report_id")
+  kind       EmailEventKind
+  // The link that was followed, for a click.
+  linkId     String?        @map("link_id")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  // "US-NY" or "US". Null when the platform did not say.
+  region     String?
+  // One of the classes agentClass() in src/lib/report-tracking.ts gives.
+  agentClass String         @map("agent_class")
+
+  report Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  link   ReportLink? @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, createdAt])
+  @@map("email_events")
 }
 
 // What an admin did, when, and in which role. Written through audited() in
