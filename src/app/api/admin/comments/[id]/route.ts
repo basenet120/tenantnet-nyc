@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
+import { postVisibilityWhere } from "@/lib/post-filters";
 
 export async function DELETE(
   _request: Request,
@@ -17,14 +18,13 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const buildingId = sessionBuildingId(session);
 
-  // Verify comment's post belongs to building
-  const comment = await prisma.comment.findUnique({
-    where: { id },
-    include: { post: { select: { buildingId: true } } },
+  // A comment is as visible as its post: one on a post this admin may not see is not found.
+  const comment = await prisma.comment.findFirst({
+    where: { id, post: postVisibilityWhere(session) },
+    select: { id: true },
   });
-  if (!comment || (buildingId && comment.post.buildingId !== buildingId)) {
+  if (!comment) {
     return NextResponse.json({ error: "Comment not found" }, { status: 404 });
   }
 

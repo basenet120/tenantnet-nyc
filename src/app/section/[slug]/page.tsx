@@ -64,18 +64,16 @@ export default async function SectionFeedPage({
       ? (status as PostStatus)
       : undefined;
 
-  const visibilityFilter = postVisibilityWhere(session);
-
   const posts = await prisma.post.findMany({
     where: {
-      sectionId: section.id,
-      buildingId,
-      ...(statusFilter ? { status: statusFilter } : {}),
-      ...visibilityFilter,
+      AND: [
+        postVisibilityWhere(session),
+        { sectionId: section.id, ...(statusFilter ? { status: statusFilter } : {}) },
+      ],
     },
     include: {
       section: true,
-      unit: true,
+      unit: { select: { label: true } },
       admin: { select: { email: true, role: true, name: true } },
       _count: { select: { comments: true, images: true } },
     },
@@ -146,13 +144,15 @@ export default async function SectionFeedPage({
           </div>
         )}
 
-        {/* New Post button */}
-        <Link
-          href={`/new-post?section=${slug}`}
-          className="btn btn-primary w-full mb-8 no-underline"
-        >
-          {t("section_new_post")}
-        </Link>
+        {/* New Post button (a management rep reads and comments; POST /api/posts refuses it) */}
+        {!(isAdmin && session.role === "mgmt_rep") && (
+          <Link
+            href={`/new-post?section=${slug}`}
+            className="btn btn-primary w-full mb-8 no-underline"
+          >
+            {t("section_new_post")}
+          </Link>
+        )}
 
         {/* Post list */}
         <div className="space-y-3">

@@ -63,27 +63,27 @@ export default async function DashboardPage() {
     select: { name: true, address: true, buildingType: true },
   });
 
-  const visibilityFilter = postVisibilityWhere(session);
+  const visiblePosts = postVisibilityWhere(session);
   const buildingFilter = { buildingId };
 
   const [myIssues, recentPosts, pinnedBulletins, sections, records] = await Promise.all([
     isAdmin
       ? (Promise.resolve([]) as Promise<PostWithRelations[]>)
       : (prisma.post.findMany({
-          where: { ...buildingFilter, unitId: session.unitId, status: { not: null } },
-          include: { section: true, unit: true, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
+          where: { AND: [visiblePosts, { unitId: session.unitId, status: { not: null } }] },
+          include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
           orderBy: { createdAt: "desc" },
           take: 5,
         }) as Promise<PostWithRelations[]>),
     prisma.post.findMany({
-      where: { ...buildingFilter, ...visibilityFilter },
-      include: { section: true, unit: true, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
+      where: visiblePosts,
+      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
       orderBy: { createdAt: "desc" },
       take: 20,
     }) as Promise<PostWithRelations[]>,
     prisma.post.findMany({
-      where: { ...buildingFilter, isPinned: true, ...visibilityFilter },
-      include: { section: true, unit: true, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
+      where: { AND: [visiblePosts, { isPinned: true }] },
+      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
       orderBy: { createdAt: "desc" },
     }) as Promise<PostWithRelations[]>,
     prisma.section.findMany({ where: buildingFilter, orderBy: { sortOrder: "asc" } }),
@@ -119,9 +119,11 @@ export default async function DashboardPage() {
             ) : (
               <span className="badge badge-terracotta">{t("common_unit")} {session.unitLabel}</span>
             )}
-            <Link href="/send-report" className="btn btn-outline btn-sm no-underline">
-              {t("dashboard_send_report")}
-            </Link>
+            {!isMgmtRep && (
+              <Link href="/send-report" className="btn btn-outline btn-sm no-underline">
+                {t("dashboard_send_report")}
+              </Link>
+            )}
             {!isMgmtRep && (
               <Link href="/new-post" className="btn btn-primary btn-sm no-underline">
                 {t("dashboard_new_post")}

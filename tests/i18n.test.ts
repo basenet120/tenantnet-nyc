@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { translateCached, translateToEnglish, translateUiStrings } from "@/lib/i18n";
@@ -121,6 +122,20 @@ describe("translateUiStrings", () => {
       save: "Guardar",
       cancel: "Cancel",
     });
+  });
+
+  it("replaces a stored page that is not JSON, instead of translating it again on every request", async () => {
+    // /api/translate used to store whatever it was sent under any id, a page's included.
+    const strings = { save: "Save" };
+    const sourceHash = createHash("sha256").update(JSON.stringify(strings)).digest("hex").slice(0, 16);
+    await prisma.translation.create({ data: { lang: "es", sourceType: "ui", sourceId: "page-5", sourceHash, content: "not JSON {" } });
+    create.mockResolvedValue(reply('{"save":"Guardar"}'));
+
+    expect(await translateUiStrings(strings, "es", "page-5")).toEqual({ save: "Guardar" });
+    expect(await translateUiStrings(strings, "es", "page-5")).toEqual({ save: "Guardar" });
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(await storedTranslations()).toMatchObject([{ sourceId: "page-5", content: '{"save":"Guardar"}' }]);
   });
 
   it("keeps the whole page in English, and stores nothing, when one part of it fails", async () => {

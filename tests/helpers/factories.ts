@@ -66,3 +66,32 @@ export function createSection(buildingId: string, overrides: Partial<Prisma.Sect
     },
   });
 }
+
+/** A public post in `section`. Pass `unitId` or `adminId` for the author, and `visibility: "private"` to hide it. */
+export function createPost(
+  section: { id: string; buildingId: string },
+  overrides: Partial<Prisma.PostUncheckedCreateInput> = {},
+) {
+  const n = ++sequence;
+  return prisma.post.create({
+    data: {
+      buildingId: section.buildingId,
+      sectionId: section.id,
+      title: `Post ${n}`,
+      body: `Body of post ${n}`,
+      ...overrides,
+    },
+  });
+}
+
+/** A comment on `postId`. Pass `unitId` or `adminId` for the author. */
+export function createComment(postId: string, overrides: Partial<Prisma.CommentUncheckedCreateInput> = {}) {
+  const n = ++sequence;
+  return prisma.comment.create({
+    data: {
+      postId,
+      body: `Comment ${n}`,
+      ...overrides,
+    },
+  });
+}

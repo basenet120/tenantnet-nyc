@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
+import { canViewPost } from "@/lib/post-filters";
 import { PostStatus } from "@/generated/prisma/client";
 
 export async function PATCH(
@@ -18,16 +19,14 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const buildingId = sessionBuildingId(session);
 
-  // Verify post belongs to building
-  const existing = await prisma.post.findUnique({ where: { id } });
-  if (!existing || (buildingId && existing.buildingId !== buildingId)) {
+  // A post this admin may not see (another building's, for one) is not found.
+  if (!(await canViewPost(session, id))) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 
-  const body = await request.json();
-  const { isPinned, status } = body as {
+  const body = await request.json().catch(() => null);
+  const { isPinned, status } = (body ?? {}) as {
     isPinned?: boolean;
     status?: PostStatus;
   };
@@ -66,10 +65,8 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const buildingId = sessionBuildingId(session);
 
-  const existing = await prisma.post.findUnique({ where: { id } });
-  if (!existing || (buildingId && existing.buildingId !== buildingId)) {
+  if (!(await canViewPost(session, id))) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 

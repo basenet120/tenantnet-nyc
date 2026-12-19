@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import AdminNav from "@/components/admin-nav";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { postVisibilityWhere } from "@/lib/post-filters";
 
 type RecentPost = {
   id: string;
@@ -32,21 +33,23 @@ export default async function AdminDashboardPage() {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  const bFilter = { buildingId };
+  // The counts go through the same rule as the list: a number would tell a management rep
+  // that private posts exist.
+  const visiblePosts = postVisibilityWhere(session);
 
   const [openIssues, postsToday, totalPosts, recentPosts] = await Promise.all([
     prisma.post.count({
-      where: { ...bFilter, status: { in: ["reported", "acknowledged"] } },
+      where: { AND: [visiblePosts, { status: { in: ["reported", "acknowledged"] } }] },
     }),
     prisma.post.count({
-      where: { ...bFilter, createdAt: { gte: todayStart } },
+      where: { AND: [visiblePosts, { createdAt: { gte: todayStart } }] },
     }),
-    prisma.post.count({ where: bFilter }),
+    prisma.post.count({ where: visiblePosts }),
     prisma.post.findMany({
-      where: bFilter,
+      where: visiblePosts,
       take: 10,
       orderBy: { createdAt: "desc" },
-      include: { section: true, unit: true, admin: { select: { email: true, name: true, role: true } } },
+      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true, role: true } } },
     }) as Promise<RecentPost[]>,
   ]);
 

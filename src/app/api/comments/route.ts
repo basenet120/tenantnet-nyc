@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession, sessionBuildingId } from "@/lib/auth";
-import { IMAGE_LIMITS } from "@/lib/constants";
-import { getEnglishContent } from "@/lib/i18n";
+import { getSession } from "@/lib/auth";
+import { canViewPost } from "@/lib/post-filters";
+import { CONTENT_LIMITS, IMAGE_LIMITS } from "@/lib/constants";
+import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
+import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
+import { checkImageUrls } from "@/lib/uploads";
+
+// A comment in another language is a call to the translation model, and a flood of
+// comments buries a thread.
+const COMMENT_RATE_LIMIT = { limit: 60, windowMs: 60 * 60 * 1000 };
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -10,38 +17,48 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const buildingId = sessionBuildingId(session);
+  const body = await request.json().catch(() => null);
+  const { postId, content, imageUrls, language } = (body ?? {}) as Record<string, unknown>;
 
-  const body = await request.json();
-  const { postId, content, imageUrls, language } = body as {
-    postId?: string;
-    content?: string;
-    imageUrls?: string[];
-    language?: string;
-  };
-
-  if (!postId || !content) {
+  if (typeof postId !== "string" || !postId || typeof content !== "string" || !content.trim()) {
     return NextResponse.json(
       { error: "Missing required fields: postId, content" },
       { status: 400 },
     );
   }
 
-  if (imageUrls && imageUrls.length > IMAGE_LIMITS.maxPerComment) {
+  if (content.length > CONTENT_LIMITS.commentBody) {
     return NextResponse.json(
-      { error: `Maximum ${IMAGE_LIMITS.maxPerComment} images per comment` },
+      { error: `Comment is too long. Maximum ${CONTENT_LIMITS.commentBody} characters` },
       { status: 400 },
     );
   }
 
-  // Verify post exists and belongs to session's building
-  const post = await prisma.post.findUnique({ where: { id: postId } });
-  if (!post || (buildingId && post.buildingId !== buildingId)) {
+  if (language !== undefined && !isSupportedLang(language)) {
+    return NextResponse.json({ error: "Unsupported language" }, { status: 400 });
+  }
+
+  const images = checkImageUrls(imageUrls, IMAGE_LIMITS.maxPerComment, "comment");
+  if (images.error !== undefined) {
+    return NextResponse.json({ error: images.error }, { status: 400 });
+  }
+
+  // A post the caller may not see (private, or in another building) is not found.
+  if (!(await canViewPost(session, postId))) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 
+  // Counted per unit or admin, once the comment is known to be valid.
+  const limited = enforceRateLimitFor(callerKey(session), "comment", COMMENT_RATE_LIMIT);
+  if (limited) {
+    return NextResponse.json(
+      { error: "Too many comments. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+    );
+  }
+
   const isAdmin = session.type === "admin";
-  const lang = language || "en";
+  const lang = language ?? "en";
 
   const bodyContent = await getEnglishContent(content, lang);
 
@@ -55,8 +72,8 @@ export async function POST(request: Request) {
       bodyEn: lang !== "en" ? bodyContent.english : null,
       language: lang,
       images:
-        imageUrls && imageUrls.length > 0
-          ? { create: imageUrls.map((url) => ({ url })) }
+        images.urls.length > 0
+          ? { create: images.urls.map((url) => ({ url })) }
           : undefined,
     },
   });
