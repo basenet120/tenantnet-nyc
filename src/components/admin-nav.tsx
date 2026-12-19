@@ -8,6 +8,8 @@ const allNavItems = [
   { key: "building_dashboard" as const, href: "/admin", roles: ["system_admin", "tenant_rep", "mgmt_rep"] },
   { key: "building_units" as const, href: "/admin/units", roles: ["system_admin", "tenant_rep"] },
   { key: "building_moderation" as const, href: "/admin/moderation", roles: ["system_admin", "tenant_rep"] },
+  // An admin's own email settings. A system admin belongs to no building and is sent nothing.
+  { key: "building_notifications" as const, href: "/admin/notifications", roles: ["tenant_rep", "mgmt_rep"] },
 ];
 
 export default function AdminNav({
