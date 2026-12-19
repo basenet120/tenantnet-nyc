@@ -9,7 +9,7 @@ import { appStrings } from "@/i18n/strings";
 import { auditWording, readAuditLog } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { clearAbandonedDocuments } from "@/lib/vault";
+import { clearAbandonedDocuments, removeDocuments } from "@/lib/vault";
 import { VAULT_LIMITS, VAULT_TYPES } from "@/lib/vault-limits";
 import { acceptAuditEntries, auditEntries, auditEntry, refuseAuditEntries } from "./helpers/audit-log";
 import { everyRow, rowsChanged } from "./helpers/database";
@@ -1160,7 +1160,13 @@ describe.each([
     await s.signInAs.tenantRep();
     expect((await authorize(PDF)).status).toBe(503);
     expect((await remove(s.docs.tenants.id)).status).toBe(503);
+
+    // The sweep has deleted documents to clear here, and no store of the vault's to clear
+    // them from: it does not look for them, and deletes nowhere else.
+    const looked = vi.spyOn(prisma.vaultDocument, "findMany");
     expect(await clearAbandonedDocuments()).toBe(0);
+    expect(looked).not.toHaveBeenCalled();
+    expect(await removeDocuments([s.docs.ownRemoved])).toBe(0);
 
     // Signing in twice added two sessions. Nothing else is different.
     expect(rowsChanged(before, await everyRow()).filter((change) => change.table !== "sessions")).toEqual([]);

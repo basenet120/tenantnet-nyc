@@ -169,6 +169,8 @@ export async function reserveUpload(
  * to try again: hide a document first (`removedAt`), then hand it here.
  */
 export async function removeDocuments(documents: { id: string; pathname: string }[]): Promise<number> {
+  // Only ever with the vault's own token. Without one the Blob client would fall back to
+  // BLOB_READ_WRITE_TOKEN, the photo store's, and delete there.
   const token = vaultToken();
   if (!token) return 0;
   let removed = 0;
@@ -193,6 +195,8 @@ export async function removeDocuments(documents: { id: string; pathname: string 
  * that no longer exists. Runs after each upload is authorized; safe to call at any time.
  */
 export async function clearAbandonedDocuments(): Promise<number> {
+  // Without the vault's own store nothing can be deleted, so nothing is looked for.
+  if (!vaultToken()) return 0;
   const longAgo = new Date(Date.now() - VAULT_LIMITS.abandonedAfterHours * 60 * 60 * 1000);
   const pick = { id: true, pathname: true } as const;
   const [dropped, ownerless] = await Promise.all([
