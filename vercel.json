@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "integration": false,
-      "phase-*": false
+      "phase-*": false,
+      "claude/*": false
     }
   }
 }
