@@ -3,10 +3,11 @@ import { POST as createBulletin } from "@/app/api/admin/bulletin/route";
 import { POST as createComment } from "@/app/api/comments/route";
 import { POST as createPostRoute } from "@/app/api/posts/route";
 import PostPage from "@/app/post/[id]/page";
+import SectionFeedPage from "@/app/section/[slug]/page";
 import { prisma } from "@/lib/db";
 import { blobStoreHost, uploadedImageUrl } from "@/lib/uploads";
 import { createAdmin, createBuilding, createPost, createSection, createUnit } from "./helpers/factories";
-import { elementsNamed } from "./helpers/page";
+import { elementsNamed, pageText } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
 
@@ -30,6 +31,11 @@ const FOREIGN_URLS = [
   ["a file outside uploads/", `${STORE}/elsewhere/photo.jpg`],
   ["a path that climbs out of uploads/", `${STORE}/uploads/../elsewhere/photo.jpg`],
   ["a URL with a query string", `${UPLOADED}?download=1`],
+  ["a URL with a fragment", `${UPLOADED}#x`],
+  ["the store with a username and password", "https://user:password@teststore123.public.blob.vercel-storage.com/uploads/photo.jpg"],
+  ["the store's name with a trailing dot", "https://teststore123.public.blob.vercel-storage.com./uploads/photo.jpg"],
+  ["a path that climbs out with encoded dots", `${STORE}/uploads/%2e%2e/elsewhere/photo.jpg`],
+  ["a URL of more than 2,048 characters", `${STORE}/uploads/${"a".repeat(2048)}.jpg`],
   ["a javascript: URL", "javascript:alert(document.cookie)"],
   ["a data: URL", "data:image/svg+xml,<svg onload=alert(1)>"],
   ["a protocol-relative URL", "//teststore123.public.blob.vercel-storage.com/uploads/photo.jpg"],
@@ -181,6 +187,50 @@ describe("POST /api/posts", () => {
     expect(await prisma.post.findUnique({ where: { id } })).toMatchObject({ language: "es", visibility: "private", title: "Gotera" });
   });
 
+  it("is refused for a management rep, who reads and comments but does not post", async () => {
+    const building = await createBuilding();
+    const section = await createSection(building.id, { slug: "issues" });
+    await signInAsAdmin(await createAdmin("mgmt_rep", building.id));
+    const sectionPage = () => SectionFeedPage({ params: Promise.resolve({ slug: "issues" }), searchParams: Promise.resolve({}) });
+
+    const response = await createPostRoute(postRequest({ title: "Notice", sectionId: section.id, content: "From management." }));
+
+    expect(response.status).toBe(403);
+    expect(await prisma.post.count()).toBe(0);
+    // The section page does not offer what the route refuses; everyone else still gets the button.
+    expect(pageText(await sectionPage())).not.toContain("/new-post");
+    await signInAsAdmin(await createAdmin("tenant_rep", building.id));
+    expect(pageText(await sectionPage())).toContain("/new-post?section=issues");
+    await signInAsUnit(await createUnit(building.id));
+    expect(pageText(await sectionPage())).toContain("/new-post?section=issues");
+  });
+
+  it("takes 20 posts an hour from one caller, then asks them to wait", async () => {
+    const { building, section } = await tenant();
+    const post = () => createPostRoute(postRequest({ title: "Leak", sectionId: section.id, content: "Under the sink.", language: "es" }));
+    for (let n = 0; n < 20; n++) {
+      expect((await post()).status).toBe(200);
+    }
+
+    const blocked = await post();
+
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(await prisma.post.count()).toBe(20);
+    // The limit follows the caller: the next unit is not held up.
+    await signInAsUnit(await createUnit(building.id));
+    expect((await post()).status).toBe(200);
+  });
+
+  it("does not count a post that was refused against the caller", async () => {
+    const { section } = await tenant();
+    for (let n = 0; n < 25; n++) {
+      await createPostRoute(postRequest({ title: "", sectionId: section.id, content: "Under the sink." }));
+    }
+
+    expect((await createPostRoute(postRequest({ title: "Leak", sectionId: section.id, content: "Under the sink." }))).status).toBe(200);
+  });
+
   it("forwards a new post only to the admins who may see it", async () => {
     const { building, section } = await tenant();
     const tenantRep = await createAdmin("tenant_rep", building.id, { autoForwardPosts: true });
@@ -227,6 +277,20 @@ describe("POST /api/comments", () => {
     expect(response.status).toBe(400);
     expect(await prisma.comment.count()).toBe(0);
     expect(await prisma.image.count()).toBe(0);
+  });
+
+  it("takes 60 comments an hour from one caller, then asks them to wait", async () => {
+    const { post } = await tenantWithPost();
+    const comment = () => createComment(commentRequest({ postId: post.id, content: "Same here.", language: "es" }));
+    for (let n = 0; n < 60; n++) {
+      expect((await comment()).status).toBe(200);
+    }
+
+    const blocked = await comment();
+
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(await prisma.comment.count()).toBe(60);
   });
 
   it("refuses a fourth image, and image URLs that are not a list", async () => {

@@ -6,12 +6,23 @@ import { PostStatus } from "@/generated/prisma/client";
 import { sendPostForwardEmail } from "@/lib/email";
 import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
 import { canViewPost } from "@/lib/post-filters";
+import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 import { checkImageUrls } from "@/lib/uploads";
+
+// A post in another language is two calls to the translation model, and every post is
+// something the whole building is shown.
+const POST_RATE_LIMIT = { limit: 20, windowMs: 60 * 60 * 1000 };
 
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session || (session.type !== "unit" && session.type !== "admin")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // A management rep reads public posts and comments on them; it does not post. The
+  // dashboard never offered them the button; this is the same rule, enforced.
+  if (session.type === "admin" && session.role === "mgmt_rep") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const buildingId = sessionBuildingId(session);
@@ -67,6 +78,15 @@ export async function POST(request: Request) {
 
   if (!section || section.buildingId !== buildingId) {
     return NextResponse.json({ error: "Section not found" }, { status: 404 });
+  }
+
+  // Counted per unit or admin, once the post is known to be valid.
+  const limited = enforceRateLimitFor(callerKey(session), "post", POST_RATE_LIMIT);
+  if (limited) {
+    return NextResponse.json(
+      { error: "Too many posts. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+    );
   }
 
   const isAdmin = session.type === "admin";

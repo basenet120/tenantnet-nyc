@@ -144,13 +144,15 @@ export default async function SectionFeedPage({
           </div>
         )}
 
-        {/* New Post button */}
-        <Link
-          href={`/new-post?section=${slug}`}
-          className="btn btn-primary w-full mb-8 no-underline"
-        >
-          {t("section_new_post")}
-        </Link>
+        {/* New Post button (a management rep reads and comments; POST /api/posts refuses it) */}
+        {!(isAdmin && session.role === "mgmt_rep") && (
+          <Link
+            href={`/new-post?section=${slug}`}
+            className="btn btn-primary w-full mb-8 no-underline"
+          >
+            {t("section_new_post")}
+          </Link>
+        )}
 
         {/* Post list */}
         <div className="space-y-3">

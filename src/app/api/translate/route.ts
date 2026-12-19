@@ -20,9 +20,10 @@ type SourceType = (typeof SOURCE_TYPES)[number];
 
 /**
  * The English text of the post or comment `sourceId` names, or null unless the caller may
- * see it. The text always comes from the database, the same fields the pages display:
- * text sent by a caller is never translated, so this is not a translation service for
- * whatever a caller types, and a caller cannot ask about a post they were not shown.
+ * see it. The text always comes from the database, the same fields the pages display.
+ * Text sent to this route is never translated, and a caller cannot ask about a post they
+ * were not shown. What can be translated is what has been posted, and posting is limited
+ * per caller in /api/posts and /api/comments.
  */
 async function sourceText(viewer: PostViewer, sourceType: SourceType, sourceId: string): Promise<string | null> {
   if (sourceType === "comment_body") {

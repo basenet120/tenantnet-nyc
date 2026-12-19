@@ -4,7 +4,12 @@ import { getSession } from "@/lib/auth";
 import { canViewPost } from "@/lib/post-filters";
 import { CONTENT_LIMITS, IMAGE_LIMITS } from "@/lib/constants";
 import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
+import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 import { checkImageUrls } from "@/lib/uploads";
+
+// A comment in another language is a call to the translation model, and a flood of
+// comments buries a thread.
+const COMMENT_RATE_LIMIT = { limit: 60, windowMs: 60 * 60 * 1000 };
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -41,6 +46,15 @@ export async function POST(request: Request) {
   // A post the caller may not see (private, or in another building) is not found.
   if (!(await canViewPost(session, postId))) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
+  }
+
+  // Counted per unit or admin, once the comment is known to be valid.
+  const limited = enforceRateLimitFor(callerKey(session), "comment", COMMENT_RATE_LIMIT);
+  if (limited) {
+    return NextResponse.json(
+      { error: "Too many comments. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+    );
   }
 
   const isAdmin = session.type === "admin";

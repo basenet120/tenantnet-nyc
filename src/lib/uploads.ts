@@ -1,6 +1,9 @@
 /** Where the upload route puts files in the Blob store. */
 export const UPLOAD_PREFIX = "uploads/";
 
+// The upload route's own URLs are about 150 characters long.
+const MAX_URL_LENGTH = 2048;
+
 /**
  * The public host of this project's Blob store, worked out from the token the way
  * @vercel/blob does: vercel_blob_rw_<storeId>_<secret> is served from
@@ -19,7 +22,7 @@ export function blobStoreHost(): string | null {
  */
 export function uploadedImageUrl(value: unknown): string | null {
   const host = blobStoreHost();
-  if (!host || typeof value !== "string" || !URL.canParse(value)) return null;
+  if (!host || typeof value !== "string" || value.length > MAX_URL_LENGTH || !URL.canParse(value)) return null;
   const url = new URL(value);
   const ours =
     url.protocol === "https:" &&
