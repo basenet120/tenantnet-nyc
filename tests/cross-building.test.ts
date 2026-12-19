@@ -22,8 +22,10 @@ import { GET as adminUnits } from "@/app/api/admin/units/route";
 import { GET as buildingRecords } from "@/app/api/building-records/route";
 import { POST as addComment } from "@/app/api/comments/route";
 import { POST as addPost } from "@/app/api/posts/route";
+import { POST as register } from "@/app/api/register/route";
 import { GET as listSections } from "@/app/api/sections/route";
 import { POST as setLanguage } from "@/app/api/set-language/route";
+import { GET as readSettings, PATCH as updateSettings } from "@/app/api/settings/route";
 import { POST as translate } from "@/app/api/translate/route";
 import DashboardPage from "@/app/dashboard/page";
 import PostPage from "@/app/post/[id]/page";
@@ -266,7 +268,7 @@ describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) =>
     expect(changes).toEqual([]);
   });
 
-  it("are missing from the lists of sections, posts and units", async () => {
+  it("are missing from the lists of sections, posts and units, and from the caller's settings", async () => {
     const f = await twoBuildings();
     await f.signInAs[caller]();
     const adminsOnly = caller === "unit" ? 401 : 200;
@@ -274,10 +276,11 @@ describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) =>
     const sections = await listSections();
     const posts = await adminPosts();
     const units = await adminUnits();
+    const settings = await readSettings();
 
     expect([sections.status, posts.status, units.status]).toEqual([200, adminsOnly, adminsOnly]);
-    const [sectionsText, postsText, unitsText] = await Promise.all([sections.text(), posts.text(), units.text()]);
-    expect(fromOther(sectionsText + postsText + unitsText, f)).toEqual([]);
+    const [sectionsText, postsText, unitsText, settingsText] = await Promise.all([sections.text(), posts.text(), units.text(), settings.text()]);
+    expect(fromOther(sectionsText + postsText + unitsText + settingsText, f)).toEqual([]);
     // The lists are not simply empty: the caller's own building is in them.
     expect(sectionsText).toContain("Home issues");
     if (caller !== "unit") {
@@ -394,6 +397,27 @@ describe("a building named in the body of a request", () => {
     expectChangesAtHomeOnly(changes, f);
     const invited = await prisma.admin.findMany({ where: { email: "new-manager@example.test" } });
     expect(invited).toMatchObject([{ buildingId: f.home.building.id, role: "mgmt_rep" }]);
+  });
+
+  it("is ignored by PATCH /api/settings and POST /api/register: each writes to the caller's own unit and no other", async () => {
+    const f = await twoBuildings();
+    // A unit whose door code has been scanned, and whose tenant has not registered yet.
+    const newcomer = await createUnit(f.home.building.id, { isRegistered: false });
+    const naming = { id: f.other.unit.id, unitId: f.other.unit.id, ...smuggled(f) };
+
+    await f.signInAs.unit();
+    const settings = await changesMadeBy(() => updateSettings(apiRequest("/api/settings", { method: "PATCH", body: { notifyComments: false, ...naming } })));
+    await signInAsUnit(newcomer);
+    const registration = await changesMadeBy(() =>
+      register(apiRequest("/api/register", { body: { firstName: "Mallory", email: "mallory@example.test", username: "mallory_1b", password: "a-long-test-password", ...naming } })),
+    );
+
+    // What these routes accept belongs to the accounts tests. Here: the one unit they wrote to is the caller's.
+    for (const [{ response, changes }, caller] of [[settings, f.home.unit], [registration, newcomer]] as const) {
+      expect(response.status).toBe(200);
+      expect(changes.filter(({ table }) => table === "units")).toMatchObject([{ change: "changed", row: { id: caller.id } }]);
+      expect(changes.filter(({ row }) => fromOther(JSON.stringify(row), f).length > 0)).toEqual([]);
+    }
   });
 
   it("is ignored by POST /api/set-language: only the caller's own unit changes", async () => {
