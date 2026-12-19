@@ -44,7 +44,7 @@ npm start                    # serve the build
 npx prisma migrate deploy    # apply the migrations to the database in .env
 npx prisma migrate status    # names that database; says what is not applied
 npx prisma migrate dev --name <name>   # write and apply a migration after a schema change
-npx prisma generate          # regenerate the client
+npx prisma generate          # regenerate the client; migrate dev does not do it
 npx prisma db seed           # 1 building, 17 units, 5 sections, 2 admins; needs ADMIN_PASSWORD
 npx prisma studio            # browse the data
 npx tsx scripts/prewarm-translations.ts   # translate everything ahead of time; needs ANTHROPIC_API_KEY
@@ -84,6 +84,10 @@ scripts/                  prewarm-translations.ts
 tests/                    *.test.ts, helpers/, setup/
 ```
 
+`UI_OVERHAUL.md` and `docs/superpowers/` are the design notes and plan the project started
+from in April 2026. Nobody keeps them current: do not read them as a description of the
+code.
+
 `src/lib/`:
 
 | File | What it owns |
@@ -112,8 +116,8 @@ tests/                    *.test.ts, helpers/, setup/
 - The client is generated into `src/generated/prisma/` (gitignored). Import from
   `@/generated/prisma/client`, not `@/generated/prisma` and not `@prisma/client`.
 - A client needs the `PrismaPg` adapter; use the singleton, `prisma` from `@/lib/db`.
-- `npm ci` and `npm run build` generate the client. After editing `schema.prisma` run
-  `npx prisma generate` yourself if the command you used did not.
+- `npm ci` and `npm run build` generate the client. `npx prisma migrate dev` does not:
+  after a schema change run `npx prisma generate` as well, or the types are stale.
 - The database URL comes from `prisma.config.ts`, not from the schema file.
 
 ## Accounts, sign-in and sessions
@@ -336,7 +340,8 @@ short:
 ## Migrations
 
 - Change `prisma/schema.prisma`, then `npx prisma migrate dev --name <what_changed>`
-  against your local database. Commit the migration folder with the code that needs it.
+  against your local database, then `npx prisma generate`. Commit the migration folder
+  with the code that needs it.
 - Never edit a migration that has been merged; add a new one.
 - A migration must apply to an empty database and to one holding real rows. A migration
   that changes data should stop with a clear message, changing nothing, rather than guess
@@ -361,6 +366,8 @@ short:
 - **Browser-only values** (a cookie, `localStorage`, a DOM attribute) are read with
   `useBrowserValue()` (`src/lib/use-browser-value.ts`), not copied into state by an
   effect.
+- **Styling.** Colours, type and the component classes (`.btn`, `.card`, `.badge` and
+  their variants) are defined in `src/app/globals.css`. Reuse them before adding new ones.
 - **Lint** has zero errors and no rule is switched off in `eslint.config.mjs`. A disable
   is one line with its reason after `--`.
 - **Posts are attributed to units, never to people.** An admin's post shows the role.

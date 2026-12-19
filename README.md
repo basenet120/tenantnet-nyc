@@ -6,8 +6,8 @@ buildings side by side.
 
 - A tenant scans the QR code on their apartment door, registers once, and from then on signs
   in with a username or email and a password, or by scanning the code again.
-- Posts are attributed to units ("Unit 3B"), not to people. A post is public to the building
-  or private between the unit and the tenant rep.
+- Posts are attributed to units ("Unit 3B"), not to people. A post is public to the building,
+  or private: read only by the unit that wrote it and the tenant rep, never by management.
 - Sections can track issues: reported, acknowledged, fixed, unresolved.
 - Tenants and the tenant rep can email a report to management or a city agency under the
   building's name.
@@ -143,9 +143,10 @@ Edit `prisma/schema.prisma`, then:
 npx prisma migrate dev --name <what_changed>
 ```
 
-This writes a migration into `prisma/migrations`, applies it to your database and
-regenerates the client. Commit the migration with the code that needs it. `npm test` fails
-if the schema and the migrations disagree. `npx prisma studio` opens a browser on the data.
+This writes a migration into `prisma/migrations` and applies it to your database. It does
+not regenerate the client: run `npx prisma generate` next. Commit the migration with the
+code that needs it. `npm test` fails if the schema and the migrations disagree.
+`npx prisma studio` opens a browser on the data.
 
 ## Environment variables
 
@@ -211,7 +212,8 @@ stops working.
 3. **Deploy** by merging to `main`.
 4. **A new database only:** run `npx prisma db seed` once against it, with `ADMIN_EMAIL`
    and `ADMIN_PASSWORD` set in your shell. It creates the first building and the two admin
-   accounts described under "Set up on your own machine".
+   accounts described under "Set up on your own machine". Both get the same password:
+   sign in as each and change it in Settings.
 5. **Check** what [BLOCKERS.md](BLOCKERS.md) lists under things that could not be verified
    locally: email, translation, uploads and the schedule all need a real deployment.
 
