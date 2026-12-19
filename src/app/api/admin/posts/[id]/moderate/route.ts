@@ -24,8 +24,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 
-  const body = await request.json();
-  const { action, value } = body as { action?: string; value?: string | boolean };
+  const body = await request.json().catch(() => null);
+  const { action, value } = (body ?? {}) as { action?: string; value?: string | boolean };
 
   if (!action) {
     return NextResponse.json({ error: "Missing action" }, { status: 400 });

@@ -44,12 +44,16 @@ export async function getSession(): Promise<SessionData> {
         name: session.admin.name,
       };
     }
+    // A tenant rep or management rep belongs to one building. admins.building_id becomes
+    // null if that building is deleted: there is nothing left for them to administer, and
+    // code that scopes by building must never read their missing building as "every building".
+    if (!session.admin.buildingId) return null;
     return {
       type: "admin",
       adminId: session.admin.id,
       email: session.admin.email,
       role: session.admin.role as "tenant_rep" | "mgmt_rep",
-      buildingId: session.admin.buildingId!,
+      buildingId: session.admin.buildingId,
       name: session.admin.name,
     };
   }

@@ -5,6 +5,8 @@ import { DELETE as deleteComment } from "@/app/api/admin/comments/[id]/route";
 import { PATCH as moderatePost } from "@/app/api/admin/posts/[id]/moderate/route";
 import { DELETE as deletePost, PATCH as updatePost } from "@/app/api/admin/posts/[id]/route";
 import { GET as adminPosts } from "@/app/api/admin/posts/route";
+import { PUT as updateSection } from "@/app/api/admin/sections/route";
+import { POST as rotateQrCode } from "@/app/api/admin/units/[id]/rotate/route";
 import { GET as adminUnits } from "@/app/api/admin/units/route";
 import { POST as addComment } from "@/app/api/comments/route";
 import DashboardPage from "@/app/dashboard/page";
@@ -306,6 +308,9 @@ describe("postVisibilityWhere", () => {
     expect(await canViewPost(viewer, publicPost.id)).toBe(true);
     expect(await canViewPost(viewer, privatePost.id)).toBe(false);
     expect(await canViewPost(viewer, "no-such-post")).toBe(false);
+    // Prisma treats an undefined filter as no filter at all: that must not read as "yes".
+    expect(await canViewPost(viewer, undefined as unknown as string)).toBe(false);
+    expect(await canViewPost(viewer, "")).toBe(false);
   });
 
   it("lets only the tenant side see tenant names", () => {
@@ -317,26 +322,33 @@ describe("postVisibilityWhere", () => {
 });
 
 describe("a building admin whose building is gone", () => {
-  // admins.building_id is set to null when a building is deleted.
-  it.each(["tenant_rep", "mgmt_rep"] as const)("sees no posts and no units as a %s", async (role) => {
+  // admins.building_id is set to null when a building is deleted, and several routes read a
+  // missing building id as "every building".
+  it.each(["tenant_rep", "mgmt_rep"] as const)("is told to sign in by the post and unit lists as a %s", async (role) => {
     await buildingWithEveryViewer();
     await signInAsAdmin(await createAdmin(role, null));
 
-    expect(await (await adminPosts()).json()).toEqual([]);
-    expect(await (await adminUnits()).json()).toEqual([]);
+    expect((await adminPosts()).status).toBe(401);
+    expect((await adminUnits()).status).toBe(401);
   });
 
-  it("cannot moderate another building's posts or comments as a tenant rep", async () => {
-    const { privatePost, publicPost, publicComment } = await buildingWithEveryViewer();
+  it("cannot moderate, rotate a QR code or edit a section in any building as a tenant rep", async () => {
+    const { author, section, privatePost, publicPost, publicComment } = await buildingWithEveryViewer();
     await signInAsAdmin(await createAdmin("tenant_rep", null));
     const patch = (body: unknown) => apiRequest("/api/admin/posts/x", { method: "PATCH", body });
 
-    expect((await updatePost(patch({ isPinned: false }), withId(publicPost.id))).status).toBe(404);
-    expect((await moderatePost(patch({ action: "delete" }), withId(privatePost.id))).status).toBe(404);
-    expect((await deletePost(apiRequest("/api/admin/posts/x", { method: "DELETE" }), withId(publicPost.id))).status).toBe(404);
-    expect((await deleteComment(apiRequest("/api/admin/comments/x", { method: "DELETE" }), withId(publicComment.id))).status).toBe(404);
+    expect((await updatePost(patch({ isPinned: false }), withId(publicPost.id))).status).toBe(401);
+    expect((await moderatePost(patch({ action: "delete" }), withId(privatePost.id))).status).toBe(401);
+    expect((await deletePost(apiRequest("/api/admin/posts/x", { method: "DELETE" }), withId(publicPost.id))).status).toBe(401);
+    expect((await deleteComment(apiRequest("/api/admin/comments/x", { method: "DELETE" }), withId(publicComment.id))).status).toBe(401);
+    // A new QR token would be a way to sign in as that unit.
+    expect((await rotateQrCode(apiRequest("/api/admin/units/x/rotate", { method: "POST" }), withId(author.id))).status).toBe(401);
+    expect((await updateSection(apiRequest("/api/admin/sections", { method: "PUT", body: { id: section.id, name: "Renamed" } }))).status).toBe(401);
+
     expect(await prisma.post.count()).toBe(2);
     expect(await prisma.comment.count()).toBe(2);
+    expect(await prisma.unit.findUnique({ where: { id: author.id } })).toMatchObject({ qrToken: SECRETS.qrToken });
+    expect(await prisma.section.findUnique({ where: { id: section.id } })).toMatchObject({ name: section.name });
   });
 });
 
@@ -352,6 +364,9 @@ describe("moderation by the tenant rep", () => {
     expect((await deleteComment(apiRequest("/api/admin/comments/x", { method: "DELETE" }), withId(privateComment.id))).status).toBe(200);
     expect((await moderatePost(patch({ action: "unpin" }), withId(privatePost.id))).status).toBe(200);
     expect((await updatePost(patch({ isPinned: true }), withId(foreignPost.id))).status).toBe(404);
+    // A body that is not JSON is a bad request, not a crash.
+    expect((await updatePost(apiRequest("/api/admin/posts/x", { method: "PATCH" }), withId(privatePost.id))).status).toBe(400);
+    expect((await moderatePost(apiRequest("/api/admin/posts/x", { method: "PATCH" }), withId(privatePost.id))).status).toBe(400);
     expect((await deletePost(apiRequest("/api/admin/posts/x", { method: "DELETE" }), withId(privatePost.id))).status).toBe(200);
   });
 });

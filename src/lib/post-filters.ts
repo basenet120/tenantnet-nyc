@@ -36,8 +36,8 @@ export function postVisibilityWhere(viewer: PostViewer): Prisma.PostWhereInput {
   if (viewer.role === "system_admin") {
     return viewer.buildingId ? { buildingId: viewer.buildingId } : {};
   }
-  // Building admins never see outside their building. admins.building_id becomes null if the
-  // building is deleted: such an admin sees nothing, rather than every building.
+  // Building admins never see outside their building. Without one (getSession() gives such
+  // an admin no session, but a viewer can also be built by hand) they see nothing.
   if (!viewer.buildingId) return NO_POSTS;
   if (viewer.role === "tenant_rep") return { buildingId: viewer.buildingId };
   // mgmt_rep, and any role added later until it is given a rule of its own.
@@ -46,6 +46,8 @@ export function postVisibilityWhere(viewer: PostViewer): Prisma.PostWhereInput {
 
 /** Whether `viewer` may see one post: the rule above, asked of the database. */
 export async function canViewPost(viewer: PostViewer, postId: string): Promise<boolean> {
+  // Prisma drops an undefined filter, which would turn this into "is any post visible".
+  if (typeof postId !== "string" || !postId) return false;
   const visible = await prisma.post.count({ where: { AND: [{ id: postId }, postVisibilityWhere(viewer)] } });
   return visible > 0;
 }

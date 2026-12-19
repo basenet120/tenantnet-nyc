@@ -25,8 +25,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 
-  const body = await request.json();
-  const { isPinned, status } = body as {
+  const body = await request.json().catch(() => null);
+  const { isPinned, status } = (body ?? {}) as {
     isPinned?: boolean;
     status?: PostStatus;
   };

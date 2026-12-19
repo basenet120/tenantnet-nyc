@@ -38,16 +38,16 @@ export function elementsNamed(node: unknown, name: string): Record<string, unkno
 }
 
 /**
- * Runs `page` and returns, as JSON text, every row it read from the posts table (with the
- * units, admins and comments loaded alongside). Shows what reached the server's memory,
- * whether or not the page went on to display it.
+ * Runs `page` and returns, as JSON text, every row it read from the posts, comments and
+ * units tables (with whatever was loaded alongside). Shows what reached the server's
+ * memory, whether or not the page went on to display it.
  */
 export async function postRowsReadBy(page: () => Promise<unknown>): Promise<string> {
-  const reads = [
-    vi.spyOn(prisma.post, "findMany"),
-    vi.spyOn(prisma.post, "findFirst"),
-    vi.spyOn(prisma.post, "findUnique"),
-  ];
+  const reads = [prisma.post, prisma.comment, prisma.unit].flatMap((model) => [
+    vi.spyOn(model as typeof prisma.post, "findMany"),
+    vi.spyOn(model as typeof prisma.post, "findFirst"),
+    vi.spyOn(model as typeof prisma.post, "findUnique"),
+  ]);
   try {
     await page();
     const rows = await Promise.all(reads.flatMap((read) => read.mock.results.map((result) => result.value)));

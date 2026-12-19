@@ -62,6 +62,14 @@ describe("getSession", () => {
     });
   });
 
+  // admins.building_id is set to null when a building is deleted. Code that scopes by
+  // building reads a missing building id as "every building", so such an admin gets no session.
+  it.each(["tenant_rep", "mgmt_rep"] as const)("is null for a %s whose building is gone", async (role) => {
+    await signInAsAdmin(await createAdmin(role, null));
+
+    expect(await getSession()).toBeNull();
+  });
+
   it("gives a system admin no building until it switches to one", async () => {
     const building = await createBuilding();
     const admin = await createAdmin("system_admin", null);
