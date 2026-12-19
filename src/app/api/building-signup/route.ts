@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Borough } from "@/generated/prisma/client";
+import { afterResponse } from "@/lib/after-response";
 import { EMAIL_PATTERN } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { sendBuildingSignupConfirmation } from "@/lib/email";
@@ -92,9 +93,9 @@ export async function POST(request: Request) {
     },
   });
 
-  // Send confirmation email (fire-and-forget). Nobody has verified this address, so the
-  // email carries nothing from the request.
-  sendBuildingSignupConfirmation(contactEmail);
+  // Send confirmation email once the response has gone out. Nobody has verified this
+  // address, so the email carries nothing from the request.
+  await afterResponse(() => sendBuildingSignupConfirmation(contactEmail));
 
   return NextResponse.json({ id: signup.id });
 }

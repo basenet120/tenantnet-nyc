@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { afterResponse } from "@/lib/after-response";
 import { randomBytes } from "crypto";
 import { ACCOUNT_LIMITS, boundedText, normalizeEmail, passwordProblem } from "@/lib/account-input";
 import { generateBuildingRecordUrls, lookupHpdBuildingId } from "@/lib/nyc-records";
@@ -170,8 +171,8 @@ export async function POST(request: Request) {
     // Record generation is best-effort — building is already created
   }
 
-  // Send tenant rep invite email (fire-and-forget)
-  sendTenantRepInvite(repEmail, result.building.name, tenantRepPassword);
+  // Send tenant rep invite email once the response has gone out
+  await afterResponse(() => sendTenantRepInvite(repEmail, result.building.name, tenantRepPassword));
 
   return NextResponse.json({
     buildingId: result.building.id,

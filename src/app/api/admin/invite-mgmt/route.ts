@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { ACCOUNT_LIMITS, boundedText, normalizeEmail } from "@/lib/account-input";
+import { afterResponse } from "@/lib/after-response";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { sendMgmtRepInvite } from "@/lib/email";
@@ -79,8 +80,8 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  // Send invite email (fire-and-forget)
-  sendMgmtRepInvite(email, building?.name ?? "your building", tempPassword);
+  // Send invite email once the response has gone out
+  await afterResponse(() => sendMgmtRepInvite(email, building?.name ?? "your building", tempPassword));
 
   return NextResponse.json({ success: true });
 }
