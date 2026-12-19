@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo } from "react";
 import type { AppStrings } from "@/lib/get-app-strings";
-import { clearTranslationCache } from "@/lib/translation-cache";
+import { clearTranslationCache, clearTranslationCacheOnSignOutElsewhere } from "@/lib/translation-cache";
 
 type Translate = (key: keyof AppStrings) => string;
 
@@ -27,12 +27,14 @@ export function I18nProvider({
     return { t, lang };
   }, [strings, lang]);
 
-  // TranslatedText once kept its translations of posts and comments, private ones included,
-  // in localStorage, where they outlived the session. This provider is on every page, so
-  // whatever such a version left in this browser goes the next time any page is opened.
+  // TranslatedText keeps its translations of posts and comments, private ones included, in
+  // sessionStorage. This provider is on every page, so every open tab drops them when
+  // another tab signs out. Earlier versions kept them in localStorage, where they outlived
+  // the session: whatever one left in this browser goes the next time any page is opened.
   useEffect(() => {
     try {
       clearTranslationCache(window.localStorage);
+      return clearTranslationCacheOnSignOutElsewhere(window.sessionStorage);
     } catch {
       // No storage in this browser: nothing was cached.
     }

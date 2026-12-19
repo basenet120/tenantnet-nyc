@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n-provider";
 import { ACCOUNT_LIMITS, PASSWORD_MAX_LENGTH } from "@/lib/account-input";
-import { clearTranslationCache } from "@/lib/translation-cache";
+import { clearTranslationCacheInEveryTab } from "@/lib/translation-cache";
 
 type Settings = {
   type?: "unit" | "admin";
@@ -426,9 +426,9 @@ export default function SettingsPage() {
                 try {
                   await fetch("/api/auth/logout", { method: "POST" });
                   // Translations of the posts this person could read, private ones included,
-                  // are cached in this tab. They leave with the session.
+                  // are cached in each open tab. They leave with the session.
                   try {
-                    clearTranslationCache(window.sessionStorage);
+                    clearTranslationCacheInEveryTab(window.sessionStorage);
                   } catch {
                     // No storage in this browser: nothing was cached.
                   }
