@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminLayout from "@/app/admin/layout";
+import AdminNotificationsPage from "@/app/admin/notifications/page";
 import AdminDashboardPage from "@/app/admin/page";
 import BuildingDetailPage from "@/app/admin/system/buildings/[buildingId]/page";
 import BuildingsListPage from "@/app/admin/system/buildings/page";
@@ -7,6 +8,7 @@ import SystemDashboardPage from "@/app/admin/system/page";
 import { POST as sendBulletin } from "@/app/api/admin/bulletin/route";
 import { DELETE as deleteComment } from "@/app/api/admin/comments/[id]/route";
 import { POST as inviteMgmtRep } from "@/app/api/admin/invite-mgmt/route";
+import { PATCH as saveNotificationSettings } from "@/app/api/admin/notification-settings/route";
 import { PATCH as moderatePost } from "@/app/api/admin/posts/[id]/moderate/route";
 import { DELETE as deletePost, PATCH as updatePost } from "@/app/api/admin/posts/[id]/route";
 import { GET as adminPosts } from "@/app/api/admin/posts/route";
@@ -192,6 +194,17 @@ const moderate = (action: string, value?: string) => ({
   status: BY_ADMINS,
 });
 
+// An admin's own email settings name the sections whose posts are forwarded to them.
+const forwarding = (what: string, sections: (f: Fixture) => string[]) => ({
+  attempt: `PATCH /api/admin/notification-settings naming ${what}`,
+  request: (f: Fixture) =>
+    saveNotificationSettings(
+      apiRequest("/api/admin/notification-settings", { method: "PATCH", body: { autoForwardPosts: true, notifyDigest: true, autoForwardSections: sections(f) } }),
+    ),
+  // A system admin belongs to no building and has no such settings, whatever it names.
+  status: { unit: 401, tenantRep: 400, mgmtRep: 400, systemAdmin: 400 },
+});
+
 const translation = (what: string, sourceType: string, toLang: string, sourceId: (f: Fixture) => string) => ({
   attempt: `POST /api/translate for ${what}, into ${toLang}`,
   request: (f: Fixture) => translate(apiRequest("/api/translate", { body: { toLang, sourceType, sourceId: sourceId(f) } })),
@@ -252,6 +265,8 @@ const ATTEMPTS: Attempt[] = [
     request: ({ other }) => rotateQrCode(apiRequest("/api/admin/units/x/rotate", { method: "POST" }), withId(other.unit.id)),
     status: BY_ADMINS,
   },
+  forwarding("its section", ({ other }) => [other.section.id]),
+  forwarding("its section among the caller's own", ({ home, other }) => [home.section.id, other.ownSection.id]),
   translation("the title of its public post", "post_title", "en", ({ other }) => other.publicPost.id),
   translation("the title of its public post", "post_title", "es", ({ other }) => other.publicPost.id),
   translation("the body of its private post", "post_body", "en", ({ other }) => other.privatePost.id),
@@ -303,11 +318,12 @@ describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) =>
     await expect(postPage(f.home.post.id)).resolves.toBeDefined();
   });
 
-  it("are neither read nor shown by the dashboard, a section with the same slug, the admin dashboard or the admin layout", async () => {
+  it("are neither read nor shown by the dashboard, a section with the same slug, the admin pages or the admin layout", async () => {
     const f = await twoBuildings();
     await f.signInAs[caller]();
-    // A unit has no admin dashboard to open.
-    const pages = [() => DashboardPage(), () => sectionPage("issues"), adminLayout, ...(caller === "unit" ? [] : [() => AdminDashboardPage()])];
+    // A unit has no admin pages to open.
+    const adminPages = caller === "unit" ? [] : [() => AdminDashboardPage(), () => AdminNotificationsPage()];
+    const pages = [() => DashboardPage(), () => sectionPage("issues"), adminLayout, ...adminPages];
 
     for (const page of pages) {
       expect(fromOther(await rowsReadBy(page), f)).toEqual([]);
@@ -315,8 +331,15 @@ describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) =>
     }
     expect(pageText(await DashboardPage())).toContain(HOME_TITLE);
     expect(pageText(await sectionPage("issues"))).toContain(HOME_TITLE);
-    if (caller === "unit") await expect(AdminDashboardPage()).rejects.toMatchObject(redirectTo("/admin/login"));
-    else expect(pageText(await adminLayout())).toContain("Home House");
+    if (caller === "unit") {
+      await expect(AdminDashboardPage()).rejects.toMatchObject(redirectTo("/admin/login"));
+      await expect(AdminNotificationsPage()).rejects.toMatchObject(redirectTo("/admin/login"));
+    } else {
+      expect(pageText(await adminLayout())).toContain("Home House");
+      // The notification settings offer the sections of the admin's own building. A system
+      // admin belongs to none, and is shown the name of the one it has entered.
+      expect(pageText(await AdminNotificationsPage())).toContain(caller === "systemAdmin" ? "Home House" : "Home issues");
+    }
   });
 });
 
@@ -400,6 +423,26 @@ describe("a building named in the body of a request", () => {
     expectChangesAtHomeOnly(changes, f);
     const invited = await prisma.admin.findMany({ where: { email: "new-manager@example.test" } });
     expect(invited).toMatchObject([{ buildingId: f.home.building.id, role: "mgmt_rep" }]);
+  });
+
+  it.each(["tenantRep", "mgmtRep"] as const)("is ignored by PATCH /api/admin/notification-settings for %s, and so is an admin: the settings saved are the caller's own", async (caller) => {
+    const f = await twoBuildings();
+    await f.signInAs[caller]();
+    const me = await getSession();
+    const otherRep = await prisma.admin.findUniqueOrThrow({ where: { email: "otherside-rep@example.test" } });
+
+    const { response, changes } = await changesMadeBy(() =>
+      saveNotificationSettings(
+        apiRequest("/api/admin/notification-settings", {
+          method: "PATCH",
+          body: { notifyDigest: true, autoForwardSections: [f.home.section.id], id: otherRep.id, adminId: otherRep.id, ...smuggled(f) },
+        }),
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expectChangesAtHomeOnly(changes, f);
+    expect(changes).toMatchObject([{ table: "admins", change: "changed", row: { id: me?.type === "admin" && me.adminId, building_id: f.home.building.id } }]);
   });
 
   it("is ignored by PATCH /api/settings and POST /api/register: each writes to the caller's own unit and no other", async () => {
