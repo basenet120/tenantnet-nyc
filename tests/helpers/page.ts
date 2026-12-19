@@ -29,11 +29,11 @@ export function pageText(node: unknown): string {
   return "";
 }
 
-/** The props of every `<Name ... />` among the elements a page returned, in order. */
+/** The props of every `<Name ... />` (a component, or a tag such as "img") among the elements a page returned, in order. */
 export function elementsNamed(node: unknown, name: string): Record<string, unknown>[] {
   if (Array.isArray(node)) return node.flatMap((child) => elementsNamed(child, name));
   if (!isElement(node)) return [];
-  const own = typeof node.type === "function" && node.type.name === name ? [node.props] : [];
+  const own = node.type === name || (typeof node.type === "function" && node.type.name === name) ? [node.props] : [];
   return [...own, ...Object.values(node.props).flatMap((value) => elementsNamed(value, name))];
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientIp, enforceRateLimit, rateLimit } from "@/lib/rate-limit";
+import { callerKey, clientIp, enforceRateLimit, enforceRateLimitFor, rateLimit } from "@/lib/rate-limit";
 
 // The limiter keeps its counts for the whole file, so every test uses its own key.
 const START = 1_000_000;
@@ -72,5 +72,22 @@ describe("enforceRateLimit", () => {
     expect(enforceRateLimit(from("203.0.113.21"), "enforce-separately", twicePerMinute)).not.toBeNull();
     expect(enforceRateLimit(from("203.0.113.22"), "enforce-separately", twicePerMinute)).toBeNull();
     expect(enforceRateLimit(from("203.0.113.21"), "another-action", twicePerMinute)).toBeNull();
+  });
+});
+
+describe("enforceRateLimitFor", () => {
+  const twicePerMinute = { limit: 2, windowMs: 60_000 };
+
+  it("limits a signed-in caller whatever address they come from, and each caller on their own", () => {
+    const unit = callerKey({ type: "unit", unitId: "unit-1" });
+    const admin = callerKey({ type: "admin", adminId: "unit-1" });
+
+    expect(enforceRateLimitFor(unit, "by-caller", twicePerMinute)).toBeNull();
+    expect(enforceRateLimitFor(unit, "by-caller", twicePerMinute)).toBeNull();
+    expect(enforceRateLimitFor(unit, "by-caller", twicePerMinute)).toMatchObject({ allowed: false, remaining: 0 });
+
+    // An admin and a unit never share a count, even with the same id.
+    expect(enforceRateLimitFor(admin, "by-caller", twicePerMinute)).toBeNull();
+    expect(enforceRateLimitFor(unit, "another-action-by-caller", twicePerMinute)).toBeNull();
   });
 });

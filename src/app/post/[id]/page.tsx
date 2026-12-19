@@ -8,6 +8,7 @@ import { ModerationToolbar } from "@/components/moderation-toolbar";
 import { TranslatedText } from "@/components/translated-text";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { uploadedImageUrl } from "@/lib/uploads";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function roleLabel(admin: { role: string; name: string | null }, t: (key: any) => string) {
@@ -53,6 +54,11 @@ export default async function PostPage({
   });
 
   if (!post) notFound();
+
+  // Image URLs were once stored unchecked. Show only files in this project's Blob store:
+  // any other address would report every reader to whoever posted it.
+  const ownImages = <T extends { url: string }>(images: T[]) => images.filter((image) => uploadedImageUrl(image.url) !== null);
+  const postImages = ownImages(post.images);
 
   const authorLabelText = post.admin
     ? roleLabel(post.admin, t)
@@ -142,9 +148,9 @@ export default async function PostPage({
           />
 
           {/* Post images */}
-          {post.images.length > 0 && (
+          {postImages.length > 0 && (
             <div className="mt-5 flex flex-wrap gap-3">
-              {post.images.map((image) => (
+              {postImages.map((image) => (
                 <a
                   key={image.id}
                   href={image.url}
@@ -207,9 +213,9 @@ export default async function PostPage({
                     sourceType="comment_body"
                     sourceId={comment.id}
                   />
-                  {comment.images.length > 0 && (
+                  {ownImages(comment.images).length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-3">
-                      {comment.images.map((image) => (
+                      {ownImages(comment.images).map((image) => (
                         <a
                           key={image.id}
                           href={image.url}

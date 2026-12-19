@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
-import { IMAGE_LIMITS } from "@/lib/constants";
+import { CONTENT_LIMITS, IMAGE_LIMITS } from "@/lib/constants";
 import { PostStatus } from "@/generated/prisma/client";
 import { sendPostForwardEmail } from "@/lib/email";
-import { getEnglishContent } from "@/lib/i18n";
+import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
+import { canViewPost } from "@/lib/post-filters";
+import { checkImageUrls } from "@/lib/uploads";
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -17,28 +19,46 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No building context" }, { status: 400 });
   }
 
-  const body = await request.json();
-  const { title, sectionId, content, imageUrls, visibility, language } = body as {
-    title?: string;
-    sectionId?: string;
-    content?: string;
-    imageUrls?: string[];
-    visibility?: "public" | "private";
-    language?: string;
-  };
+  const body = await request.json().catch(() => null);
+  const { title, sectionId, content, imageUrls, visibility, language } = (body ?? {}) as Record<string, unknown>;
 
-  if (!title || !sectionId || !content) {
+  if (
+    typeof title !== "string" || !title.trim() ||
+    typeof sectionId !== "string" || !sectionId ||
+    typeof content !== "string" || !content.trim()
+  ) {
     return NextResponse.json(
       { error: "Missing required fields: title, sectionId, content" },
       { status: 400 },
     );
   }
 
-  if (imageUrls && imageUrls.length > IMAGE_LIMITS.maxPerPost) {
+  if (title.length > CONTENT_LIMITS.postTitle) {
     return NextResponse.json(
-      { error: `Maximum ${IMAGE_LIMITS.maxPerPost} images per post` },
+      { error: `Title is too long. Maximum ${CONTENT_LIMITS.postTitle} characters` },
       { status: 400 },
     );
+  }
+
+  if (content.length > CONTENT_LIMITS.postBody) {
+    return NextResponse.json(
+      { error: `Post is too long. Maximum ${CONTENT_LIMITS.postBody} characters` },
+      { status: 400 },
+    );
+  }
+
+  // A misspelled "private" must not quietly publish the post to the whole building.
+  if (visibility !== undefined && visibility !== "public" && visibility !== "private") {
+    return NextResponse.json({ error: "Visibility must be public or private" }, { status: 400 });
+  }
+
+  if (language !== undefined && !isSupportedLang(language)) {
+    return NextResponse.json({ error: "Unsupported language" }, { status: 400 });
+  }
+
+  const images = checkImageUrls(imageUrls, IMAGE_LIMITS.maxPerPost, "post");
+  if (images.error !== undefined) {
+    return NextResponse.json({ error: images.error }, { status: 400 });
   }
 
   const section = await prisma.section.findUnique({
@@ -50,7 +70,7 @@ export async function POST(request: Request) {
   }
 
   const isAdmin = session.type === "admin";
-  const lang = language || "en";
+  const lang = language ?? "en";
 
   // Translate title and body to English if not already English
   const titleContent = await getEnglishContent(title, lang);
@@ -71,25 +91,31 @@ export async function POST(request: Request) {
         : { unitId: session.unitId }),
       status: !isAdmin && section.hasIssueTracking ? PostStatus.reported : null,
       images:
-        imageUrls && imageUrls.length > 0
-          ? { create: imageUrls.map((url) => ({ url })) }
+        images.urls.length > 0
+          ? { create: images.urls.map((url) => ({ url })) }
           : undefined,
     },
   });
 
-  // Auto-forward to admins who have it enabled (fire-and-forget)
+  // Auto-forward to admins who have it enabled and may see this post (fire-and-forget).
+  // The email carries the title, so a private post is never forwarded to a management rep.
   prisma.admin.findMany({
     where: {
       buildingId,
       autoForwardPosts: true,
     },
-  }).then((admins) => {
-    for (const admin of admins) {
+    select: { email: true, role: true, buildingId: true, autoForwardSections: true },
+  }).then(async (admins) => {
+    const subscribed = admins.filter((admin) => {
       const forwardSections = admin.autoForwardSections as string[];
-      if (forwardSections.length === 0 || forwardSections.includes(sectionId)) {
-        sendPostForwardEmail(admin.email, post.title, section.name, buildingId);
-      }
-    }
+      return forwardSections.length === 0 || forwardSections.includes(sectionId);
+    });
+    const maySee = await Promise.all(
+      subscribed.map((admin) => canViewPost({ type: "admin", role: admin.role, buildingId: admin.buildingId }, post.id)),
+    );
+    subscribed.forEach((admin, i) => {
+      if (maySee[i]) sendPostForwardEmail(admin.email, post.title, section.name, buildingId);
+    });
   }).catch(() => {});
 
   return NextResponse.json({ id: post.id });

@@ -14,5 +14,12 @@ export const IMAGE_LIMITS = {
   acceptedTypes: ["image/jpeg", "image/png", "image/webp"],
 };
 
+/** Longest text accepted, in characters. */
+export const CONTENT_LIMITS = {
+  postTitle: 200,
+  postBody: 10_000,
+  commentBody: 5_000,
+};
+
 export const SESSION_DURATION_DAYS = 30;
 export const COOKIE_NAME = "tn_session";

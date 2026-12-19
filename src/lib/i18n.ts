@@ -13,6 +13,11 @@ export const SUPPORTED_LANGS = {
 
 export type LangCode = keyof typeof SUPPORTED_LANGS;
 
+/** True for the codes above and nothing else. `in` would also accept "constructor" or "toString". */
+export function isSupportedLang(value: unknown): value is LangCode {
+  return typeof value === "string" && Object.hasOwn(SUPPORTED_LANGS, value);
+}
+
 export const RTL_LANGS: LangCode[] = ["yi", "ar"];
 
 export const LANG_COOKIE = "tn_lang";
