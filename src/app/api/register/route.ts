@@ -1,90 +1,108 @@
 import { NextRequest, NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
-import { getSession } from "@/lib/auth";
+import { ACCOUNT_LIMITS, USERNAME_PATTERN, boundedText, normalizeEmail, passwordProblem } from "@/lib/account-input";
+import { getRegisteringUnit } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { sendWelcomeEmail } from "@/lib/email";
+import { hashPassword } from "@/lib/passwords";
+import { enforceRateLimitFor } from "@/lib/rate-limit";
+
+// The answers "username is taken" and "email is in use" cannot be avoided, and they tell the
+// caller that an account exists somewhere on the site. A unit gets ten tries an hour.
+const REGISTER_RATE_LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 };
 
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session || session.type !== "unit") {
+  const unit = await getRegisteringUnit();
+  if (!unit) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   // Prevent re-registration
-  if (session.isRegistered) {
+  if (unit.isRegistered) {
     return NextResponse.json({ error: "Already registered. Use settings to update your profile." }, { status: 409 });
   }
 
-  const body = await request.json();
-  const { firstName, lastName, email, username, password, phone } = body as {
-    firstName: string;
-    lastName?: string;
-    email: string;
-    username: string;
-    password: string;
-    phone?: string;
-  };
+  const limited = enforceRateLimitFor(`unit:${unit.unitId}`, "register", REGISTER_RATE_LIMIT);
+  if (limited) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+    );
+  }
+
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+  const firstName = boundedText(body.firstName, ACCOUNT_LIMITS.name);
+  const lastName = boundedText(body.lastName, ACCOUNT_LIMITS.name);
+  const phone = boundedText(body.phone, ACCOUNT_LIMITS.phone);
+  if (firstName === null || lastName === null || phone === null) {
+    return NextResponse.json({ error: "A field is too long" }, { status: 400 });
+  }
 
   // Validate required fields
-  if (!firstName?.trim() || !email?.trim() || !username?.trim() || !password) {
+  if (!firstName || !body.email || !body.username || !body.password) {
     return NextResponse.json(
       { error: "First name, email, username, and password are required" },
       { status: 400 },
     );
   }
 
-  // Validate email format
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+  const email = normalizeEmail(body.email);
+  if (!email) {
     return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
   }
 
   // Validate username: lowercase alphanumeric + underscores, 3-20 chars
-  const cleanUsername = username.trim().toLowerCase();
-  if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
+  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+  if (!USERNAME_PATTERN.test(username)) {
     return NextResponse.json(
       { error: "Username must be 3-20 characters, lowercase letters, numbers, and underscores only" },
       { status: 400 },
     );
   }
 
-  // Validate password length
-  if (password.length < 8) {
-    return NextResponse.json(
-      { error: "Password must be at least 8 characters" },
-      { status: 400 },
-    );
+  const password = typeof body.password === "string" ? body.password : "";
+  const problem = passwordProblem(password);
+  if (problem) {
+    return NextResponse.json({ error: problem }, { status: 400 });
   }
 
   // Check username uniqueness
-  const existingUsername = await prisma.unit.findUnique({ where: { username: cleanUsername } });
-  if (existingUsername && existingUsername.id !== session.unitId) {
+  const existingUsername = await prisma.unit.findUnique({ where: { username }, select: { id: true } });
+  if (existingUsername && existingUsername.id !== unit.unitId) {
     return NextResponse.json({ error: "Username is already taken" }, { status: 409 });
   }
 
   // Check email uniqueness
-  const existingEmail = await prisma.unit.findFirst({ where: { email: email.trim().toLowerCase() } });
-  if (existingEmail && existingEmail.id !== session.unitId) {
+  const existingEmail = await prisma.unit.findUnique({ where: { email }, select: { id: true } });
+  if (existingEmail && existingEmail.id !== unit.unitId) {
     return NextResponse.json({ error: "Email is already in use" }, { status: 409 });
   }
 
-  // Hash the password
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await hashPassword(password);
 
-  const unit = await prisma.unit.update({
-    where: { id: session.unitId },
-    data: {
-      firstName: firstName.trim(),
-      lastName: lastName?.trim() || null,
-      email: email.trim(),
-      username: cleanUsername,
-      passwordHash,
-      phone: phone?.trim() || null,
-      isRegistered: true,
-    },
-  });
+  try {
+    await prisma.unit.update({
+      where: { id: unit.unitId },
+      data: {
+        firstName,
+        lastName: lastName || null,
+        email,
+        username,
+        passwordHash,
+        phone: phone || null,
+        isRegistered: true,
+      },
+    });
+  } catch (error) {
+    // Another unit took the username or the address between the checks above and this write.
+    if ((error as { code?: string }).code === "P2002") {
+      return NextResponse.json({ error: "Username or email is already in use" }, { status: 409 });
+    }
+    throw error;
+  }
 
   // Send welcome email (non-blocking)
-  sendWelcomeEmail(email.trim(), firstName.trim(), unit.label);
+  sendWelcomeEmail(email, firstName, unit.unitLabel);
 
-  return NextResponse.json({ success: true, unitLabel: unit.label });
+  return NextResponse.json({ success: true, unitLabel: unit.unitLabel });
 }

@@ -4,6 +4,7 @@ import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LanguagePicker } from "@/components/language-picker";
 import { useI18n } from "@/components/i18n-provider";
+import { ACCOUNT_LIMITS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, normalizeEmail } from "@/lib/account-input";
 
 type Step = 1 | 2 | 3;
 
@@ -38,13 +39,13 @@ export default function RegisterPage() {
 
     if (!firstName.trim()) errors.firstName = t("register_error_first_name");
     if (!email.trim()) errors.email = t("register_error_email");
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+    else if (!normalizeEmail(email))
       errors.email = t("register_error_email_invalid");
     if (!username.trim()) errors.username = t("register_error_username");
     else if (!/^[a-z0-9_]{3,20}$/.test(username))
       errors.username = t("register_error_username_format");
     if (!password) errors.password = t("register_error_password");
-    else if (password.length < 8)
+    else if (password.length < PASSWORD_MIN_LENGTH)
       errors.password = t("register_error_password_length");
     if (password !== confirmPassword)
       errors.confirmPassword = t("register_error_confirm");
@@ -235,6 +236,7 @@ export default function RegisterPage() {
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                   placeholder="Your first name"
+                  maxLength={ACCOUNT_LIMITS.name}
                 />
               </Field>
 
@@ -245,6 +247,7 @@ export default function RegisterPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="your@email.com"
+                  maxLength={ACCOUNT_LIMITS.email}
                 />
               </Field>
 
@@ -277,6 +280,7 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
+                  maxLength={PASSWORD_MAX_LENGTH}
                 />
               </Field>
 
@@ -319,6 +323,7 @@ export default function RegisterPage() {
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   placeholder="Your last name"
+                  maxLength={ACCOUNT_LIMITS.name}
                 />
               </Field>
 
@@ -329,6 +334,7 @@ export default function RegisterPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="(555) 555-5555"
+                  maxLength={ACCOUNT_LIMITS.phone}
                 />
               </Field>
 

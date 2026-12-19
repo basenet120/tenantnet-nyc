@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { randomBytes } from "crypto";
-import bcrypt from "bcryptjs";
+import { ACCOUNT_LIMITS, boundedText, normalizeEmail, passwordProblem } from "@/lib/account-input";
 import { generateBuildingRecordUrls, lookupHpdBuildingId } from "@/lib/nyc-records";
 import { generateBuildingEmail } from "@/lib/building-email";
 import { sendTenantRepInvite } from "@/lib/email";
+import { hashPassword } from "@/lib/passwords";
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json();
+  const body = (await request.json().catch(() => null)) ?? {};
   const {
     name, address, borough, zip, block, lot, bin,
     floors, totalUnits, yearBuilt, buildingType, amenities,
@@ -29,7 +30,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Tenant rep email and password are required" }, { status: 400 });
   }
 
-  const passwordHash = await bcrypt.hash(tenantRepPassword, 12);
+  // The tenant rep's account is held to the same rules as every other account.
+  const repEmail = normalizeEmail(tenantRepEmail);
+  if (!repEmail) {
+    return NextResponse.json({ error: "Tenant rep email is not a valid address" }, { status: 400 });
+  }
+  const repName = boundedText(tenantRepName, ACCOUNT_LIMITS.name);
+  if (repName === null) {
+    return NextResponse.json({ error: "Tenant rep name is too long" }, { status: 400 });
+  }
+  const problem = passwordProblem(tenantRepPassword);
+  if (problem) {
+    return NextResponse.json({ error: `Tenant rep ${problem.toLowerCase()}` }, { status: 400 });
+  }
+  // Without this the whole onboarding would fail on the address further down, as an error
+  // nobody could read.
+  const existingAdmin = await prisma.admin.findUnique({ where: { email: repEmail }, select: { id: true } });
+  if (existingAdmin) {
+    return NextResponse.json({ error: "An admin with this email already exists" }, { status: 409 });
+  }
+
+  const passwordHash = await hashPassword(tenantRepPassword);
 
   // Single transaction
   const result = await prisma.$transaction(async (tx) => {
@@ -107,11 +128,11 @@ export async function POST(request: Request) {
     // 4. Create tenant rep admin
     const admin = await tx.admin.create({
       data: {
-        email: tenantRepEmail,
+        email: repEmail,
         passwordHash,
         role: "tenant_rep",
         buildingId: building.id,
-        name: tenantRepName || null,
+        name: repName || null,
         invitedBy: session.adminId,
       },
     });
@@ -150,7 +171,7 @@ export async function POST(request: Request) {
   }
 
   // Send tenant rep invite email (fire-and-forget)
-  sendTenantRepInvite(tenantRepEmail, result.building.name, tenantRepPassword);
+  sendTenantRepInvite(repEmail, result.building.name, tenantRepPassword);
 
   return NextResponse.json({
     buildingId: result.building.id,

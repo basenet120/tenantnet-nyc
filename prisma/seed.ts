@@ -10,6 +10,13 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  // Both admin accounts below get this password when they are first created. There is no
+  // default: a default would be a password that anyone can read in this file.
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminPassword) {
+    throw new Error("ADMIN_PASSWORD is not set. Set it (and ADMIN_EMAIL) before seeding: the admin accounts are created with it.");
+  }
+
   // 1. Create or find building for 449 West 125th Street
   const buildingData = {
     name: "449 West 125th Street",
@@ -44,8 +51,8 @@ async function main() {
   }
 
   // 2. Create system admin
-  const adminEmail = process.env.ADMIN_EMAIL || "admin@tenantnet.nyc";
-  const adminPassword = process.env.ADMIN_PASSWORD || "changeme";
+  // Account emails are stored in lowercase (see src/lib/account-input.ts).
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@tenantnet.nyc").trim().toLowerCase();
   const adminHash = await bcrypt.hash(adminPassword, 10);
 
   await prisma.admin.upsert({
@@ -62,8 +69,7 @@ async function main() {
 
   // 3. Create tenant rep for the building
   const repEmail = "rep@tenantnet.nyc";
-  const repPassword = process.env.ADMIN_PASSWORD || "changeme";
-  const repHash = await bcrypt.hash(repPassword, 10);
+  const repHash = await bcrypt.hash(adminPassword, 10);
 
   await prisma.admin.upsert({
     where: { email: repEmail },

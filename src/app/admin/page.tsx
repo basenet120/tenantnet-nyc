@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import AdminNav from "@/components/admin-nav";
+import { InviteMgmtForm } from "@/components/invite-mgmt-form";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { postVisibilityWhere } from "@/lib/post-filters";
 
@@ -104,6 +105,9 @@ export default async function AdminDashboardPage() {
           </ul>
         )}
       </div>
+
+      {/* For the tenant side only: a management rep is the one who gets invited. */}
+      {(session.role === "tenant_rep" || session.role === "system_admin") && <InviteMgmtForm />}
     </div>
   );
 }

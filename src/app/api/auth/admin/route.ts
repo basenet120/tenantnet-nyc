@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { createAdminSession, setSessionCookie } from "@/lib/auth";
+import { passwordMatches } from "@/lib/passwords";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 // Limit credential-guessing: 10 attempts per IP per 15 minutes.
@@ -18,11 +18,11 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
-  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  // Admin emails are stored in lowercase. The address is not checked against a pattern
+  // here: whatever is stored for an admin must stay able to sign in.
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
 
-  // Validate shape/bounds (keep email matching identical to before — no case change —
-  // so existing admins are never locked out).
   if (!email || !password || email.length > 320 || password.length > 1024) {
     return NextResponse.json(
       { error: "Email and password are required" },
@@ -32,7 +32,8 @@ export async function POST(request: Request) {
 
   const admin = await prisma.admin.findUnique({ where: { email } });
 
-  if (!admin || !(await bcrypt.compare(password, admin.passwordHash))) {
+  // The password is checked even when no admin has the address, so that answer takes as long.
+  if (!(await passwordMatches(password, admin?.passwordHash)) || !admin) {
     return NextResponse.json(
       { error: "Invalid email or password" },
       { status: 401 },

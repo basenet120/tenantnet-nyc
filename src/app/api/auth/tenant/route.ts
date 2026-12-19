@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { createUnitSession, createAdminSession, setSessionCookie } from "@/lib/auth";
+import { passwordMatches } from "@/lib/passwords";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 // Limit credential-guessing: 10 attempts per IP per 15 minutes.
@@ -31,32 +31,29 @@ export async function POST(request: Request) {
   const identifier = username.trim().toLowerCase();
   const isEmail = identifier.includes("@");
 
-  // Try tenant first
-  const unit = isEmail
-    ? await prisma.unit.findFirst({ where: { email: identifier } })
-    : await prisma.unit.findUnique({ where: { username: identifier } });
+  // Try tenant first. Emails and usernames are stored in lowercase.
+  const unit = await prisma.unit.findUnique({
+    where: isEmail ? { email: identifier } : { username: identifier },
+    select: { id: true, buildingId: true, isRegistered: true, passwordHash: true },
+  });
 
-  if (unit?.isRegistered && unit.passwordHash) {
-    const valid = await bcrypt.compare(password, unit.passwordHash);
-    if (valid) {
-      const token = await createUnitSession(unit.id, unit.buildingId);
-      const cookieStore = await cookies();
-      cookieStore.set(setSessionCookie(token));
-      return NextResponse.json({ success: true });
-    }
+  // A password is checked at each step even when no account was found, so a wrong guess
+  // takes as long for an account that does not exist as for one that does.
+  if ((await passwordMatches(password, unit?.isRegistered ? unit.passwordHash : null)) && unit) {
+    const token = await createUnitSession(unit.id, unit.buildingId);
+    const cookieStore = await cookies();
+    cookieStore.set(setSessionCookie(token));
+    return NextResponse.json({ success: true });
   }
 
   // Try admin (email only)
   if (isEmail) {
     const admin = await prisma.admin.findUnique({ where: { email: identifier } });
-    if (admin) {
-      const valid = await bcrypt.compare(password, admin.passwordHash);
-      if (valid) {
-        const token = await createAdminSession(admin.id, admin.buildingId);
-        const cookieStore = await cookies();
-        cookieStore.set(setSessionCookie(token));
-        return NextResponse.json({ success: true });
-      }
+    if ((await passwordMatches(password, admin?.passwordHash)) && admin) {
+      const token = await createAdminSession(admin.id, admin.buildingId);
+      const cookieStore = await cookies();
+      cookieStore.set(setSessionCookie(token));
+      return NextResponse.json({ success: true });
     }
   }
 
