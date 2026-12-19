@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import englishStrings from "@/i18n/app.en.json";
 import { sessionBuildingId, type SessionData } from "./auth";
 import { prisma } from "./db";
 import type { AppStrings } from "./get-app-strings";
@@ -238,32 +239,38 @@ type Strings = Partial<Record<string, string>>;
 
 function valueText(value: AuditValue, strings: Strings): string {
   if (typeof value === "string") return value;
-  if ("unit" in value) return `${strings.common_unit ?? "Unit"} ${value.unit}`;
+  if ("unit" in value) return [strings.common_unit, value.unit].filter(Boolean).join(" ");
   return strings[`audit_value_${value.code}`] ?? value.code;
 }
 
-/**
- * The words for one line, from the app's strings in the reader's language: who (a role),
- * what happened, and the detail line if this reader is shown one. A detail line is left out
- * when the kind has none, or when one of its {names} has no value.
- */
-export function auditWording(line: AuditLine, strings: Strings): { actor: string; action: string; detail: string | null } {
-  const actor = valueText({ code: line.actorRole }, strings);
-  const action = strings[`audit_kind_${line.kind}`] ?? strings.audit_unknown_kind ?? line.kind;
-
-  const details = line.details;
-  const template = strings[`audit_detail_${line.kind}`];
-  if (!details || !template) return { actor, action, detail: null };
-
+/** `template` with every {name} replaced by its value, or null if it has a name `details` lacks. */
+function filled(template: string | undefined, details: AuditDetails, strings: Strings): string | null {
+  if (!template) return null;
   let complete = true;
-  const detail = template.replace(/\{(\w+)\}/g, (_, name: string) => {
+  const line = template.replace(/\{(\w+)\}/g, (_, name: string) => {
     if (!Object.hasOwn(details, name)) {
       complete = false;
       return "";
     }
     return valueText(details[name], strings);
   });
-  return { actor, action, detail: complete ? detail : null };
+  return complete ? line : null;
+}
+
+/**
+ * The words for one line, from the app's strings in the reader's language: who (a role),
+ * what happened, and the detail line if this reader is shown one. A translated detail line
+ * that has lost or renamed one of its {names} gives way to the English one, so the reader
+ * is told in English rather than not at all.
+ */
+export function auditWording(line: AuditLine, strings: Strings): { actor: string; action: string; detail: string | null } {
+  const actor = valueText({ code: line.actorRole }, strings);
+  const action = strings[`audit_kind_${line.kind}`] ?? strings.audit_unknown_kind ?? line.kind;
+  if (!line.details) return { actor, action, detail: null };
+
+  const key = `audit_detail_${line.kind}`;
+  const detail = filled(strings[key], line.details, strings) ?? filled((englishStrings as Strings)[key], line.details, strings);
+  return { actor, action, detail };
 }
 
 /** A moment as someone in New York reads it, whatever time zone the server keeps. */

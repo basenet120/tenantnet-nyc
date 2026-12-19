@@ -19,6 +19,7 @@ import { AUDIT_PAGE_SIZE, audited, auditWording, canReadAuditLog, newYorkTime, r
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { cheapPasswordHashing, passwordHashFor } from "./helpers/accounts";
+import { acceptAuditEntries, auditEntries as recorded, auditEntry as entry, refuseAuditEntries } from "./helpers/audit-log";
 import { everyRow, rowsChanged } from "./helpers/database";
 import { createAdmin, createBuilding, createComment, createPost, createSection, createUnit } from "./helpers/factories";
 import { NOT_FOUND, pageText, redirectTo } from "./helpers/page";
@@ -67,12 +68,6 @@ const rotate = (id: string) => rotateQrCode(apiRequest("/api/admin/units/x/rotat
 const putSection = (body: unknown) => updateSection(apiRequest("/api/admin/sections", { method: "PUT", body }));
 const enter = (buildingId: string | null) => switchBuilding(apiRequest("/api/admin/system/switch-building", { body: { buildingId } }));
 const setSignupStatus = (id: string, status: string) => updateSignup(apiRequest("/api/admin/system/signups", { method: "PATCH", body: { id, status } }));
-
-/** Every entry in the table, oldest first, without the two columns a test cannot predict. */
-const recorded = () => prisma.auditLogEntry.findMany({ orderBy: [{ createdAt: "asc" }], omit: { id: true, createdAt: true } });
-
-/** An entry as the table holds it: what the test names, and nothing in the other columns. */
-const entry = (fields: Record<string, unknown>) => ({ postId: null, unitId: null, subjectId: null, restricted: false, details: {}, ...fields });
 
 const UNIT_1A = { unit: "1A" };
 const UNIT_2B = { unit: "2B" };
@@ -444,19 +439,8 @@ describe("what is not an administrative action on the building", () => {
 
 describe("an action and its entry", () => {
   // The database is made to refuse every new entry, as it would if the table were broken.
-  beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
-      `CREATE FUNCTION "test_refuse_audit_entry"() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'the entry could not be written'; END; $$ LANGUAGE plpgsql`,
-    );
-    await prisma.$executeRawUnsafe(
-      `CREATE TRIGGER "test_refuse_audit_entry" BEFORE INSERT ON "audit_log" FOR EACH ROW EXECUTE FUNCTION "test_refuse_audit_entry"()`,
-    );
-  });
-
-  afterEach(async () => {
-    await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "test_refuse_audit_entry" ON "audit_log"`);
-    await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "test_refuse_audit_entry"()`);
-  });
+  beforeEach(refuseAuditEntries);
+  afterEach(acceptAuditEntries);
 
   it.each(ACTIONS)("happen together or not at all: $action changes nothing when its entry cannot be written", async ({ request }) => {
     const f = await oneBuilding();
@@ -704,7 +688,7 @@ describe("who may read the log", () => {
     expect(outside?.lines.map(({ kind }) => kind)).toEqual(["signup_status_changed"]);
     const text = pageText(await logPage());
     expect(text).toContain("Changed the status of a building signup request");
-    expect(text).toContain("Pending → Approved");
+    expect(text).toContain("From Pending to Approved");
     expect(text).not.toMatch(/Renamed|Pinned a post|Signup Street|Avery|applicant@/);
 
     // Inside the building it is the other way round.
@@ -971,8 +955,8 @@ describe("the page", () => {
     }
     const text = pageText(await logPage());
     expect(text).toContain("Role: Management rep");
-    expect(text).toContain("Maintenance → Repairs");
-    expect(text).toContain("Post by Unit 1A: Reported → Fixed");
+    expect(text).toContain("From “Maintenance” to “Repairs”");
+    expect(text).toContain("Post by Unit 1A: from Reported to Fixed");
     expect(text).toContain("Comment by Unit 2B, on a post by Unit 1A");
   });
 
@@ -986,6 +970,29 @@ describe("the page", () => {
     const line = { id: "x", at: new Date(), kind: "section_renamed", actorRole: "tenant_rep", details: { from: "Maintenance" }, post: null };
 
     expect(auditWording(line, appStrings).detail).toBeNull();
+  });
+
+  it("words a line in the reader's language, and falls back to English for a detail line whose translation lost a {name}", () => {
+    const line = { id: "x", at: new Date(), kind: "post_status_changed", actorRole: "tenant_rep", details: { author: { unit: "1A" }, from: { code: "reported" }, to: { code: "fixed" } }, post: null };
+    const spanish = {
+      ...appStrings,
+      common_unit: "Unidad",
+      audit_value_tenant_rep: "Representante de inquilinos",
+      audit_value_reported: "Reportado",
+      audit_value_fixed: "Arreglado",
+      audit_kind_post_status_changed: "Cambió el estado de una publicación",
+      audit_detail_post_status_changed: "Publicación de {author}: de {from} a {to}",
+    };
+
+    expect(auditWording(line, spanish)).toEqual({
+      actor: "Representante de inquilinos",
+      action: "Cambió el estado de una publicación",
+      detail: "Publicación de Unidad 1A: de Reportado a Arreglado",
+    });
+    // The translator renamed a placeholder: the values are still Spanish, the line English.
+    expect(auditWording(line, { ...spanish, audit_detail_post_status_changed: "Publicación de {autor}: de {from} a {to}" }).detail).toBe(
+      "Post by Unidad 1A: from Reportado to Arreglado",
+    );
   });
 
   it("shows the newest entries first, fifty to a page", async () => {

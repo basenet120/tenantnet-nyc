@@ -94,6 +94,7 @@ code.
 | --- | --- |
 | `auth.ts` | `getSession()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()` |
 | `post-filters.ts` | `postVisibilityWhere()`, `canViewPost()`, `canSeeTenantNames()`: who sees which post |
+| `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `auditWording()`, `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()` |
 | `password-reset.ts` | `createPasswordResetToken()`, `passwordResetLink()`, `sendPasswordResetLinks()`, `resetPassword()` |
@@ -168,10 +169,10 @@ Two kinds of account. A **unit** is an apartment: one shared account per househo
 
 | Who | Belongs to | May |
 | --- | --- | --- |
-| unit | one building | read its building's public posts and its own private ones; post, comment, upload, send reports |
-| `tenant_rep` | one building | read every post in the building; post, comment and send reports; post bulletins; moderate; manage sections; see and rotate door codes; invite a management rep; see tenant names |
-| `mgmt_rep` | one building | read the building's **public** posts and comment on them. It cannot post, send reports, moderate, manage sections, see or rotate door codes, or invite anyone, and is never given a tenant's name, which units have registered, or a count that includes a private post |
-| `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can |
+| unit | one building | read its building's public posts and its own private ones; post, comment, upload, send reports; read the building's audit log |
+| `tenant_rep` | one building | read every post in the building; post, comment and send reports; post bulletins; moderate; manage sections; see and rotate door codes; invite a management rep; see tenant names; read the building's audit log |
+| `mgmt_rep` | one building | read the building's **public** posts and comment on them. It cannot post, send reports, moderate, manage sections, see or rotate door codes, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a private post, or any of the audit log |
+| `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building |
 
 **The post rule is one function: `postVisibilityWhere(viewer)` in
 `src/lib/post-filters.ts`.** It returns a Prisma `where` that includes the building scope.
@@ -205,7 +206,91 @@ management rep whose building was deleted gets no session.
 **In a route:** call `getSession()`, answer 401 without one, 403 for a role that may not
 (`session.role === "mgmt_rep"` is the usual check), 400 when a building is needed and
 there is none. The `require…()` helpers in `auth.ts` throw instead of answering and no
-route uses them.
+route uses them. A route in which an admin changes or removes something does it inside
+`audited()`: see "Audit log".
+
+## Audit log
+
+What an admin did, when, and in which role: the table `audit_log` (model `AuditLogEntry`),
+written and read only through `src/lib/audit-log.ts`. The tenant side of a building reads
+it at `/audit-log`, to check what its admins do with tenants' posts.
+
+**A route in which an admin changes or removes something does it inside `audited()`.** The
+work and its entries are one transaction: an entry that cannot be written undoes the
+action, and an action that fails leaves no entry.
+
+```ts
+await audited(session, async (tx, record) => {
+  await record({ kind: "post_deleted", postId: id });   // about a post, or a comment on it
+  await tx.post.delete({ where: { id } });
+});
+
+await audited(session, async (tx, record) => {
+  const section = await tx.section.create({ data });
+  await record({ kind: "section_created", buildingId, subjectId: section.id, details: { section: section.name } });
+});
+```
+
+- Make every change through `tx`. Call `record` once for each thing that changed, and not
+  at all when nothing did (a status set to what it already was). The actor and the role
+  are taken from the session.
+- **About a post, or a comment on one:** pass `postId` and nothing about the building. The
+  building, the author's unit and whether the details are restricted are read from the
+  post, through `postVisibilityWhere()`, so record before deleting the post.
+  `details.author` is filled in.
+- **About anything else:** pass `buildingId`, read from the row acted on: never from the
+  request, and not from the session either, because a system admin may have entered no
+  building, or another one. `null` is for what belongs to no building. `unitId` is the unit
+  an entry concerns; `restricted: true` keeps the details to that unit, the tenant rep and
+  a system admin. Restrict whenever the details would tell the other units something they
+  are not told elsewhere (a rotated door code says a unit has no registered tenant).
+- **A kind is its string: there is no list to add it to.** A kind exists when
+  `src/i18n/app.en.json` has `audit_kind_<kind>`: what happened, in words that name
+  nothing ("Deleted a post"), because every reader of the log is shown it. `AuditKind` is
+  made from those keys, so `record()` with a kind that has no string does not compile.
+  `audit_detail_<kind>` is optional: one line with `{names}` filled from `details`, shown
+  to the readers who may see them. A value is text as someone typed it (a section's
+  name), `{ code }` for a status or a role, worded by `audit_value_<code>`, or
+  `{ unit: label }`.
+- **Never in an entry:** a title, a body, a person's name, an email address, a phone
+  number, a token. An entry cannot be removed, so it would keep what a deletion was meant
+  to remove. A post's title is read from the post when the log is shown, through the
+  visibility rule, and is gone when the post is.
+- **Nothing updates or deletes an entry.** No code does, `tests/audit-log.test.ts` fails
+  if any appears, and the database refuses both (trigger `audit_log_append_only`, which
+  exists only in the migration SQL). The table has no foreign keys: an entry outlives the
+  post, the unit, the admin and the building it names. `TRUNCATE` is not refused: the
+  tests empty every table with it.
+
+**Who reads it** is `canReadAuditLog()`: the units and the tenant rep of the building, and
+a system admin who has entered it. A system admin who has entered no building reads the
+entries that belong to no building, never every building's. A management rep, and any role
+added later until it is added there, reads none: the page answers 404. `readAuditLog()`
+gives every reader the time, the role and what happened. The details and the post's title
+are for everyone when the entry is not restricted; otherwise for the unit concerned, the
+tenant rep, a system admin, and anyone who may open the post now. Which admin account
+acted is stored (`actorId`) and shown to nobody. Times are shown in New York time
+(`newYorkTime()`), whatever zone the server keeps.
+
+| Kind | Recorded by |
+| --- | --- |
+| `post_deleted` | `DELETE /api/admin/posts/[id]`, `PATCH /api/admin/posts/[id]/moderate` (delete) |
+| `post_status_changed`, `post_pinned`, `post_unpinned` | `PATCH /api/admin/posts/[id]`, `PATCH /api/admin/posts/[id]/moderate` |
+| `comment_deleted` | `DELETE /api/admin/comments/[id]` |
+| `role_granted` | `POST /api/admin/invite-mgmt` (a management rep), `POST /api/admin/system/onboard` (the new building's tenant rep) |
+| `unit_qr_rotated` | `POST /api/admin/units/[id]/rotate` |
+| `section_created`, `section_renamed`, `section_updated` | `POST /api/admin/sections`, `PUT /api/admin/sections` |
+| `building_entered`, `building_left` | `POST /api/admin/system/switch-building`, in the log of the building entered or left |
+| `signup_status_changed` | `PATCH /api/admin/system/signups`, in no building |
+
+Not recorded: a bulletin (the post is its own record, under the admin's role), an admin's
+own notification settings and password, what a unit does with its own account, and the
+accounts the seed creates. Signing out, or a session that expires, inside a building
+leaves no `building_left`.
+
+A route that records is tested for three things, with `tests/helpers/audit-log.ts`: the
+action leaves exactly the entries it should, a refused attempt leaves none, and the action
+is undone when its entry cannot be written. `tests/README.md` says how.
 
 ## Input rules the routes share
 
@@ -403,6 +488,7 @@ Each change updates the documents it makes false, in the same pull request:
 | add a migration | nothing here; report it in the pull request for `BLOCKERS.md` |
 | add or change a role, or who may see or do what | `postVisibilityWhere()` first, then "Roles, and who may see what" here, and the role tests |
 | add a rate limit, an input limit or a notification | the matching table here |
+| record a new kind of admin action, or change who reads the audit log | the table and the rules under "Audit log" here |
 | add a file to `src/lib/`, or a convention later sessions must follow | "Where things are" or "Conventions" here |
 | change how tests are written or run | `tests/README.md` |
 | ship a feature from `ROADMAP.md` | mark it shipped in `ROADMAP.md`, and add what a later session needs to know here |

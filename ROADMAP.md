@@ -273,10 +273,22 @@ clear scoping.
 
 ### Audit Log
 
+**Status:** Shipped in December 2026 (phase B1).
+
 **What:** Immutable record of every administrative action: post deletion,
 status change, role grant, settings change, QR code rotation. Critical for
 trust — tenants need to verify that admins aren't censoring inconvenient
 posts.
+
+**As built:** An append-only table that the database itself refuses to
+update or delete from. It records deleting a post or a comment, changing a
+status, pinning, granting a role, rotating a door code, adding or changing
+a section, a system admin entering or leaving a building, and the handling
+of signup requests. Tenants and the tenant rep read their building's log at
+`/audit-log`; a management rep does not. Each entry shows the admin's role,
+never the account, and keeps no title or text of a post: what it says about
+a post follows the same rule as the post itself. `CLAUDE.md` ("Audit log")
+has the rules, and how a later feature records its own admin actions.
 
 ### Public Building Pages
 
