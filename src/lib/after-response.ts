@@ -9,7 +9,7 @@ import { after } from "next/server";
  * route handler directly) or the platform cannot defer, `after()` throws: the work is then
  * done before this returns, so it is late rather than lost.
  */
-export async function afterResponse(work: () => Promise<void>): Promise<void> {
+export async function afterResponse(work: () => Promise<unknown>): Promise<void> {
   try {
     after(work);
   } catch {
