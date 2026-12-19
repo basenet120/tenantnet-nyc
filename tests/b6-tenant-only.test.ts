@@ -366,9 +366,12 @@ describe.each(TENANT_SIDE)("a tenant-only section, for $who", ({ viewer }) => {
       { slug: "issues", tenantOnly: false },
       { slug: "organizing", tenantOnly: true },
     ]);
+    // In every list the dashboard has: pinned posts, the unit's own open issues, recent posts.
     const cards = elementsNamed(page, "PostCard");
-    expect(cards.find((card) => card.title === CLOSED_TITLE)).toMatchObject({ tenantOnly: true });
-    expect(cards.find((card) => card.title === OPEN_TITLE)).toMatchObject({ tenantOnly: false });
+    const marks = (title: string) => cards.filter((card) => card.title === title).map((card) => card.tenantOnly);
+    const lists = viewer === "author" ? 3 : 2;
+    expect(marks(CLOSED_TITLE)).toEqual(Array(lists).fill(true));
+    expect(marks(OPEN_TITLE)).toEqual(Array(lists).fill(false));
   });
 
   it("opens, says that management cannot see it, and says what that does not protect against", async () => {

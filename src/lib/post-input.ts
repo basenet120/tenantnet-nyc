@@ -13,7 +13,7 @@ import { checkImageUrls } from "./uploads";
 type Session = NonNullable<SessionData>;
 
 /** The four levels of a post, in the order the form offers them. */
-export const POST_LEVELS = ["building", "admin_only", "units", "draft"] as const satisfies readonly PostVisibility[];
+const POST_LEVELS = ["building", "admin_only", "units", "draft"] as const satisfies readonly PostVisibility[];
 
 // More ids than this is not a list of units of one building. Checked before any is looked up.
 const MAX_NAMED_UNITS = 500;
