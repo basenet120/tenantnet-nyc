@@ -4,7 +4,7 @@ import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PostCard } from "@/components/post-card";
 import { PostStatus } from "@/generated/prisma/client";
-import { postVisibilityWhere } from "@/lib/post-filters";
+import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 
 const STATUS_OPTIONS = ["all", "reported", "acknowledged", "fixed", "unresolved"] as const;
@@ -52,8 +52,10 @@ export default async function SectionFeedPage({
   const { slug } = await params;
   const { status } = await searchParams;
 
-  const section = await prisma.section.findUnique({
-    where: { buildingId_slug: { buildingId, slug } },
+  // Through the rule for sections: a tenant-only section is not found by a management rep,
+  // exactly as a section that does not exist.
+  const section = await prisma.section.findFirst({
+    where: { AND: [{ buildingId, slug }, sectionVisibilityWhere(session)] },
   });
 
   if (!section) {
@@ -116,6 +118,17 @@ export default async function SectionFeedPage({
       </header>
 
       <main className="container-narrow py-8">
+        {/* Who cannot read this section, and what that does not protect against. */}
+        {section.tenantOnly && (
+          <div className="mb-8 border-2 border-sage bg-[var(--color-charcoal-light)] p-4">
+            <p className="text-sm text-offwhite">
+              <span className="badge badge-sage me-2">{t("tenant_only_badge")}</span>
+              {t("tenant_only_notice")}
+            </p>
+            <p className="mt-3 text-xs text-[var(--color-text-secondary)]">{t("tenant_only_discovery")}</p>
+          </div>
+        )}
+
         {/* Status filter pills */}
         {section.hasIssueTracking && (
           <div className="flex flex-wrap gap-2 pb-6">

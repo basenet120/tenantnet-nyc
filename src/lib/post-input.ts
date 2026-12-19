@@ -4,6 +4,7 @@ import type { SessionData } from "./auth";
 import { CONTENT_LIMITS, IMAGE_LIMITS } from "./constants";
 import { prisma } from "./db";
 import { getEnglishContent, isSupportedLang } from "./i18n";
+import { sectionVisibilityWhere } from "./post-filters";
 import { checkImageUrls } from "./uploads";
 
 // What POST /api/posts and PUT /api/posts/[id] are sent, checked once for both: a post is
@@ -108,8 +109,12 @@ export async function readPostInput(session: Session, buildingId: string, body: 
     return refuse(images.error);
   }
 
-  const section = await prisma.section.findUnique({ where: { id: sectionId }, select: { id: true, buildingId: true, hasIssueTracking: true } });
-  if (!section || section.buildingId !== buildingId) {
+  // A section of another building, and one this caller is not shown, are not found.
+  const section = await prisma.section.findFirst({
+    where: { AND: [{ id: sectionId, buildingId }, sectionVisibilityWhere(session)] },
+    select: { id: true, hasIssueTracking: true },
+  });
+  if (!section) {
     return refuse("Section not found", 404);
   }
 

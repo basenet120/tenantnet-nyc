@@ -101,6 +101,8 @@ export default async function PostPage({
           <h1 className="font-display text-lg uppercase tracking-tight text-offwhite flex-1">
             {post.section.name}
           </h1>
+          {/* Whoever writes a comment here is told that management cannot read it. */}
+          {post.section.tenantOnly && <span className="badge badge-sage">{t("tenant_only_badge")}</span>}
         </div>
       </header>
 

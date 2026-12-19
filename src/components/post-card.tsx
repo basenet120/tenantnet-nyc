@@ -14,6 +14,8 @@ type PostCardProps = {
   status: string | null;
   isPinned: boolean;
   visibility?: string;
+  /** True for a post in a tenant-only section, where the section is not said otherwise. */
+  tenantOnly?: boolean;
   createdAt: Date | string;
   commentCount: number;
   imageCount: number;
@@ -32,6 +34,7 @@ export function PostCard({
   status,
   isPinned,
   visibility,
+  tenantOnly = false,
   createdAt,
   commentCount,
   imageCount,
@@ -56,6 +59,7 @@ export function PostCard({
         <div className="flex items-start justify-between gap-3 mb-2">
           <span className="font-display text-[0.6875rem] tracking-[0.12em] uppercase" style={{ color: "var(--color-charcoal-lighter)" }}>
             {sectionName}
+            {tenantOnly && <span className="badge badge-sage ms-2">{t("tenant_only_badge")}</span>}
           </span>
           <div className="flex items-center gap-2">
             {(visibility === "admin_only" || visibility === "units" || visibility === "draft") && (

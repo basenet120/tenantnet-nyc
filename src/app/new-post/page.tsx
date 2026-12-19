@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { NewPostForm } from "@/components/new-post-form";
 import { getSession, sessionBuildingId, signedOutPath, type SessionData } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { postVisibilityWhere } from "@/lib/post-filters";
+import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
 import { postLevelsFor } from "@/lib/post-input";
 
 type Query = { section?: string | string[]; draft?: string | string[] };
@@ -42,9 +42,9 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
 
   const [sections, units, draft] = await Promise.all([
     prisma.section.findMany({
-      where: { buildingId },
+      where: { AND: [{ buildingId }, sectionVisibilityWhere(session)] },
       orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true, slug: true },
+      select: { id: true, name: true, slug: true, tenantOnly: true },
     }),
     // The units a post can name: every other unit of the building, by its label, which is
     // on every post that unit writes. Nothing else of a unit is read, and a unit nobody has
@@ -64,7 +64,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
 
   return (
     <NewPostForm
-      sections={sections.map(({ id, name }) => ({ id, name }))}
+      sections={sections.map(({ id, name, tenantOnly }) => ({ id, name, tenantOnly }))}
       units={units}
       levels={levels}
       draft={draft}

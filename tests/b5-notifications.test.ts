@@ -40,13 +40,14 @@ const SITE = "https://tenants.example.test";
 async function loadRoutes() {
   vi.stubEnv("RESEND_API_KEY", "test-key");
   vi.resetModules();
-  const [posts, post, comments, adminPost, bulletin, digest] = await Promise.all([
+  const [posts, post, comments, adminPost, bulletin, digest, sections] = await Promise.all([
     import("@/app/api/posts/route"),
     import("@/app/api/posts/[id]/route"),
     import("@/app/api/comments/route"),
     import("@/app/api/admin/posts/[id]/route"),
     import("@/app/api/admin/bulletin/route"),
     import("@/app/api/cron/weekly-digest/route"),
+    import("@/app/api/admin/sections/route"),
   ]);
   const withId = (id: string) => ({ params: Promise.resolve({ id }) });
   return {
@@ -56,6 +57,7 @@ async function loadRoutes() {
     updatePost: (id: string, body: unknown) => adminPost.PATCH(apiRequest(`/api/admin/posts/${id}`, { method: "PATCH", body }), withId(id)),
     createBulletin: (body: unknown) => bulletin.POST(apiRequest("/api/admin/bulletin", { body })),
     sendDigest: () => digest.GET(apiRequest("/api/cron/weekly-digest", { headers: { authorization: `Bearer ${SECRET}` } })),
+    updateSection: (body: unknown) => sections.PUT(apiRequest("/api/admin/sections", { method: "PUT", body })),
   };
 }
 
@@ -284,5 +286,96 @@ describe("the weekly digest", () => {
     await routes.sendDigest();
 
     expect(digests()).toEqual({ "rep@example.test": ["Not ready to post"], "mgmt@example.test": ["Not ready to post"] });
+  });
+});
+
+// ─── B6: a tenant-only section ───────────────────────────────────────────────
+
+describe("a post in a tenant-only section", () => {
+  const VOTE = { title: "Strike vote on Thursday", content: "In 3B, at seven." };
+
+  /** The world above with a tenant-only section, and a second management rep who asked for that section alone. */
+  async function worldWithTenantOnlySection() {
+    const w = await world();
+    const closed = await createSection(w.building.id, { name: "Rent strike plans", tenantOnly: true, hasIssueTracking: true });
+    // As it would be left by a management rep who chose the section before it was closed.
+    await createAdmin("mgmt_rep", w.building.id, { email: "mgmt-two@example.test", autoForwardPosts: true, autoForwardSections: [closed.id], notifyDigest: true });
+    return { ...w, closed };
+  }
+
+  it("is emailed to the units and forwarded to the tenant rep, and reaches no management rep", async () => {
+    const { closed, author } = await worldWithTenantOnlySection();
+    await signInAsUnit(author);
+
+    await routes.createPost({ ...VOTE, sectionId: closed.id });
+    await responseSent();
+
+    // One management rep forwards every section, the other asked for this one by its id.
+    expect(recipients()).toEqual(["named@example.test", "other@example.test", "rep@example.test"]);
+    for (const email of emails()) expect(email.to).not.toMatch(/mgmt/);
+  });
+
+  it("is forwarded to no management rep when the tenant rep posts it as a bulletin", async () => {
+    const { closed, tenantRep } = await worldWithTenantOnlySection();
+    await signInAsAdmin(tenantRep);
+
+    const response = await routes.createBulletin({ ...VOTE, sectionId: closed.id });
+    await responseSent();
+
+    expect(response.status).toBe(200);
+    expect(recipients()).toEqual(["author@example.test", "named@example.test", "other@example.test"]);
+  });
+
+  it("is in the tenant rep's weekly digest, and in no management rep's, by title, by section or by count", async () => {
+    const { section, closed, author } = await worldWithTenantOnlySection();
+    await createPost(section, { unitId: author.id, title: "Hallway light is out" });
+    await createPost(closed, { unitId: author.id, title: VOTE.title });
+
+    await routes.sendDigest();
+
+    expect(emailTo("rep@example.test").html).toContain(VOTE.title);
+    expect(emailTo("rep@example.test").subject).toBe("Weekly Digest — Test Building (2 posts)");
+    for (const address of ["mgmt@example.test", "mgmt-two@example.test"]) {
+      const digest = emailTo(address);
+      expect(digest.subject).toBe("Weekly Digest — Test Building (1 posts)");
+      expect(digest.html).toContain("Hallway light is out");
+      expect(digest.html).not.toContain(VOTE.title);
+      expect(digest.html).not.toContain("Rent strike plans");
+    }
+  });
+
+  it("stops reaching a management rep from the moment its section is made tenant-only", async () => {
+    const { section, author, tenantRep } = await worldWithTenantOnlySection();
+    await signInAsUnit(author);
+    await routes.createPost({ ...VOTE, title: "Before", sectionId: section.id });
+    await responseSent();
+    expect(recipients()).toContain("mgmt@example.test");
+    send.mockClear();
+    sendBatch.mockClear();
+
+    await signInAsAdmin(tenantRep);
+    expect((await routes.updateSection({ id: section.id, tenantOnly: true })).status).toBe(200);
+    await signInAsUnit(author);
+    await routes.createPost({ ...VOTE, title: "After", sectionId: section.id });
+    await responseSent();
+    await routes.sendDigest();
+
+    // The posts, and the digests of the week, both of which now leave the section out.
+    expect(recipients()).toEqual(["mgmt-two@example.test", "mgmt@example.test", "named@example.test", "other@example.test", "rep@example.test", "rep@example.test"]);
+    for (const email of emails().filter((sent) => sent.to.includes("mgmt"))) {
+      expect(email.subject).toBe("Weekly Digest — Test Building (0 posts)");
+      expect(email.html).not.toMatch(/Before|After|Maintenance/);
+    }
+  });
+
+  it("still sends its author the email about a comment, from the tenant side", async () => {
+    const { closed, author, named } = await worldWithTenantOnlySection();
+    const post = await createPost(closed, { unitId: author.id, title: VOTE.title });
+    await signInAsUnit(named);
+
+    await routes.createComment({ postId: post.id, content: "We are in." });
+    await responseSent();
+
+    expect(recipients()).toEqual(["author@example.test"]);
   });
 });

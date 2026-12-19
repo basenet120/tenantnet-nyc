@@ -6,7 +6,7 @@ import { PostCard } from "@/components/post-card";
 import { SectionNav } from "@/components/section-nav";
 import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { RentStabilizedNotice } from "@/components/rent-stabilized-notice";
-import { postVisibilityWhere } from "@/lib/post-filters";
+import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 
 type PostWithRelations = {
@@ -19,7 +19,7 @@ type PostWithRelations = {
   status: string | null;
   visibility: string;
   createdAt: Date;
-  section: { name: string };
+  section: { name: string; tenantOnly: boolean };
   unit: { label: string } | null;
   admin: { email: string; role: string; name: string | null } | null;
   _count: { comments: number; images: number };
@@ -64,7 +64,6 @@ export default async function DashboardPage() {
   });
 
   const visiblePosts = postVisibilityWhere(session);
-  const buildingFilter = { buildingId };
 
   const [myIssues, recentPosts, pinnedBulletins, sections, records] = await Promise.all([
     isAdmin
@@ -86,7 +85,8 @@ export default async function DashboardPage() {
       include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
       orderBy: { createdAt: "desc" },
     }) as Promise<PostWithRelations[]>,
-    prisma.section.findMany({ where: buildingFilter, orderBy: { sortOrder: "asc" } }),
+    // Through the rule for sections: a management rep is not shown a tenant-only one.
+    prisma.section.findMany({ where: { AND: [{ buildingId }, sectionVisibilityWhere(session)] }, orderBy: { sortOrder: "asc" } }),
     prisma.buildingRecord.findMany({ where: { buildingId }, orderBy: { createdAt: "asc" } }),
   ]);
 
@@ -152,6 +152,7 @@ export default async function DashboardPage() {
                   status={post.status}
                   isPinned={post.isPinned}
                   visibility={post.visibility}
+                  tenantOnly={post.section.tenantOnly}
                   createdAt={post.createdAt}
                   commentCount={post._count.comments}
                   imageCount={post._count.images}
@@ -189,6 +190,7 @@ export default async function DashboardPage() {
                   status={post.status}
                   isPinned={post.isPinned}
                   visibility={post.visibility}
+                  tenantOnly={post.section.tenantOnly}
                   createdAt={post.createdAt}
                   commentCount={post._count.comments}
                   imageCount={post._count.images}
@@ -203,7 +205,7 @@ export default async function DashboardPage() {
         {/* Sections */}
         <section>
           <h2 className="section-label">{t("dashboard_sections")}</h2>
-          <SectionNav sections={sections} />
+          <SectionNav sections={sections} tenantOnlyLabel={t("tenant_only_badge")} />
         </section>
 
         {/* Recent Posts */}
@@ -223,6 +225,7 @@ export default async function DashboardPage() {
                 status={post.status}
                 isPinned={post.isPinned}
                 visibility={post.visibility}
+                tenantOnly={post.section.tenantOnly}
                 createdAt={post.createdAt}
                 commentCount={post._count.comments}
                 imageCount={post._count.images}

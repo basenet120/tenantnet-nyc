@@ -10,6 +10,7 @@ export type PostViewer =
   | { type: "admin"; role: AdminRole; buildingId: string | null };
 
 const NO_POSTS: Prisma.PostWhereInput = { id: { in: [] } };
+const NO_SECTIONS: Prisma.SectionWhereInput = { id: { in: [] } };
 
 // What the tenant side's admins are shown. A post to named units and a draft are for the
 // units they name and for nobody else: no admin account opens either.
@@ -32,7 +33,7 @@ const FOR_TENANT_SIDE_ADMINS: Prisma.PostWhereInput = { visibility: { in: ["buil
  *   its own posts whatever their level.
  * - A tenant rep sees the "building" and "admin_only" posts of its building.
  * - A management rep is the party tenants organize against: "building" posts of its building
- *   only.
+ *   only, and none of those in a tenant-only section (sectionVisibilityWhere, below).
  * - A system admin sees what a tenant rep sees, in the building it has entered or, with
  *   none, in all.
  *
@@ -61,8 +62,30 @@ export function postVisibilityWhere(viewer: PostViewer): Prisma.PostWhereInput {
   // an admin no session, but a viewer can also be built by hand) they see nothing.
   if (!viewer.buildingId) return NO_POSTS;
   if (viewer.role === "tenant_rep") return { buildingId: viewer.buildingId, ...FOR_TENANT_SIDE_ADMINS };
-  // mgmt_rep, and any role added later until it is given a rule of its own.
-  return { buildingId: viewer.buildingId, visibility: "building" };
+  // mgmt_rep, and any role added later until it is given a rule of its own. A post is
+  // never shown to someone its section is hidden from.
+  return { buildingId: viewer.buildingId, visibility: "building", section: sectionVisibilityWhere(viewer) };
+}
+
+/**
+ * THE rule for which sections a viewer is shown, and may be told exist. A section marked
+ * tenant-only (sections.tenant_only) is for the tenant side of its building: its units, its
+ * tenant rep, and a system admin. A management rep is given no sign of it: not the section,
+ * not a post or a comment in it, not a count, not an email, and no answer that differs from
+ * the answer for a section that is not there. The same goes for a role added later, until
+ * it is given a rule of its own.
+ *
+ * Every list of sections and every lookup of one by id or slug goes through this, combined
+ * with other conditions through AND:
+ *   where: sectionVisibilityWhere(session)                                // the list
+ *   where: { AND: [{ id: sectionId }, sectionVisibilityWhere(session)] }  // one, or null
+ */
+export function sectionVisibilityWhere(viewer: PostViewer): Prisma.SectionWhereInput {
+  if (viewer.type === "unit") return { buildingId: viewer.buildingId };
+  if (viewer.role === "system_admin") return viewer.buildingId ? { buildingId: viewer.buildingId } : {};
+  if (!viewer.buildingId) return NO_SECTIONS;
+  if (viewer.role === "tenant_rep") return { buildingId: viewer.buildingId };
+  return { buildingId: viewer.buildingId, tenantOnly: false };
 }
 
 /** Whether `viewer` may see one post: the rule above, asked of the database. */

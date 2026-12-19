@@ -15,7 +15,7 @@ type Level = "building" | "admin_only" | "units" | "draft";
 type Draft = { id: string; title: string; content: string; sectionId: string; imageUrls: string[] };
 
 type Props = {
-  sections: { id: string; name: string }[];
+  sections: { id: string; name: string; tenantOnly: boolean }[];
   /** The other units of the building, for a post to chosen units. Empty for an admin. */
   units: { id: string; label: string }[];
   levels: Level[];
@@ -44,8 +44,11 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  // Whether management reads the post depends on the section it goes into as well.
+  const tenantOnly = sections.find((section) => section.id === sectionId)?.tenantOnly ?? false;
+
   const description: Record<Level, string> = {
-    building: t("level_building_desc"),
+    building: tenantOnly ? t("level_building_desc_tenant_only") : t("level_building_desc"),
     admin_only: isAdmin ? t("level_admin_only_desc_admin") : t("level_admin_only_desc"),
     units: t("level_units_desc"),
     draft: t("level_draft_desc"),
@@ -158,10 +161,19 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
               <option value="">{t("new_post_section_placeholder")}</option>
               {sections.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}
+                  {s.tenantOnly ? `${s.name} (${t("tenant_only_badge")})` : s.name}
                 </option>
               ))}
             </select>
+            {tenantOnly && (
+              <div className="mt-3 border-2 border-sage bg-[var(--color-charcoal-light)] p-4">
+                <p className="text-sm text-offwhite">
+                  <span className="badge badge-sage me-2">{t("tenant_only_badge")}</span>
+                  {t("tenant_only_notice")}
+                </p>
+                <p className="mt-3 text-xs text-[var(--color-text-secondary)]">{t("tenant_only_discovery")}</p>
+              </div>
+            )}
           </div>
 
           <div>

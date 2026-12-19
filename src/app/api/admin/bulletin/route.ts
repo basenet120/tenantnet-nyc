@@ -4,6 +4,7 @@ import { afterResponse } from "@/lib/after-response";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { CONTENT_LIMITS } from "@/lib/constants";
 import { notifyNewPost } from "@/lib/notifications";
+import { sectionVisibilityWhere } from "@/lib/post-filters";
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -48,9 +49,12 @@ export async function POST(request: Request) {
     );
   }
 
-  // Verify section belongs to building
-  const section = await prisma.section.findUnique({ where: { id: sectionId } });
-  if (!section || section.buildingId !== buildingId) {
+  // A section of another building, and one this admin is not shown, are not found.
+  const section = await prisma.section.findFirst({
+    where: { AND: [{ id: sectionId, buildingId }, sectionVisibilityWhere(session)] },
+    select: { id: true },
+  });
+  if (!section) {
     return NextResponse.json({ error: "Section not found" }, { status: 404 });
   }
 
