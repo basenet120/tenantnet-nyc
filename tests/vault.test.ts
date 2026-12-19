@@ -550,6 +550,19 @@ describe("POST /api/vault/[id]/complete", () => {
     expect((await fetchFile(s.docs.ownPending.id)).status).toBe(404);
   });
 
+  it("leaves it hidden, and says so, when the store cannot be asked", async () => {
+    const s = await scene();
+    await s.signInAs.unit();
+    blob.head.mockRejectedValueOnce(new Error(`Failed to reach the store with ${VAULT_TOKEN}`));
+    const before = await everyRow();
+
+    const response = await confirm(s.docs.ownPending.id);
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "The upload could not be confirmed. Please try again." });
+    expect(rowsChanged(before, await everyRow())).toEqual([]);
+  });
+
   it("removes a file larger than the upload was authorized for, and the upload with it", async () => {
     const s = await scene();
     await s.signInAs.unit();
@@ -681,6 +694,17 @@ describe("GET /api/vault/[id]", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "Document not found" });
+  });
+
+  it("says so, and no more, when the store cannot be read", async () => {
+    const s = await scene();
+    await s.signInAs.unit();
+    blob.get.mockRejectedValueOnce(new Error(`Failed to fetch ${s.docs.own.pathname} with ${VAULT_TOKEN}`));
+
+    const response = await fetchFile(s.docs.own.id);
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "The document could not be read. Please try again." });
   });
 
   it("gives one account 120 files an hour, then asks it to wait", async () => {

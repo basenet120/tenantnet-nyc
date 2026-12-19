@@ -59,8 +59,10 @@ export function VaultDocuments({
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [audience, setAudience] = useState<Audience>(VAULT_AUDIENCES[0]);
-  /** Null when nothing is being uploaded; otherwise how far along it is, in percent. */
-  const [progress, setProgress] = useState<number | null>(null);
+  const [uploading, setUploading] = useState(false);
+  // How far along the upload is, in percent. The store's client reports it, and may report
+  // once more after the upload has ended: so this is a number to show, never the state.
+  const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
 
   function chooseFile(chosen: File | null) {
@@ -77,6 +79,7 @@ export function VaultDocuments({
     if (file.size > VAULT_LIMITS.maxFileBytes) return void toast.error(t("vault_too_large"));
 
     setProgress(0);
+    setUploading(true);
     let id: string | null = null;
     try {
       const authorized = await fetch("/api/vault/uploads", {
@@ -114,7 +117,7 @@ export function VaultDocuments({
       if (id) await fetch(`/api/vault/${id}`, { method: "DELETE" }).catch(() => null);
       toast.error((error instanceof Refused && error.message) || t("vault_upload_failed"));
     } finally {
-      setProgress(null);
+      setUploading(false);
     }
   }
 
@@ -142,8 +145,6 @@ export function VaultDocuments({
     const init = { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audience: to }) };
     void change(id, init, t("vault_audience_saved"));
   }
-
-  const uploading = progress !== null;
 
   return (
     <div>
@@ -176,7 +177,8 @@ export function VaultDocuments({
               {document.audience && manage && (
                 <select
                   aria-label={t("vault_audience_label")}
-                  className="w-auto"
+                  // The site's own rule makes every select as wide as its row.
+                  style={{ width: "auto" }}
                   value={document.audience}
                   disabled={busy === document.id}
                   onChange={(event) => shareWith(document.id, event.target.value as Audience)}
@@ -190,8 +192,9 @@ export function VaultDocuments({
               )}
 
               <div className="flex items-center gap-2">
-                {/* Not a link to the file: a request to this site, which checks who is asking. */}
-                <a href={`/api/vault/${document.id}`} download className="btn btn-outline btn-sm no-underline">
+                {/* Not a link to the file: a request to this site, which checks who is asking and
+                    answers with a download. */}
+                <a href={`/api/vault/${document.id}`} className="btn btn-outline btn-sm no-underline">
                   {t("vault_download")}
                 </a>
                 {manage && (
@@ -211,7 +214,7 @@ export function VaultDocuments({
 
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="btn btn-outline btn-sm cursor-pointer">
+              <label className="btn btn-outline btn-sm cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-terracotta)]">
                 {t("vault_choose_file")}
                 <input
                   ref={fileInput}
@@ -219,7 +222,8 @@ export function VaultDocuments({
                   accept={Object.keys(VAULT_TYPES).join(",")}
                   disabled={uploading}
                   onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
-                  className="hidden"
+                  // Out of sight, not out of reach: the keyboard still gets to it.
+                  className="sr-only"
                 />
               </label>
               <span className="text-sm text-[var(--color-text-secondary)] break-all">{file ? file.name : t("vault_no_file")}</span>

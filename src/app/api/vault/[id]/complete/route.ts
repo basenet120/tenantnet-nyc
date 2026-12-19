@@ -57,8 +57,11 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   try {
     stored = await head(document.pathname, { token });
   } catch (error) {
-    if (!(error instanceof BlobNotFoundError)) throw error;
-    return NextResponse.json({ error: "The file has not arrived" }, { status: 409 });
+    if (error instanceof BlobNotFoundError) {
+      return NextResponse.json({ error: "The file has not arrived" }, { status: 409 });
+    }
+    console.error("[vault] The store could not be asked about an upload.");
+    return NextResponse.json({ error: "The upload could not be confirmed. Please try again." }, { status: 502 });
   }
 
   // The store was told the largest size it may take. If it holds more all the same, the

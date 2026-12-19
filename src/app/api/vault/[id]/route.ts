@@ -55,7 +55,12 @@ export async function GET(_request: Request, { params }: Context) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
 
-  const file = await get(document.pathname, { access: "private", token });
+  // What the store says when it fails is not passed on, and neither name nor address is logged.
+  const file = await get(document.pathname, { access: "private", token }).catch(() => "unreachable" as const);
+  if (file === "unreachable") {
+    console.error("[vault] The store could not be read.");
+    return NextResponse.json({ error: "The document could not be read. Please try again." }, { status: 502 });
+  }
   if (file?.statusCode !== 200) {
     console.error("[vault] A document's file is not in the store.");
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
