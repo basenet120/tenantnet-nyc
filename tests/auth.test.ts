@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import {
+  getSession,
+  requireAdmin,
+  requireAnyAdmin,
+  requireBuildingAdmin,
+  requireSystemAdmin,
+  requireTenantRep,
+  requireUnit,
+} from "@/lib/auth";
+import { COOKIE_NAME } from "@/lib/constants";
+import { prisma } from "@/lib/db";
+import { requestCookies } from "./helpers/cookies";
+import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
+import { signInAsAdmin, signInAsUnit } from "./helpers/session";
+
+describe("getSession", () => {
+  it("is null without a session cookie", async () => {
+    expect(await getSession()).toBeNull();
+  });
+
+  it("is null for a token that belongs to no session", async () => {
+    requestCookies.set(COOKIE_NAME, "f".repeat(64));
+
+    expect(await getSession()).toBeNull();
+  });
+
+  it("is null once the session has expired", async () => {
+    const building = await createBuilding();
+    const token = await signInAsUnit(await createUnit(building.id));
+    await prisma.session.update({ where: { token }, data: { expiresAt: new Date(Date.now() - 1000) } });
+
+    expect(await getSession()).toBeNull();
+  });
+
+  it("describes a unit by its label and building, and nothing more", async () => {
+    const building = await createBuilding();
+    const unit = await createUnit(building.id, { label: "3B", passwordHash: "a-hash", email: "tenant@example.test" });
+    await signInAsUnit(unit);
+
+    expect(await getSession()).toEqual({
+      type: "unit",
+      unitId: unit.id,
+      unitLabel: "3B",
+      buildingId: building.id,
+      isRegistered: true,
+    });
+  });
+
+  it.each(["tenant_rep", "mgmt_rep"] as const)("ties a %s to its own building", async (role) => {
+    const building = await createBuilding();
+    const admin = await createAdmin(role, building.id, { name: "Sam" });
+    await signInAsAdmin(admin);
+
+    expect(await getSession()).toEqual({
+      type: "admin",
+      adminId: admin.id,
+      email: admin.email,
+      role,
+      buildingId: building.id,
+      name: "Sam",
+    });
+  });
+
+  it("gives a system admin no building until it switches to one", async () => {
+    const building = await createBuilding();
+    const admin = await createAdmin("system_admin", null);
+
+    await signInAsAdmin(admin);
+    expect(await getSession()).toMatchObject({ role: "system_admin", buildingId: null });
+
+    await signInAsAdmin(admin, building.id);
+    expect(await getSession()).toMatchObject({ role: "system_admin", buildingId: building.id });
+  });
+});
+
+const ROLES = ["anonymous", "unit", "tenant_rep", "mgmt_rep", "system_admin"] as const;
+type Role = (typeof ROLES)[number];
+
+async function signInAs(role: Role, buildingId: string) {
+  if (role === "anonymous") return;
+  if (role === "unit") return signInAsUnit(await createUnit(buildingId));
+  return signInAsAdmin(await createAdmin(role, role === "system_admin" ? null : buildingId));
+}
+
+describe.each<[string, () => Promise<unknown>, Role[]]>([
+  ["requireUnit", requireUnit, ["unit"]],
+  ["requireAdmin", requireAdmin, ["tenant_rep", "mgmt_rep", "system_admin"]],
+  ["requireAnyAdmin", requireAnyAdmin, ["tenant_rep", "mgmt_rep", "system_admin"]],
+  ["requireTenantRep", requireTenantRep, ["tenant_rep", "system_admin"]],
+  ["requireSystemAdmin", requireSystemAdmin, ["system_admin"]],
+])("%s", (_name, guard, allowed) => {
+  it.each(ROLES.map((role) => [allowed.includes(role) ? "lets in" : "refuses", role] as const))(
+    "%s %s",
+    async (_verdict, role) => {
+      const building = await createBuilding();
+      await signInAs(role, building.id);
+
+      if (allowed.includes(role)) {
+        await expect(guard()).resolves.toBeTruthy();
+      } else {
+        await expect(guard()).rejects.toThrow("Unauthorized");
+      }
+    },
+  );
+});
+
+describe("requireBuildingAdmin", () => {
+  it("lets in the building's own tenant rep", async () => {
+    const building = await createBuilding();
+    await signInAs("tenant_rep", building.id);
+
+    await expect(requireBuildingAdmin(building.id)).resolves.toMatchObject({ role: "tenant_rep" });
+  });
+
+  it("lets in a system admin, whichever building it is looking at", async () => {
+    const [building, other] = [await createBuilding(), await createBuilding()];
+    await signInAsAdmin(await createAdmin("system_admin", null), other.id);
+
+    await expect(requireBuildingAdmin(building.id)).resolves.toMatchObject({ role: "system_admin" });
+  });
+
+  it("refuses the tenant rep of another building", async () => {
+    const [building, other] = [await createBuilding(), await createBuilding()];
+    await signInAs("tenant_rep", other.id);
+
+    await expect(requireBuildingAdmin(building.id)).rejects.toThrow("Unauthorized");
+  });
+
+  it.each(["anonymous", "unit", "mgmt_rep"] as const)("refuses %s of the same building", async (role) => {
+    const building = await createBuilding();
+    await signInAs(role, building.id);
+
+    await expect(requireBuildingAdmin(building.id)).rejects.toThrow("Unauthorized");
+  });
+});

@@ -22,6 +22,7 @@ TENANTNET.NYC — tenant forum and issue tracker for 449 West 125th Street, a 17
 ```bash
 npm run dev          # Start dev server (port 3000)
 npm run build        # Production build
+npm test             # Vitest; needs local Postgres, see tests/README.md
 npx prisma migrate dev --name <name>  # Create and apply migration
 npx prisma db seed   # Seed units, sections, admin
 npx prisma generate  # Regenerate Prisma client after schema changes
