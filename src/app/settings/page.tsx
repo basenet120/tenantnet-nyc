@@ -76,7 +76,7 @@ export default function SettingsPage() {
         toast.error(t("settings_load_error"));
         setLoading(false);
       });
-  }, []);
+  }, [t]);
 
   // Addresses are stored trimmed and in lowercase.
   const typedEmail = email.trim().toLowerCase();
@@ -426,14 +426,16 @@ export default function SettingsPage() {
                 try {
                   await fetch("/api/auth/logout", { method: "POST" });
                   // Translations of the posts this person could read, private ones included,
-                  // are cached in this browser. They leave with the session.
+                  // are cached in this tab. They leave with the session.
                   try {
-                    clearTranslationCache(window.localStorage);
+                    clearTranslationCache(window.sessionStorage);
                   } catch {
                     // No storage in this browser: nothing was cached.
                   }
                   toast.success(t("settings_logged_out"));
                   router.push("/");
+                  // The layouts were rendered for the session that has just ended.
+                  router.refresh();
                 } catch {
                   toast.error(t("settings_error"));
                   setLoggingOut(false);

@@ -1,10 +1,13 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import type { AppStrings } from "@/lib/get-app-strings";
+import { clearTranslationCache } from "@/lib/translation-cache";
 
-const I18nContext = createContext<{ strings: AppStrings; lang: string }>({
-  strings: {} as AppStrings,
+type Translate = (key: keyof AppStrings) => string;
+
+const I18nContext = createContext<{ t: Translate; lang: string }>({
+  t: (key) => key,
   lang: "en",
 });
 
@@ -17,15 +20,27 @@ export function I18nProvider({
   lang: string;
   children: React.ReactNode;
 }) {
-  return (
-    <I18nContext.Provider value={{ strings, lang }}>
-      {children}
-    </I18nContext.Provider>
-  );
+  // One `t` for as long as the strings stay the same, so an effect can depend on it
+  // without running again on every render.
+  const value = useMemo(() => {
+    const t: Translate = (key) => strings[key] ?? key;
+    return { t, lang };
+  }, [strings, lang]);
+
+  // TranslatedText once kept its translations of posts and comments, private ones included,
+  // in localStorage, where they outlived the session. This provider is on every page, so
+  // whatever such a version left in this browser goes the next time any page is opened.
+  useEffect(() => {
+    try {
+      clearTranslationCache(window.localStorage);
+    } catch {
+      // No storage in this browser: nothing was cached.
+    }
+  }, []);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n() {
-  const { strings, lang } = useContext(I18nContext);
-  const t = (key: keyof AppStrings) => strings[key] ?? key;
-  return { t, lang };
+  return useContext(I18nContext);
 }

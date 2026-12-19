@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { TRANSLATION_CACHE_PREFIX } from "@/lib/translation-cache";
 import { useBrowserValue } from "@/lib/use-browser-value";
 
 /**
@@ -28,16 +29,18 @@ export function TranslatedText({
   className?: string;
 }) {
   const needsTranslation = lang !== "en" && text.trim() !== "";
-  const cacheKey = `tn_t_${lang}_${sourceType}_${sourceId}`;
+  const cacheKey = `${TRANSLATION_CACHE_PREFIX}${lang}_${sourceType}_${sourceId}`;
 
-  // A translation this browser already has is shown once the page has hydrated.
-  const cached = useBrowserValue(() => (needsTranslation ? localStorage.getItem(cacheKey) : null), null);
+  // A translation this tab already has is shown once the page has hydrated. The cache is
+  // sessionStorage, which ends with the tab: these are translations of what the person
+  // signed in could read, private posts included, and must not outlive their session by long.
+  const cached = useBrowserValue(() => (needsTranslation ? sessionStorage.getItem(cacheKey) : null), null);
   const [fetched, setFetched] = useState<{ cacheKey: string; text: string } | null>(null);
 
   useEffect(() => {
-    // Check localStorage cache first. Read here, not from `cached`: while the page hydrates
+    // Check the cache first. Read here, not from `cached`: while the page hydrates
     // `cached` is still empty, and the request would go out for text the browser has.
-    if (!needsTranslation || localStorage.getItem(cacheKey)) return;
+    if (!needsTranslation || sessionStorage.getItem(cacheKey)) return;
 
     let cancelled = false;
 
@@ -51,7 +54,7 @@ export function TranslatedText({
       .then((data) => {
         if (!cancelled && data?.translated) {
           setFetched({ cacheKey, text: data.translated });
-          localStorage.setItem(cacheKey, data.translated);
+          sessionStorage.setItem(cacheKey, data.translated);
         }
       })
       .catch(() => {});
