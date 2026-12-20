@@ -182,6 +182,11 @@
     color: #000 !important;
   }
 
+  /* The app makes every page at least as tall as the screen: on paper, a blank last sheet. */
+  html:has(.print-record) body {
+    min-height: 0 !important;
+  }
+
   /* The texture the app lays over every page. */
   html:has(.print-record) body::before {
     display: none !important;
