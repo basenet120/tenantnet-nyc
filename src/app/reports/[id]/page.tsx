@@ -39,6 +39,9 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             </svg>
           </Link>
           <h1 className="font-display text-lg uppercase tracking-tight text-offwhite flex-1">{t("reports_title")}</h1>
+          <Link href={`/reports/${report.id}/print`} className="btn btn-outline btn-sm no-underline">
+            {t("print_view")}
+          </Link>
         </div>
       </header>
 

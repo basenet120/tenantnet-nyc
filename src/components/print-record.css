@@ -1,0 +1,240 @@
+/*
+ * The print views of a post and of a sent report (src/components/print-record.tsx).
+ *
+ * Next.js keeps a stylesheet loaded after the visitor has moved on to another page, so
+ * every rule here is tied to .print-record or to a page that contains one, and changes
+ * nothing anywhere else.
+ *
+ * On screen the record is a light sheet inside the app. On paper it is all there is: the
+ * app's navigation, footer and buttons are not printed, and the record is black on white
+ * whatever the app's own colours are.
+ */
+
+/* ─── The sheet, on screen and on paper ─────────────────────────────── */
+
+.print-record-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  max-width: 52rem;
+  margin: 1.5rem auto 0;
+  padding-inline: 1.25rem;
+}
+
+.print-record-toolbar p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.print-record {
+  max-width: 52rem;
+  margin: 1rem auto 3rem;
+  padding: 2.5rem clamp(1.25rem, 5vw, 3.5rem);
+  background: #fff;
+  color: #111;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 24px rgba(0, 0, 0, 0.45);
+}
+
+.print-record h1,
+.print-record h2,
+.print-record h3 {
+  margin: 0;
+  color: #000;
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.25;
+}
+
+.print-record h1 {
+  font-size: 1.5rem;
+}
+
+.print-record h2 {
+  margin-top: 2rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #000;
+  font-size: 1.0625rem;
+}
+
+.print-record h3 {
+  font-size: 1rem;
+}
+
+.print-record p {
+  margin: 0.5rem 0 0;
+}
+
+.print-record-head {
+  padding-bottom: 1rem;
+  border-bottom: 3px solid #000;
+}
+
+.print-record-site {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.print-record-note {
+  font-size: 0.8125rem;
+  color: #333;
+}
+
+.print-record .print-record-title {
+  margin-top: 1.5rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 1.375rem;
+}
+
+/* A label and its value, side by side. */
+.print-record-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1.25rem;
+  margin: 1rem 0 0;
+}
+
+.print-record-fields dt {
+  font-weight: 700;
+}
+
+.print-record-fields dd {
+  margin: 0;
+}
+
+/* What someone wrote, kept as they wrote it. */
+.print-record-text {
+  margin-top: 0.75rem;
+  white-space: pre-wrap;
+}
+
+.print-record-english {
+  margin-top: 1.25rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid #999;
+}
+
+.print-record-photo {
+  margin: 1rem 0 0;
+}
+
+.print-record-photo img {
+  display: block;
+  max-width: 100%;
+  max-height: 32rem;
+  border: 1px solid #999;
+}
+
+.print-record-photo figcaption {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: #333;
+}
+
+/* A list of dated lines: a post's history, a report's timeline, the comments. */
+.print-record-lines {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.print-record-lines > li {
+  padding: 0.625rem 0;
+  border-bottom: 1px solid #bbb;
+}
+
+.print-record-lines time,
+.print-record-when {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: #333;
+}
+
+.print-record-foot {
+  margin-top: 2.5rem;
+  padding-top: 0.5rem;
+  border-top: 3px solid #000;
+}
+
+/* ─── On paper ──────────────────────────────────────────────────────── */
+
+@media print {
+  /* Black on white, whatever the app's colours are. */
+  html:has(.print-record),
+  html:has(.print-record) body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  /* The texture the app lays over every page. */
+  html:has(.print-record) body::before {
+    display: none !important;
+  }
+
+  /* Everything of the app that does not hold the record: navigation, footer, notices. */
+  html:has(.print-record) body > :not(:has(.print-record)) {
+    display: none !important;
+  }
+
+  /* The space the app leaves under a page for its footer. */
+  html:has(.print-record) body > :has(.print-record) {
+    padding: 0 !important;
+  }
+
+  .print-record-toolbar {
+    display: none !important;
+  }
+
+  .print-record {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    font-size: 10.5pt;
+    color: #000;
+  }
+
+  .print-record-note,
+  .print-record-photo figcaption,
+  .print-record-lines time,
+  .print-record-when {
+    color: #000;
+  }
+
+  /* A heading stays with what it heads. */
+  .print-record h1,
+  .print-record h2,
+  .print-record h3 {
+    break-after: avoid;
+  }
+
+  /* A photo, a line of a history and a row of fields are not cut in two by a page end. */
+  .print-record-photo,
+  .print-record-lines > li,
+  .print-record-fields > *,
+  .print-record-foot {
+    break-inside: avoid;
+  }
+
+  /* A photo fits the page it is on, with its caption under it. */
+  .print-record-photo img {
+    max-height: 19cm;
+  }
+
+  .print-record p {
+    orphans: 3;
+    widows: 3;
+  }
+}
