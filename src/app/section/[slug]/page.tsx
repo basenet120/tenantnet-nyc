@@ -118,7 +118,13 @@ export default async function SectionFeedPage({
               {roleBadgeLabel(session, t)}
             </p>
           </div>
-          {section.mutualAid && <span className="badge badge-sage">{t("mutual_aid_badge")}</span>}
+          {/* On a phone the title needs the width: the sage line under it says the same. The
+              wrapper hides it, because a utility cannot undo the display of .badge. */}
+          {section.mutualAid && (
+            <span className="hidden sm:block shrink-0">
+              <span className="badge badge-sage">{t("mutual_aid_badge")}</span>
+            </span>
+          )}
         </div>
       </header>
 
@@ -144,8 +150,8 @@ export default async function SectionFeedPage({
           <TenantOnlyNotice className="mb-8" badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
         )}
 
-        {/* Status filter pills */}
-        {section.hasIssueTracking && !section.mutualAid && (
+        {/* Status filter pills. Never in a mutual-aid section: it cannot track issues. */}
+        {section.hasIssueTracking && (
           <div className="flex flex-wrap gap-2 pb-6">
             {STATUS_OPTIONS.map((option) => {
               const isActive =

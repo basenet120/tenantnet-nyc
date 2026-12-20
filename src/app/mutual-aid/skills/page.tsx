@@ -51,11 +51,15 @@ export default async function SkillsPage() {
               />
             </svg>
           </Link>
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <h1 className="font-display text-2xl uppercase tracking-tight text-offwhite">{t("skills_title")}</h1>
             <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building?.name}</p>
           </div>
-          <span className="badge badge-sage">{t("mutual_aid_badge")}</span>
+          {/* On a phone the title needs the width: the sage line under it says the same. The
+              wrapper hides it, because a utility cannot undo the display of .badge. */}
+          <span className="hidden sm:block shrink-0">
+            <span className="badge badge-sage">{t("mutual_aid_badge")}</span>
+          </span>
         </div>
       </header>
 
@@ -81,7 +85,7 @@ export default async function SkillsPage() {
             <ul className="space-y-3">
               {listings.map((listing) => (
                 <li key={listing.id} className={`card-dark ${styles.entry}`}>
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <h3 className="font-display text-base uppercase tracking-tight text-offwhite">
                       {t("common_unit")} {listing.unitLabel}
                     </h3>

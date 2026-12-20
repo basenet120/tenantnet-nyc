@@ -94,8 +94,9 @@ export function LocalResources({ resources, manage }: { resources: LocalResource
                 />
               ) : (
                 <>
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-display text-base uppercase tracking-tight text-offwhite break-words">{resource.name}</h3>
+                  {/* On a phone the buttons go under the name. */}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <h3 className="min-w-0 flex-1 basis-40 font-display text-base uppercase tracking-tight text-offwhite break-words">{resource.name}</h3>
                     {manage && (
                       <div className="flex shrink-0 gap-2">
                         <button type="button" disabled={busy} onClick={() => setEditing(resource.id)} className="btn btn-outline btn-sm">

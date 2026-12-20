@@ -74,8 +74,8 @@ export function PostCard({
                 {t(`level_${visibility}`)}
               </span>
             )}
-            {/* An offer or a request is not an issue: where a status would be, its kind. */}
-            {mutualAid ? <span className="badge badge-sage">{t("mutual_aid_badge")}</span> : status && <StatusBadge status={status} />}
+            {/* An offer or a request is not an issue: no status is shown, whatever is stored. */}
+            {status && !mutualAid && <StatusBadge status={status} />}
           </div>
         </div>
 
