@@ -7,18 +7,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { LANG_CODES, SUPPORTED_LANGS, type LangCode } from "@/lib/languages";
 import { useBrowserValue } from "@/lib/use-browser-value";
 
-const LANGUAGES = [
-  { code: "en", native: "English" },
-  { code: "es", native: "Español" },
-  { code: "zh", native: "中文" },
-  { code: "ru", native: "Русский" },
-  { code: "yi", native: "ייִדיש" },
-  { code: "ar", native: "العربية" },
-] as const;
-
-const RTL_LANGS = ["yi", "ar"];
+const LANGUAGES = LANG_CODES.map((code) => ({ code, native: SUPPORTED_LANGS[code].native }));
 
 export function LanguagePicker({ currentLang }: { currentLang?: string }) {
   const [chosenLang, setChosenLang] = useState<string | null>(null);
@@ -27,7 +19,7 @@ export function LanguagePicker({ currentLang }: { currentLang?: string }) {
   const cookieLang = useBrowserValue(() => document.cookie.match(/tn_lang=([a-z]{2})/)?.[1] ?? null, null);
   const lang = chosenLang ?? currentLang ?? cookieLang ?? "en";
 
-  async function switchLang(code: string) {
+  async function switchLang(code: LangCode) {
     if (code === lang) return;
     setSwitching(true);
     try {
@@ -37,7 +29,7 @@ export function LanguagePicker({ currentLang }: { currentLang?: string }) {
         body: JSON.stringify({ lang: code }),
       });
       setChosenLang(code);
-      document.documentElement.setAttribute("dir", RTL_LANGS.includes(code) ? "rtl" : "ltr");
+      document.documentElement.setAttribute("dir", SUPPORTED_LANGS[code].dir);
       document.documentElement.setAttribute("lang", code);
       window.location.reload();
     } catch {

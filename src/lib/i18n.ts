@@ -1,26 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "crypto";
 import { prisma } from "./db";
+import { SUPPORTED_LANGS, isSupportedLang, RTL_LANGS, LANG_COOKIE, type LangCode } from "./languages";
+import { KEEP_PLACEHOLDERS, readUiTranslation } from "./ui-translation";
 
-export const SUPPORTED_LANGS = {
-  en: { label: "English", native: "English", dir: "ltr" },
-  es: { label: "Spanish", native: "Español", dir: "ltr" },
-  zh: { label: "Chinese", native: "中文", dir: "ltr" },
-  ru: { label: "Russian", native: "Русский", dir: "ltr" },
-  yi: { label: "Yiddish", native: "ייִדיש", dir: "rtl" },
-  ar: { label: "Arabic", native: "العربية", dir: "rtl" },
-} as const;
-
-export type LangCode = keyof typeof SUPPORTED_LANGS;
-
-/** True for the codes above and nothing else. `in` would also accept "constructor" or "toString". */
-export function isSupportedLang(value: unknown): value is LangCode {
-  return typeof value === "string" && Object.hasOwn(SUPPORTED_LANGS, value);
-}
-
-export const RTL_LANGS: LangCode[] = ["yi", "ar"];
-
-export const LANG_COOKIE = "tn_lang";
+// The list of languages is kept in ./languages, a file a Client Component can load too.
+export { SUPPORTED_LANGS, isSupportedLang, RTL_LANGS, LANG_COOKIE, type LangCode };
 
 function getClient() {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -122,6 +107,7 @@ async function llmTranslateJsonChunk(
 Keep all JSON keys exactly as-is. Only translate the string values.
 Write natural, idiomatic ${toName} for a software interface.
 Brand names ("TENANTNET.NYC"), unit numbers ("Unit 3B"), and technical terms stay in English.
+${KEEP_PLACEHOLDERS}
 ${isRtl ? "CRITICAL — RTL text rules: Do NOT insert invisible Unicode control characters (LRM, RLM). Do not reverse English brand names." : ""}
 Return valid JSON only. No markdown fences, no explanation.
 
@@ -132,12 +118,7 @@ ${JSON.stringify(strings, null, 2)}`,
 
     const text = completedText(response);
     if (text === null) return null;
-    const raw = text.replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/i, "");
-    const parsed = JSON.parse(raw);
-    for (const k of Object.keys(strings)) {
-      if (!parsed[k]) parsed[k] = strings[k];
-    }
-    return parsed;
+    return readUiTranslation(strings, text);
   } catch (err) {
     console.error("[i18n] JSON translation chunk failed:", err);
     return null;
