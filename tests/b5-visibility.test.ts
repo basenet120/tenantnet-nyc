@@ -125,11 +125,11 @@ function viewerOf(w: World, viewer: Viewer): PostViewer {
   const buildingId = w.building.id;
   switch (viewer) {
     case "author":
-      return { type: "unit", unitId: w.author.id, buildingId };
+      return { type: "unit", unitId: w.author.id, buildingId, since: w.author.qrTokenCreatedAt };
     case "named":
-      return { type: "unit", unitId: w.named.id, buildingId };
+      return { type: "unit", unitId: w.named.id, buildingId, since: w.named.qrTokenCreatedAt };
     case "other":
-      return { type: "unit", unitId: w.other.id, buildingId };
+      return { type: "unit", unitId: w.other.id, buildingId, since: w.other.qrTokenCreatedAt };
     case "tenantRep":
       return { type: "admin", role: "tenant_rep", buildingId };
     case "mgmtRep":
@@ -139,7 +139,7 @@ function viewerOf(w: World, viewer: Viewer): PostViewer {
     case "systemAdminOutside":
       return { type: "admin", role: "system_admin", buildingId: null };
     case "elsewhere":
-      return { type: "unit", unitId: w.elsewhereUnit.id, buildingId: w.elsewhere.id };
+      return { type: "unit", unitId: w.elsewhereUnit.id, buildingId: w.elsewhere.id, since: w.elsewhereUnit.qrTokenCreatedAt };
     case "elsewhereRep":
       return { type: "admin", role: "tenant_rep", buildingId: w.elsewhere.id };
     case "anonymous":
@@ -644,6 +644,8 @@ describe("a draft", () => {
   it.each(["building", "admin_only", "units"] as const)("is posted at the level %s by its author, dated from that moment, and an open issue where an admin can see it", async (level) => {
     const w = await buildingWithEveryLevel();
     const lastMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    // The unit has had its door code for longer than that: a draft is its account's.
+    await prisma.unit.update({ where: { id: w.author.id }, data: { qrTokenCreatedAt: new Date(lastMonth.getTime() - 1) } });
     const draft = await draftBy(w, { createdAt: lastMonth });
     await w.signInAs.author();
     const before = Date.now();
@@ -669,6 +671,8 @@ describe("a draft", () => {
   it("keeps the date it was saved on for as long as it stays a draft", async () => {
     const w = await buildingWithEveryLevel();
     const lastMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    // The unit has had its door code for longer than that: a draft is its account's.
+    await prisma.unit.update({ where: { id: w.author.id }, data: { qrTokenCreatedAt: new Date(lastMonth.getTime() - 1) } });
     const draft = await draftBy(w, { createdAt: lastMonth });
     await w.signInAs.author();
 

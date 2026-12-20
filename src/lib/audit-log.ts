@@ -3,7 +3,7 @@ import { appStrings as englishStrings } from "@/i18n/strings";
 import { sessionBuildingId, type SessionData } from "./auth";
 import { prisma } from "./db";
 import type { AppStrings } from "./get-app-strings";
-import { postVisibilityWhere } from "./post-filters";
+import { accountStart, postVisibilityWhere, type PostViewer } from "./post-filters";
 
 // The audit log: what an admin did, when, and in which role. Tenants read it to check what
 // the admins of their building do with their posts, so it has two rules.
@@ -13,6 +13,9 @@ import { postVisibilityWhere } from "./post-filters";
 // 2. An entry tells a reader nothing the post visibility rule hides from them. It holds no
 //    title, body, name or address. Its details are for every reader of the building's log,
 //    or, when `restricted`, for the unit it concerns, the tenant rep and a system admin.
+//    "The unit it concerns" is an account, not an apartment: a household that registers
+//    the unit after its door code was rotated is not given what was recorded for the
+//    household before it.
 //
 // Nothing here updates or deletes an entry, and the database refuses both.
 
@@ -52,7 +55,11 @@ type EntryAboutBuilding = {
   kind: AuditKind;
   /** The building of the thing acted on, read from that row. Null: it belongs to no building. */
   buildingId: string | null;
-  /** The unit the entry concerns. Its tenants see the details even when they are restricted. */
+  /**
+   * The unit the entry concerns. Its tenants see the details even when they are restricted.
+   * About something a unit's account wrote or sent, name the unit only while that account
+   * lasts: ask the thing's own rule whether the unit, as it is now, is shown it.
+   */
   unitId?: string;
   /** True when the details would tell other units what they are not told elsewhere. */
   restricted?: boolean;
@@ -110,24 +117,34 @@ async function postSubject(tx: Prisma.TransactionClient, session: AdminSession, 
   // Through the visibility rule: an admin cannot record anything about a post it may not see.
   const post = await tx.post.findFirst({
     where: { AND: [{ id: entry.postId }, postVisibilityWhere(session)] },
-    select: { buildingId: true, unitId: true, unit: { select: { label: true } }, admin: { select: { role: true } } },
+    select: { buildingId: true, unitId: true, unit: { select: { label: true, qrTokenCreatedAt: true } }, admin: { select: { role: true } } },
   });
   if (!post) {
     throw new Error(`[audit] "${entry.kind}": the post is not there for this admin. Record the entry before deleting the post.`);
   }
+  const opens = (unit: PostViewer) => tx.post.count({ where: { AND: [{ id: entry.postId }, postVisibilityWhere(unit)] } });
 
   // The rule itself says whether the rest of the building could open this post. When it
   // says no (an admin-only post today, whatever else it hides later), the details are
   // restricted. An admin cannot open a draft or a post to named units, so none is recorded.
-  const anyOtherUnit = { type: "unit", unitId: ANOTHER_UNIT, buildingId: post.buildingId } as const;
-  const openToTheBuilding = await tx.post.count({ where: { AND: [{ id: entry.postId }, postVisibilityWhere(anyOtherUnit)] } });
+  // "Any other unit" has had its door code since before every post: the question is what a
+  // unit that wrote nothing here and is named nowhere is shown, and no date may narrow that.
+  const anyOtherUnit = { type: "unit", unitId: ANOTHER_UNIT, buildingId: post.buildingId, since: new Date(0) } as const;
+  const openToTheBuilding = await opens(anyOtherUnit);
+
+  // The unit concerned is the author's, for as long as the account that wrote the post
+  // lasts. After a rotated door code the unit is another household's, which the rule no
+  // longer shows this post unless the whole building reads it: the entry then names no
+  // unit, and its restricted details stay with the tenant side's admins.
+  const authorNow = post.unitId && post.unit ? ({ type: "unit", unitId: post.unitId, buildingId: post.buildingId, since: post.unit.qrTokenCreatedAt } as const) : null;
+  const stillTheAuthors = authorNow !== null && (await opens(authorNow)) > 0;
 
   const author: AuditValue = post.unit ? { unit: post.unit.label } : { code: post.admin?.role ?? "unknown" };
 
   return {
     buildingId: post.buildingId,
     postId: entry.postId,
-    unitId: post.unitId,
+    unitId: stillTheAuthors ? post.unitId : null,
     restricted: openToTheBuilding === 0,
     details: { ...entry.details, author },
   };
@@ -182,6 +199,9 @@ export async function readAuditLog(viewer: Session, page = 1): Promise<{ lines: 
   const buildingId = sessionBuildingId(viewer) ?? null;
   const tenantSideAdmin = viewer.type === "admin" && (viewer.role === "tenant_rep" || viewer.role === "system_admin");
   if (buildingId === null && !(viewer.type === "admin" && viewer.role === "system_admin")) return null;
+  // A unit is "the unit concerned" by what was recorded since its door code was issued:
+  // the entries before that concern the household that had the unit then.
+  const since = viewer.type === "unit" ? accountStart(viewer) : null;
 
   // actorId and subjectId are left in the table: no reader is given either.
   const rows = await prisma.auditLogEntry.findMany({
@@ -206,7 +226,7 @@ export async function readAuditLog(viewer: Session, page = 1): Promise<{ lines: 
 
   const lines = shown.map((row): AuditLine => {
     const post = (row.postId && openPost.get(row.postId)) || null;
-    const ownUnit = viewer.type === "unit" && row.unitId === viewer.unitId;
+    const ownUnit = viewer.type === "unit" && row.unitId === viewer.unitId && since !== null && row.createdAt >= since;
     const seesDetails = !row.restricted || tenantSideAdmin || ownUnit || post !== null;
     return {
       id: row.id,

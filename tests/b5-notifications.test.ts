@@ -274,6 +274,8 @@ describe("the weekly digest", () => {
   it("holds a draft from the week it is posted in, however long ago it was first saved", async () => {
     const { section, author } = await world();
     const lastMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    // The unit has had its door code for longer than that: a draft is its account's.
+    await prisma.unit.update({ where: { id: author.id }, data: { qrTokenCreatedAt: new Date(lastMonth.getTime() - 1) } });
     const draft = await createPost(section, { unitId: author.id, title: "Not ready to post", body: "Soon.", visibility: "draft", createdAt: lastMonth });
     await signInAsUnit(author);
 

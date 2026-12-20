@@ -12,7 +12,7 @@
   "level_system_admin_note": "A system admin of TENANTNET.NYC can read whatever the tenant rep can.",
   "level_fixed_note": "Once it is posted, a post cannot be edited, and who can read it cannot be changed.",
   "new_post_units_label": "Units that can read this",
-  "new_post_units_note": "Every unit of the building is listed, whether or not anyone has signed up for it yet. Whoever lives in a unit you choose, now or later, can read the post and see which units it was shared with.",
+  "new_post_units_note": "Every unit of the building is listed, whether or not anyone has signed up for it yet. A unit you choose can read the post and see which units it was shared with. If nobody has signed up for it yet, whoever signs up first will read it. Once the tenant rep replaces a unit's door code, for a new household or after a lost sticker, the account that follows no longer sees the post.",
   "new_post_units_required": "Choose at least one unit.",
   "new_post_edit_title": "Edit Draft",
   "new_post_save_draft": "Save Draft",

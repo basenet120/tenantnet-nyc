@@ -2,6 +2,7 @@ import type { AdminRole, Prisma, ReportStatus } from "@/generated/prisma/client"
 import { audited, type AuditValue, type RecordAuditEntry } from "./audit-log";
 import type { SessionData } from "./auth";
 import { prisma } from "./db";
+import { accountStart } from "./post-filters";
 
 // Sent reports: the emails tenants and the tenant rep send to management or a city agency
 // from /send-report, kept from the moment they go out.
@@ -9,16 +10,21 @@ import { prisma } from "./db";
 // 1. Who may see a report is one function, reportVisibilityWhere(): the unit that sent it,
 //    the tenant rep, and a system admin who has entered the building. Whoever may see a
 //    report may mark it. A management rep is the party the reports are about: it is given
-//    no report, no count of reports and no sign that one was sent.
+//    no report, no count of reports and no sign that one was sent. "The unit that sent it"
+//    is the account that did: a household that registers the unit after its door code was
+//    rotated is not shown what the household before it sent.
 // 2. A report is evidence. Nothing here edits its text or deletes it, and the database
 //    refuses a change to what was sent. Its status and its thread are all that change.
 
 type Session = NonNullable<SessionData>;
 type AdminSession = Extract<Session, { type: "admin" }>;
 
-/** Whoever is asking about reports. A session fits as it is. */
+/**
+ * Whoever is asking about reports. A session fits as it is. A unit says since when it has
+ * had its door code (`since`, as in PostViewer): its reports are its account's.
+ */
 export type ReportViewer =
-  | { type: "unit"; unitId: string; buildingId: string }
+  | { type: "unit"; unitId: string; buildingId: string; since: Date }
   | { type: "admin"; role: AdminRole; buildingId: string | null };
 
 const NO_REPORTS: Prisma.ReportWhereInput = { id: { in: [] } };
@@ -42,14 +48,18 @@ export function canSeeReports(viewer: ReportViewer): boolean {
  * route that reads a report, or anything that hangs off one (its timeline, its thread, a
  * count), filters through it. Combine it with other conditions through AND.
  *
- * - A unit sees the reports it sent: the sender is the household, as everywhere.
+ * - A unit sees the reports it sent since its door code was issued: the sender is the
+ *   household, and a rotated door code is a new household's. The tenant rep keeps them all.
  * - The tenant rep sees every report of its building.
  * - A system admin sees those of the building it has entered, and with none entered, none:
  *   entering a building is recorded, reading every building's reports at once would not be.
  * - A management rep sees none, and neither does a role this function does not know.
  */
 export function reportVisibilityWhere(viewer: ReportViewer): Prisma.ReportWhereInput {
-  if (viewer.type === "unit") return { buildingId: viewer.buildingId, unitId: viewer.unitId };
+  if (viewer.type === "unit") {
+    const since = accountStart(viewer);
+    return since ? { buildingId: viewer.buildingId, unitId: viewer.unitId, createdAt: { gte: since } } : NO_REPORTS;
+  }
   if (!viewer.buildingId || !onTenantSide(viewer)) return NO_REPORTS;
   return { buildingId: viewer.buildingId };
 }
@@ -229,6 +239,31 @@ function senderValue(report: { unit: { label: string } | null; senderRole: Admin
   return report.unit ? { unit: report.unit.label } : { code: report.senderRole ?? "unknown" };
 }
 
+// What an entry in the admin log about a report needs of it.
+const FOR_THE_LOG = {
+  buildingId: true,
+  unitId: true,
+  senderRole: true,
+  unit: { select: { label: true, qrTokenCreatedAt: true } },
+} satisfies Prisma.ReportSelect;
+
+/**
+ * The unit an entry about report `id` concerns: its sender, for as long as the account that
+ * sent it lasts. The rule is asked whether the unit, as it is now, would be shown the
+ * report. After a rotated door code it would not: the entry then names no unit, and its
+ * restricted details are not for the household that lives there next.
+ */
+async function unitConcerned(
+  tx: Prisma.TransactionClient,
+  id: string,
+  report: { buildingId: string; unitId: string | null; unit: { qrTokenCreatedAt: Date } | null },
+): Promise<string | undefined> {
+  if (!report.unitId || !report.unit) return undefined;
+  const senderNow = { type: "unit", unitId: report.unitId, buildingId: report.buildingId, since: report.unit.qrTokenCreatedAt } as const;
+  const stillTheirs = await tx.report.count({ where: { AND: [{ id }, reportVisibilityWhere(senderNow)] } });
+  return stillTheirs > 0 ? report.unitId : undefined;
+}
+
 /**
  * Marks a report `viewer` may see, and returns the status it now has, or null if there is
  * no such report for them. Every mark is kept for the report's timeline. An admin's mark is
@@ -239,7 +274,7 @@ export async function markReport(session: Session, id: string, asked: MarkableSt
   const work = async (tx: Prisma.TransactionClient, record?: RecordAuditEntry) => {
     const report = await tx.report.findFirst({
       where: { AND: [{ id }, reportVisibilityWhere(session)] },
-      select: { status: true, buildingId: true, unitId: true, senderRole: true, unit: { select: { label: true } } },
+      select: { status: true, ...FOR_THE_LOG },
     });
     if (!report) return null;
 
@@ -257,7 +292,7 @@ export async function markReport(session: Session, id: string, asked: MarkableSt
     await record?.({
       kind: "report_status_changed",
       buildingId: report.buildingId,
-      unitId: report.unitId ?? undefined,
+      unitId: await unitConcerned(tx, id, report),
       subjectId: id,
       restricted: true,
       details: { sender: senderValue(report), from: { code: report.status }, to: { code: to } },
@@ -285,7 +320,7 @@ export function threadReport(session: AdminSession, id: string, target: ThreadTa
   return audited(session, async (tx, record) => {
     const report = await tx.report.findFirst({
       where: { AND: [{ id }, reportVisibilityWhere(session)] },
-      select: { buildingId: true, threadId: true, unitId: true, senderRole: true, unit: { select: { label: true } } },
+      select: { threadId: true, ...FOR_THE_LOG },
     });
     if (!report) return null;
 
@@ -310,7 +345,7 @@ export function threadReport(session: AdminSession, id: string, target: ThreadTa
     await record({
       kind: threadId ? "report_threaded" : "report_unthreaded",
       buildingId: report.buildingId,
-      unitId: report.unitId ?? undefined,
+      unitId: await unitConcerned(tx, id, report),
       subjectId: id,
       restricted: true,
       details: { sender: senderValue(report) },

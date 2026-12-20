@@ -72,7 +72,6 @@ afterEach(() => {
 });
 
 const LEVELS = ["building", "admin_only", "units", "draft"] as const satisfies readonly PostVisibility[];
-type Level = (typeof LEVELS)[number];
 
 // The four posts unit 3A wrote, one at each level, and the post unit 2B shared with it.
 const THINGS = [...LEVELS, "shared"] as const;
@@ -215,7 +214,6 @@ const STAGES = {
   before: { world: household, when: "before its door code is rotated" },
   after: { world: afterRotation, when: "after its door code was rotated and the unit registered again" },
 } as const;
-type Stage = keyof typeof STAGES;
 
 // THE table of this file: which of the five posts each viewer may open, before the rotation
 // and after it. Only the first line changes. The draft is deleted by the rotation.

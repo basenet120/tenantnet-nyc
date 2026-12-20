@@ -68,10 +68,13 @@ async function unitAddresses(
 ): Promise<string[]> {
   const units = await prisma.unit.findMany({
     where: { AND: [{ buildingId: post.buildingId, isRegistered: true, email: { not: null }, [toggle]: true }, which] },
-    select: { id: true, buildingId: true, email: true },
+    select: { id: true, buildingId: true, email: true, qrTokenCreatedAt: true },
   });
+  // Each unit as it is now: the household that registered it under its present door code.
+  // The one before it may have written the post, or been named on it; this one is told
+  // only of what it could open itself.
   const maySee = await Promise.all(
-    units.map((unit) => canViewPost({ type: "unit", unitId: unit.id, buildingId: unit.buildingId }, post.id)),
+    units.map((unit) => canViewPost({ type: "unit", unitId: unit.id, buildingId: unit.buildingId, since: unit.qrTokenCreatedAt }, post.id)),
   );
   return addresses(units.filter((_, i) => maySee[i]), except);
 }
