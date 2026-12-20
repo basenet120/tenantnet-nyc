@@ -1,10 +1,13 @@
+import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { EMAIL_PATTERN } from "@/lib/constants";
-import { escapeHtml } from "@/lib/email";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
+import { copyEmailHtml, recipientEmailHtml } from "@/lib/report-email";
+import { newTrackingToken, openTrackingUrl, wrapLinks } from "@/lib/report-tracking";
+import { getSiteUrl } from "@/lib/site-url";
 
 // One problem reported to management, HPD and 311 is three emails.
 const REPORT_RATE_LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 };
@@ -15,6 +18,12 @@ const REPORT_LIMITS = { to: 320, subject: 200, message: 10_000 };
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
+
+// How long the report's row may wait for Resend's answer before it is given up.
+const SEND_TIMEOUT_MS = 30_000;
+
+/** Resend answered, and did not take the email. */
+class Refused extends Error {}
 
 /**
  * A name for the front of a From header. One that holds a character with a meaning there (a
@@ -94,10 +103,9 @@ export async function POST(request: Request) {
     select: { email: true, name: true },
   });
 
-  const replyTo = tenantRep?.email ?? (session.type === "admin" ? session.email : undefined);
   const fromAddress = `${displayName(`${building.name} via TENANTNET.NYC`)} <${building.replyEmail ?? "notifications@tenantnet.nyc"}>`;
 
-  // Identify the sender and their email (to CC them on the outgoing report)
+  // Identify the sender and their email (to send them a copy of the outgoing report)
   let senderLabel: string;
   let senderEmail: string | null = null;
   if (session.type === "admin") {
@@ -116,63 +124,87 @@ export async function POST(request: Request) {
     }
   }
 
-  // Build CC list: always CC the sender; optionally CC the tenant rep when a tenant opts in
-  const ccList: string[] = [];
-  if (senderEmail) ccList.push(senderEmail);
+  // Who gets a copy: always the sender; the tenant rep too when a tenant opts in. Each copy
+  // is an email of its own. Nobody is on CC: the recipient's email carries a tracking image
+  // and wrapped links, and everyone on a CC line would receive exactly that email.
+  const copyTo: string[] = [];
+  if (senderEmail) copyTo.push(senderEmail);
+  let copyToTenantRep = false;
   if (
     session.type === "unit" &&
     ccTenantRep &&
     tenantRep?.email &&
     tenantRep.email.toLowerCase() !== senderEmail?.toLowerCase()
   ) {
-    ccList.push(tenantRep.email);
+    copyTo.push(tenantRep.email);
+    copyToTenantRep = true;
   }
+
+  // Replies go to the tenant rep and the sender, whichever button the recipient presses:
+  // with nobody on CC, "reply all" reaches the same people as "reply".
+  const replyTo = [...new Set([tenantRep?.email, senderEmail].flatMap((address) => (address ? [address.toLowerCase()] : [])))];
 
   if (!resend) {
     console.warn("[email] RESEND_API_KEY not set — skipping report email");
     return NextResponse.json({ error: "Email service not configured" }, { status: 503 });
   }
 
-  try {
-    // Resend reports a refusal by returning an error, not by throwing.
-    const { error } = await resend.emails.send({
-      from: fromAddress,
-      to: to.trim(),
-      cc: ccList.length > 0 ? ccList : undefined,
-      replyTo: replyTo,
-      subject: subject.trim(),
-      html: `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8" /></head>
-<body style="margin:0;padding:0;background-color:#ffffff;color:#1a1a1a;font-family:system-ui,sans-serif;">
-  <div style="max-width:600px;margin:0 auto;padding:32px 24px;">
-    <div style="border-bottom:2px solid #c45d3e;padding-bottom:12px;margin-bottom:24px;">
-      <h1 style="margin:0;font-size:16px;font-weight:900;text-transform:uppercase;letter-spacing:0.08em;color:#1a1a1a;">
-        ${escapeHtml(building.name)}
-      </h1>
-      <p style="margin:4px 0 0;font-size:12px;color:#666;">${escapeHtml(building.address)} &mdash; via TENANTNET.NYC</p>
-    </div>
-    <div style="font-size:15px;line-height:1.7;color:#1a1a1a;white-space:pre-wrap;">${escapeHtml(message.trim())}</div>
-    <div style="margin-top:32px;border-top:1px solid #ddd;padding-top:16px;">
-      <p style="margin:0;font-size:12px;color:#999;">
-        Sent by ${escapeHtml(senderLabel)} at ${escapeHtml(building.name)}.<br>
-        ${ccList.length > 0 ? `CC: <strong>${escapeHtml(ccList.join(", "))}</strong><br>` : ""}
-        ${replyTo ? `Reply to this email — responses go to <strong>${escapeHtml(replyTo)}</strong> and the people on CC.` : ""}
-      </p>
-    </div>
-  </div>
-</body>
-</html>`.trim(),
-    });
+  // The tokens exist in the recipient's email and nowhere else: only their hashes are stored.
+  const reportId = randomUUID();
+  const text = message.trim();
+  const openToken = newTrackingToken();
+  const wrapped = wrapLinks(text);
 
-    if (error) {
-      console.error(`[email] Resend refused a report: ${error.name}: ${error.message}`);
+  const email = { from: fromAddress, replyTo: replyTo.length > 0 ? replyTo : undefined, subject: subject.trim() };
+  const copyHtml = copyEmailHtml({ building, message: text, senderLabel, recipient: to.trim(), replyTo, reportUrl: `${getSiteUrl()}/reports/${reportId}` });
+  const emails = [
+    {
+      ...email,
+      to: to.trim(),
+      html: recipientEmailHtml({ building, bodyHtml: wrapped.html, senderLabel, replyTo, imageUrl: openTrackingUrl(openToken.token) }),
+    },
+    ...copyTo.map((address) => ({ ...email, to: address, html: copyHtml })),
+  ];
+
+  try {
+    // The report is stored and sent as one step: a report that Resend did not take is not
+    // kept, and one that cannot be stored is not sent. The rows are written first, inside a
+    // transaction that is only committed once Resend has accepted the emails.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.report.create({
+          data: {
+            id: reportId,
+            buildingId,
+            unitId: session.type === "unit" ? session.unitId : null,
+            adminId: session.type === "admin" ? session.adminId : null,
+            senderRole: session.type === "admin" ? session.role : null,
+            recipient: to.trim(),
+            subject: subject.trim(),
+            message: text,
+            copyToSender: senderEmail !== null,
+            copyToTenantRep,
+            openTokenHash: openToken.hash,
+            links: { create: wrapped.links.map(({ url, tokenHash }) => ({ url, tokenHash })) },
+          },
+          select: { id: true },
+        });
+
+        // One batch, so the recipient's email and the copies are taken or refused together.
+        // Resend reports a refusal by returning an error, not by throwing.
+        const { error } = await resend.batch.send(emails);
+        if (error) throw new Refused(`${error.name}: ${error.message}`);
+      },
+      // Long enough for Resend to answer: the default would give up after five seconds.
+      { timeout: SEND_TIMEOUT_MS },
+    );
+
+    return NextResponse.json({ success: true, reportId });
+  } catch (err) {
+    if (err instanceof Refused) {
+      console.error(`[email] Resend refused a report: ${err.message}`);
       return NextResponse.json({ error: "Failed to send email" }, { status: 502 });
     }
-
-    return NextResponse.json({ success: true });
-  } catch (err) {
     console.error("[email] Failed to send report:", err);
     return NextResponse.json({ error: "Failed to send email" }, { status: 500 });
   }

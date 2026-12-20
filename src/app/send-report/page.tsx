@@ -23,6 +23,7 @@ function SendReportForm() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [reportId, setReportId] = useState<string | null>(null);
   const [ccTenantRep, setCcTenantRep] = useState(true);
   const { t } = useI18n();
 
@@ -55,6 +56,9 @@ function SendReportForm() {
         return;
       }
 
+      // The report is kept from now on: its page shows where it stands.
+      const { reportId } = (await res.json()) as { reportId?: string };
+      setReportId(reportId ?? null);
       setSent(true);
       toast.success(t("report_success"));
     } catch {
@@ -85,9 +89,14 @@ function SendReportForm() {
             <p className="font-display text-lg uppercase text-[var(--color-sage)]">{t("report_sent_title")}</p>
             <p className="text-sm text-[var(--color-text-secondary)] mt-2">
               Your report was sent to <strong className="text-offwhite">{getRecipientEmail()}</strong>.
-              {" "}{t("report_sent_desc")}
+              {" "}{t("report_sent_copies")}
             </p>
-            <div className="mt-6 flex gap-3 justify-center">
+            <div className="mt-6 flex flex-wrap gap-3 justify-center">
+              {reportId && (
+                <Link href={`/reports/${reportId}`} className="btn btn-outline no-underline">
+                  {t("report_follow")}
+                </Link>
+              )}
               <button onClick={() => { setSent(false); setSubject(""); setMessage(""); }} className="btn btn-outline">
                 {t("report_send_another")}
               </button>
@@ -110,7 +119,10 @@ function SendReportForm() {
               <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
             </svg>
           </Link>
-          <h1 className="font-display text-xl uppercase tracking-tight text-offwhite">{t("report_title")}</h1>
+          <h1 className="font-display text-xl uppercase tracking-tight text-offwhite flex-1">{t("report_title")}</h1>
+          <Link href="/reports" className="btn btn-outline btn-sm no-underline">
+            {t("reports_title")}
+          </Link>
         </div>
       </header>
 
@@ -195,8 +207,14 @@ function SendReportForm() {
 
           <div className="border-2 border-[var(--color-border)] bg-[var(--color-charcoal-light)] p-4">
             <p className="text-xs text-[var(--color-text-secondary)]">
-              <strong className="text-offwhite">{t("report_how")}</strong> {t("report_how_desc")}
+              <strong className="text-offwhite">{t("report_how")}</strong> {t("report_how_copies")}
             </p>
+          </div>
+
+          {/* Said before the report is sent: the sender decides knowing that it is tracked. */}
+          <div className="border-2 border-[var(--color-amber)] bg-[var(--color-charcoal-light)] p-4" role="note">
+            <p className="text-sm font-semibold text-offwhite">{t("report_tracked_title")}</p>
+            <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{t("report_tracked_desc")}</p>
           </div>
 
           <button
