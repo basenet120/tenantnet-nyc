@@ -10,7 +10,6 @@
   "print_report_heading": "Record of a sent report",
   "print_report_about": "A report emailed through TENANTNET.NYC, the forum of this building's tenants, as it stood at the time of printing given at the end. The message is the text that was sent: a sent report cannot be edited or deleted. The sender is an apartment (a unit) or a role, never a person.",
 
-  "print_building": "Building",
   "print_section": "Section",
   "print_author": "Posted by",
   "print_created": "Posted",
