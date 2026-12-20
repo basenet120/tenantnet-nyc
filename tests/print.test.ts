@@ -247,7 +247,8 @@ describe("the print of a post", () => {
     const f = await oneBuilding();
     await signInAsUnit(f.unitB);
 
-    const text = pageText(await postPrint(f.post.id));
+    const page = await postPrint(f.post.id);
+    const text = pageText(page);
 
     expect(text).toContain("Home House");
     expect(text).toContain("12 Example Street");
@@ -256,7 +257,8 @@ describe("the print of a post", () => {
     expect(text).toContain("Unit 3B");
     // 15:00 UTC on 3 November 2026 is 10:00 in New York, and the print says which zone.
     expect(text).toContain("Nov 3, 2026, 10:00 AM EST");
-    expect(text).toContain("Fixed");
+    // The status in its own field: the history below names it too.
+    expect(elementsNamed(page, "dd").map((field) => field.children)).toContain("Fixed");
     expect(text).toContain(`https://tenants.example.test/post/${f.post.id}`);
   });
 
