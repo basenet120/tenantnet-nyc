@@ -32,6 +32,7 @@ export function PrintRecord({
   address,
   printed,
   printedBy,
+  screenNote,
   children,
 }: {
   t: Translate;
@@ -46,6 +47,8 @@ export function PrintRecord({
   printed: string;
   /** The kind of account that printed it: a role, or "a tenant account". Never a unit or a person. */
   printedBy: string;
+  /** Something the person about to print is told, above the sheet. It is not printed. */
+  screenNote?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -54,6 +57,7 @@ export function PrintRecord({
         <Link href={back.href}>{back.label}</Link>
         <PrintButton />
         <p>{t("print_hint")}</p>
+        {screenNote}
       </div>
 
       <article className="print-record">

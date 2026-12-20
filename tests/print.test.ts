@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import PostPrintPage from "@/app/post/[id]/print/page";
 import ReportPrintPage from "@/app/reports/[id]/print/page";
+import { appStrings } from "@/i18n/strings";
 import { readPostHistory } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -25,6 +26,9 @@ const TITLE_EN = "No heat since Monday";
 const BODY = "Hace 11 grados en el dormitorio.";
 const BODY_EN = "It is 52 degrees in the bedroom.";
 const PRIVATE_TITLE = "Rent strike plans";
+const SHARED_TITLE = "Petition for the two of us";
+const DRAFT_TITLE = "Maybe a complaint";
+const CLOSED_TITLE = "Meeting about the strike";
 const SUBJECT = "No heat in 3B since Monday";
 const MESSAGE = "The radiators have been cold for four days.";
 const THREAD = "Heat, winter 2026";
@@ -32,9 +36,10 @@ const THREAD = "Heat, winter 2026";
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 3, 15, minute));
 
 /**
- * One building. Unit 3B wrote a public post in Spanish (with photos, comments by a
- * neighbour and by both reps, and a status that was changed twice) and a private post, and
- * sent a report that was tracked, marked and put in a thread. A second building beside it.
+ * One building. Unit 3B wrote a post for the whole building in Spanish (with photos, comments by a
+ * neighbour and by both reps, and a status that was changed twice), a post for the tenant
+ * rep only, a post to unit 4C and a draft, and sent a report that was tracked, marked and
+ * put in a thread. Unit 4C posted in a tenant-only section. A second building beside it.
  */
 async function oneBuilding() {
   const building = await createBuilding({ name: "Home House", address: "12 Example Street", zip: "10027" });
@@ -71,7 +76,14 @@ async function oneBuilding() {
   await createComment(post.id, { adminId: tenantRep.id, body: "I called the super", createdAt: at(6) });
   await createComment(post.id, { adminId: mgmtRep.id, body: "A plumber is booked", createdAt: at(7) });
 
-  const privatePost = await createPost(section, { unitId: unitA.id, title: PRIVATE_TITLE, body: "Who is in?", visibility: "private" });
+  const repOnlyPost = await createPost(section, { unitId: unitA.id, title: PRIVATE_TITLE, body: "Who is in?", visibility: "admin_only" });
+  // The two levels no admin can open: a post to named units (3B to 4C), and a draft.
+  const unitC = await createUnit(building.id, { label: "5D" });
+  const sharedPost = await createPost(section, { unitId: unitA.id, title: SHARED_TITLE, body: "Can you sign too?", visibility: "units", recipients: { create: [{ unitId: unitB.id }] } });
+  const draft = await createPost(section, { unitId: unitA.id, title: DRAFT_TITLE, body: "Not sure yet.", visibility: "draft" });
+  // A section the management rep is not shown, with a post for the whole building in it.
+  const closedSection = await createSection(building.id, { name: "Organizing", slug: "organizing", tenantOnly: true });
+  const closedPost = await createPost(closedSection, { unitId: unitB.id, title: CLOSED_TITLE, body: "Thursday, 7 pm, in the lobby." });
   const otherPost = await createPost(section, { unitId: unitB.id, title: "Mailbox lock" });
 
   // The admin log, as the routes write it: about the post, about other posts, about no post.
@@ -83,7 +95,7 @@ async function oneBuilding() {
       { ...byRep, kind: "post_pinned", postId: post.id, unitId: unitA.id, createdAt: at(11), details: { author } },
       { ...byRep, actorRole: "system_admin", actorId: systemAdmin.id, kind: "post_status_changed", postId: post.id, unitId: unitA.id, createdAt: at(12), details: { author, from: { code: "acknowledged" }, to: { code: "fixed" } } },
       { ...byRep, kind: "post_status_changed", postId: otherPost.id, unitId: unitB.id, createdAt: at(13), details: { author: { unit: "4C" }, from: { code: "none" }, to: { code: "unresolved" } } },
-      { ...byRep, kind: "post_unpinned", postId: privatePost.id, unitId: unitA.id, restricted: true, createdAt: at(14), details: { author } },
+      { ...byRep, kind: "post_unpinned", postId: repOnlyPost.id, unitId: unitA.id, restricted: true, createdAt: at(14), details: { author } },
       { ...byRep, kind: "section_renamed", createdAt: at(15), details: { from: "Fixes", to: "Repairs" } },
     ],
   });
@@ -110,26 +122,26 @@ async function oneBuilding() {
   const elsewhereUnit = await createUnit(elsewhere.id, { label: "3B" });
   const elsewhereRep = await createAdmin("tenant_rep", elsewhere.id);
 
-  return { building, section, unitA, unitB, tenantRep, mgmtRep, systemAdmin, post, privatePost, otherPost, report, neighboursReport, elsewhere, elsewhereUnit, elsewhereRep };
+  return { building, section, unitA, unitB, unitC, tenantRep, mgmtRep, systemAdmin, post, repOnlyPost, sharedPost, draft, closedPost, otherPost, report, neighboursReport, elsewhere, elsewhereUnit, elsewhereRep };
 }
 
 type Fixture = Awaited<ReturnType<typeof oneBuilding>>;
 
 /**
- * Everyone who might ask for a print, and what they get: of unit 3B's public post, of its
- * private post, and of the report it sent. A print view is for the tenant side of the
+ * Everyone who might ask for a print, and what they get: of unit 3B's post for the whole
+ * building, of its post for the tenant rep only, and of the report it sent. A print view is for the tenant side of the
  * building. A management rep gets none, not even of a post it can read on the site.
  */
-const VIEWERS: { who: string; signIn: (f: Fixture) => Promise<unknown>; publicPost: boolean; privatePost: boolean; report: boolean }[] = [
-  { who: "the unit that wrote it", signIn: (f) => signInAsUnit(f.unitA), publicPost: true, privatePost: true, report: true },
-  { who: "another unit of the building", signIn: (f) => signInAsUnit(f.unitB), publicPost: true, privatePost: false, report: false },
-  { who: "the tenant rep", signIn: (f) => signInAsAdmin(f.tenantRep), publicPost: true, privatePost: true, report: true },
-  { who: "a management rep", signIn: (f) => signInAsAdmin(f.mgmtRep), publicPost: false, privatePost: false, report: false },
-  { who: "a system admin who has entered the building", signIn: (f) => signInAsAdmin(f.systemAdmin, f.building.id), publicPost: true, privatePost: true, report: true },
-  { who: "a system admin who has entered no building", signIn: (f) => signInAsAdmin(f.systemAdmin), publicPost: false, privatePost: false, report: false },
-  { who: "a system admin who has entered another building", signIn: (f) => signInAsAdmin(f.systemAdmin, f.elsewhere.id), publicPost: false, privatePost: false, report: false },
-  { who: "a unit of another building", signIn: (f) => signInAsUnit(f.elsewhereUnit), publicPost: false, privatePost: false, report: false },
-  { who: "the tenant rep of another building", signIn: (f) => signInAsAdmin(f.elsewhereRep), publicPost: false, privatePost: false, report: false },
+const VIEWERS: { who: string; signIn: (f: Fixture) => Promise<unknown>; buildingPost: boolean; repOnlyPost: boolean; report: boolean }[] = [
+  { who: "the unit that wrote it", signIn: (f) => signInAsUnit(f.unitA), buildingPost: true, repOnlyPost: true, report: true },
+  { who: "another unit of the building", signIn: (f) => signInAsUnit(f.unitB), buildingPost: true, repOnlyPost: false, report: false },
+  { who: "the tenant rep", signIn: (f) => signInAsAdmin(f.tenantRep), buildingPost: true, repOnlyPost: true, report: true },
+  { who: "a management rep", signIn: (f) => signInAsAdmin(f.mgmtRep), buildingPost: false, repOnlyPost: false, report: false },
+  { who: "a system admin who has entered the building", signIn: (f) => signInAsAdmin(f.systemAdmin, f.building.id), buildingPost: true, repOnlyPost: true, report: true },
+  { who: "a system admin who has entered no building", signIn: (f) => signInAsAdmin(f.systemAdmin), buildingPost: false, repOnlyPost: false, report: false },
+  { who: "a system admin who has entered another building", signIn: (f) => signInAsAdmin(f.systemAdmin, f.elsewhere.id), buildingPost: false, repOnlyPost: false, report: false },
+  { who: "a unit of another building", signIn: (f) => signInAsUnit(f.elsewhereUnit), buildingPost: false, repOnlyPost: false, report: false },
+  { who: "the tenant rep of another building", signIn: (f) => signInAsAdmin(f.elsewhereRep), buildingPost: false, repOnlyPost: false, report: false },
 ];
 
 const withId = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -152,23 +164,23 @@ function inOrder(text: string, ...parts: string[]): boolean {
 /** What a person's account would add to a page: none of it belongs on a print. */
 const PERSONAL = ["Adalheid", "Zimmerwald", "adalheid@example.test", "212-555-0142", "adalheid3b", "hash-of-3b", "door-code-of-3b", "Bertil", "Robin Rep", "rep@example.test", "Morgan Manager", "manager@example.test", "Sasha Sysop", "sysop@example.test"];
 
-describe.each(VIEWERS)("the print views, for $who", ({ signIn, publicPost, privatePost, report }) => {
-  it(publicPost ? "has the print of a public post" : "has no print of a public post", async () => {
+describe.each(VIEWERS)("the print views, for $who", ({ signIn, buildingPost, repOnlyPost, report }) => {
+  it(buildingPost ? "has the print of a post for the whole building" : "has no print of a post for the whole building", async () => {
     const f = await oneBuilding();
     await signIn(f);
 
-    if (!publicPost) return expect(postPrint(f.post.id)).rejects.toMatchObject(NOT_FOUND);
+    if (!buildingPost) return expect(postPrint(f.post.id)).rejects.toMatchObject(NOT_FOUND);
     const text = pageText(await postPrint(f.post.id));
     expect(text).toContain(TITLE);
     expect(text).toContain(BODY);
   });
 
-  it(privatePost ? "has the print of the unit's private post" : "has no print of the unit's private post", async () => {
+  it(repOnlyPost ? "has the print of the unit's post for the tenant rep only" : "has no print of the unit's post for the tenant rep only", async () => {
     const f = await oneBuilding();
     await signIn(f);
 
-    if (!privatePost) return expect(postPrint(f.privatePost.id)).rejects.toMatchObject(NOT_FOUND);
-    expect(pageText(await postPrint(f.privatePost.id))).toContain(PRIVATE_TITLE);
+    if (!repOnlyPost) return expect(postPrint(f.repOnlyPost.id)).rejects.toMatchObject(NOT_FOUND);
+    expect(pageText(await postPrint(f.repOnlyPost.id))).toContain(PRIVATE_TITLE);
   });
 
   it(report ? "has the print of the unit's sent report" : "has no print of the unit's sent report", async () => {
@@ -181,13 +193,13 @@ describe.each(VIEWERS)("the print views, for $who", ({ signIn, publicPost, priva
     expect(text).toContain(MESSAGE);
   });
 
-  it(publicPost ? "is given the post's recorded history" : "is given no history of the post", async () => {
+  it(buildingPost ? "is given the post's recorded history" : "is given no history of the post", async () => {
     const f = await oneBuilding();
     await signIn(f);
 
     const history = await readPostHistory((await getSession())!, f.post.id);
 
-    if (!publicPost) return expect(history).toBeNull();
+    if (!buildingPost) return expect(history).toBeNull();
     expect(history!.map((line) => line.kind)).toEqual(["post_status_changed", "post_pinned", "post_status_changed"]);
   });
 
@@ -195,7 +207,7 @@ describe.each(VIEWERS)("the print views, for $who", ({ signIn, publicPost, priva
     const f = await oneBuilding();
     await signIn(f);
 
-    for (const page of [() => postPrint(f.post.id), () => postPrint(f.privatePost.id), () => reportPrint(f.report.id)]) {
+    for (const page of [() => postPrint(f.post.id), () => postPrint(f.repOnlyPost.id), () => reportPrint(f.report.id)]) {
       const text = await page().then(pageText, () => "");
       for (const detail of PERSONAL) expect(text).not.toContain(detail);
     }
@@ -278,7 +290,7 @@ describe("the print of a post", () => {
     const f = await oneBuilding();
     await signInAsUnit(f.unitA);
 
-    const text = pageText(await postPrint(f.privatePost.id));
+    const text = pageText(await postPrint(f.repOnlyPost.id));
 
     expect(text).not.toContain("English version");
   });
@@ -328,13 +340,58 @@ describe("the print of a post", () => {
     expect(pageText(page)).toContain("not shown");
   });
 
-  it("does not say who else may see the post", async () => {
+  it("does not say who else may see the post: not its level, and not the units it names", async () => {
     const f = await oneBuilding();
     await signInAsUnit(f.unitA);
 
-    for (const id of [f.post.id, f.privatePost.id]) {
-      expect(pageText(await postPrint(id))).not.toMatch(/\b(private|public|visibility|visible)\b/i);
+    for (const id of [f.post.id, f.repOnlyPost.id, f.sharedPost.id]) {
+      const text = pageText(await postPrint(id));
+      expect(text).not.toMatch(/\b(visibility|visible|admin_only)\b/i);
+      for (const level of [appStrings.level_building, appStrings.level_admin_only, appStrings.level_units, appStrings.level_draft]) expect(text).not.toContain(level);
     }
+    // Unit 4C is named on the post to chosen units, and on its page. Not on its print.
+    expect(pageText(await postPrint(f.sharedPost.id))).not.toContain("4C");
+  });
+
+  it("is there for the unit a post names, and for no admin: the rule decides, level by level", async () => {
+    const f = await oneBuilding();
+
+    await signInAsUnit(f.unitB);
+    expect(pageText(await postPrint(f.sharedPost.id))).toContain(SHARED_TITLE);
+    await signInAsUnit(f.unitC);
+    await expect(postPrint(f.sharedPost.id)).rejects.toMatchObject(NOT_FOUND);
+    await signInAsAdmin(f.tenantRep);
+    await expect(postPrint(f.sharedPost.id)).rejects.toMatchObject(NOT_FOUND);
+    await signInAsAdmin(f.systemAdmin, f.building.id);
+    await expect(postPrint(f.sharedPost.id)).rejects.toMatchObject(NOT_FOUND);
+  });
+
+  it("is not there for a draft, even for the unit that wrote it: nothing was posted", async () => {
+    const f = await oneBuilding();
+    await signInAsUnit(f.unitA);
+
+    await expect(postPrint(f.draft.id)).rejects.toMatchObject(NOT_FOUND);
+  });
+
+  it("says on screen that a section is tenant-only, and not on the sheet that is printed", async () => {
+    const f = await oneBuilding();
+    await signInAsUnit(f.unitA);
+
+    const page = await postPrint(f.closedPost.id);
+
+    expect(pageText(frame(page).screenNote)).toContain(appStrings.tenant_only_discovery);
+    const sheet = pageText(frame(page).children);
+    expect(sheet).toContain(CLOSED_TITLE);
+    expect(sheet).not.toContain(appStrings.tenant_only_badge);
+    expect(sheet).not.toContain(appStrings.tenant_only_notice);
+    expect(pageText(frame(await postPrint(f.post.id)).screenNote)).toBe("");
+  });
+
+  it("is not there for a management rep in a tenant-only section, as nowhere else", async () => {
+    const f = await oneBuilding();
+    await signInAsAdmin(f.mgmtRep);
+
+    await expect(postPrint(f.closedPost.id)).rejects.toMatchObject(NOT_FOUND);
   });
 
   it("says when it was printed and by which kind of account, not by which unit", async () => {
@@ -360,9 +417,9 @@ describe("the print of a post", () => {
 });
 
 describe("readPostHistory", () => {
-  it("gives a private post's history to those who may open the post, and to nobody else", async () => {
+  it("gives the history of a post for the tenant rep only to those who may open the post, and to nobody else", async () => {
     const f = await oneBuilding();
-    const kindsFor = async () => (await readPostHistory((await getSession())!, f.privatePost.id))?.map((line) => line.kind) ?? null;
+    const kindsFor = async () => (await readPostHistory((await getSession())!, f.repOnlyPost.id))?.map((line) => line.kind) ?? null;
 
     await signInAsUnit(f.unitA);
     expect(await kindsFor()).toEqual(["post_unpinned"]);
@@ -388,7 +445,7 @@ describe("readPostHistory", () => {
   it("leaves out a kind of entry it does not know, until that kind is added to it", async () => {
     const f = await oneBuilding();
     await prisma.auditLogEntry.create({
-      data: { buildingId: f.building.id, actorRole: "tenant_rep", actorId: f.tenantRep.id, kind: "post_visibility_changed", postId: f.post.id, details: { to: { code: "private" } } },
+      data: { buildingId: f.building.id, actorRole: "tenant_rep", actorId: f.tenantRep.id, kind: "post_visibility_changed", postId: f.post.id, details: { to: { code: "admin_only" } } },
     });
     await signInAsUnit(f.unitA);
 

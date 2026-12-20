@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PrintRecord } from "@/components/print-record";
+import { TenantOnlyNotice } from "@/components/tenant-only-notice";
 import type { AdminRole, Prisma } from "@/generated/prisma/client";
 import { auditWording, newYorkTime, readPostHistory } from "@/lib/audit-log";
 import { getSession, signedOutPath } from "@/lib/auth";
@@ -43,7 +44,8 @@ const AUTHOR = { unit: { select: { label: true } }, admin: { select: { role: tru
  * It is for the tenant side of the building. Whoever may read the building's admin log and
  * may open the post gets it; readPostHistory() asks both. A management rep reads none of
  * the log, so it has no print view, not even of a post it can read on the site. Who else
- * may see the post is not printed: the paper leaves the building.
+ * may see the post is not printed (its level, the units it names, a tenant-only section):
+ * the paper leaves the building.
  */
 export default async function PostPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -54,8 +56,9 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
   const history = await readPostHistory(session, id);
   if (!history) notFound();
 
+  // A draft is not a post yet: nothing was posted, so there is no record of it to print.
   const post = await prisma.post.findFirst({
-    where: { AND: [{ id }, postVisibilityWhere(session)] },
+    where: { AND: [{ id, visibility: { not: "draft" } }, postVisibilityWhere(session)] },
     select: {
       id: true,
       title: true,
@@ -67,7 +70,7 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
       createdAt: true,
       updatedAt: true,
       building: { select: { name: true, address: true, borough: true, zip: true } },
-      section: { select: { name: true } },
+      section: { select: { name: true, tenantOnly: true } },
       ...AUTHOR,
       images: IMAGES,
       comments: {
@@ -136,6 +139,10 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
       address={{ label: t("print_address_post"), url: `${getSiteUrl()}/post/${post.id}` }}
       printed={newYorkTime(new Date(), lang)}
       printedBy={session.type === "unit" ? t("print_by_unit") : t(`audit_value_${session.role}`)}
+      // Said wherever someone reads in a tenant-only section, and here on screen only.
+      screenNote={
+        post.section.tenantOnly && <TenantOnlyNotice badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
+      }
     >
       <h2 className="print-record-title" dir="auto">
         {post.title}

@@ -23,11 +23,15 @@
   padding-inline: 1.25rem;
 }
 
-.print-record-toolbar p {
+.print-record-toolbar > p {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.75rem;
   color: var(--color-text-secondary);
+}
+
+.print-record-toolbar > div {
+  flex-basis: 100%;
 }
 
 .print-record {

@@ -29,7 +29,7 @@ async function twoBuildingsWithReports() {
 const withId = (id: string) => ({ params: Promise.resolve({ id }) });
 
 describe.each(CALLERS)("the rows of another building, for $who", ({ caller }) => {
-  it("have no print view: not its public post, its private post or its sent report", async () => {
+  it("have no print view: not its post for the whole building, its post for the tenant rep only or its sent report", async () => {
     const f = await twoBuildingsWithReports();
     await f.signInAs[caller]();
 
