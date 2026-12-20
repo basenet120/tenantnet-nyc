@@ -40,7 +40,7 @@ describe("readUiTranslation", () => {
     expect(() => readUiTranslation(english, reply)).toThrow();
   });
 
-  it("does not take a string for translated because an object has a property of its name", () => {
+  it("does not take what every object has, a constructor or a toString, for a translation", () => {
     const inherited = { constructor: "Constructor", toString: "To text" };
 
     expect(readUiTranslation(inherited, "{}")).toEqual(inherited);

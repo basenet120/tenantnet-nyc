@@ -33,7 +33,7 @@ export function readUiTranslation(english: Record<string, string>, reply: string
 
   const broken: string[] = [];
   const strings = Object.entries(english).map(([key, source]) => {
-    const value = Object.hasOwn(translated, key) ? translated[key] : undefined;
+    const value = translated[key];
     if (typeof value !== "string" || value === "") return [key, source];
     if (placeholdersOf(value) !== placeholdersOf(source)) {
       broken.push(key);
