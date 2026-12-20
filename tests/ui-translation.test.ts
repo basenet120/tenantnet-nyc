@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { adminStrings, appStrings } from "@/i18n/strings";
 import landingStrings from "@/i18n/landing.en.json";
-import { KEEP_PLACEHOLDERS, readUiTranslation } from "@/lib/ui-translation";
+import { readUiTranslation } from "@/lib/ui-translation";
 
 // src/lib/ui-translation.ts is what the app and scripts/prewarm-translations.ts share about
 // a translated set of interface strings: the line of the prompt about placeholders, and how
