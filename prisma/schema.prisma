@@ -15,9 +15,13 @@ enum AdminRole {
   mgmt_rep
 }
 
+// Who a post is for. The rule is postVisibilityWhere() in src/lib/post-filters.ts: nothing
+// else reads this column to decide who sees a post.
 enum PostVisibility {
-  public
-  private
+  building   // every unit and every admin of its building ("public" until December 2026)
+  admin_only // its author and the tenant side's admins ("private" until December 2026)
+  units      // its author and the units named in post_recipients
+  draft      // its author alone, until the author posts it
 }
 
 enum PostStatus {
@@ -170,6 +174,7 @@ model Unit {
   comments Comment[]
   passwordResetTokens PasswordResetToken[]
   reports  Report[]
+  postsNamedIn PostRecipient[]
 
   @@unique([buildingId, label])
   @@map("units")
@@ -238,6 +243,10 @@ model Section {
   description      String  @default("")
   hasIssueTracking Boolean @default(false) @map("has_issue_tracking")
   sortOrder        Int     @default(0) @map("sort_order")
+  // True: the section, and every post and comment in it, is for the tenant side only. A
+  // management rep is never shown it or told that it exists: sectionVisibilityWhere() and
+  // postVisibilityWhere() in src/lib/post-filters.ts.
+  tenantOnly       Boolean @default(false) @map("tenant_only")
 
   building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   posts    Post[]
@@ -259,7 +268,7 @@ model Post {
   language   String         @default("en")
   isPinned   Boolean        @default(false) @map("is_pinned")
   status     PostStatus?
-  visibility PostVisibility @default(public)
+  visibility PostVisibility @default(building)
   createdAt  DateTime       @default(now()) @map("created_at")
   updatedAt  DateTime       @updatedAt @map("updated_at")
 
@@ -269,8 +278,24 @@ model Post {
   admin    Admin?    @relation(fields: [adminId], references: [id])
   comments Comment[]
   images   Image[]
+  recipients PostRecipient[]
 
   @@map("posts")
+}
+
+// A unit that a post with visibility "units" is addressed to. The post's author chooses
+// them; a row counts for nothing on a post of any other visibility.
+model PostRecipient {
+  id     String @id @default(uuid())
+  postId String @map("post_id")
+  unitId String @map("unit_id")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, unitId])
+  @@index([unitId])
+  @@map("post_recipients")
 }
 
 model Comment {
@@ -440,6 +465,51 @@ model AuditLogEntry {
 
   @@index([buildingId, createdAt])
   @@map("audit_log")
+}
+
+// ─── Document vault ──────────────────────────────────────
+
+// Who a building's document is for. Each level adds readers to the one before it.
+enum VaultAudience {
+  // The tenant rep, and a system admin who has entered the building.
+  reps
+  // Also every unit of the building.
+  tenants
+  // Also the management rep.
+  everyone
+}
+
+// A file in the document vault. It is a unit's own (unitId and ownerSince set, no audience)
+// or the building's (audience set, no unit): CHECK "vault_documents_owner", which Prisma
+// cannot express here and which exists only in the migration SQL. Who may see one is
+// vaultWhere() in src/lib/vault.ts and nothing else.
+//
+// The file itself is in the private Blob store at `pathname`, and this row is the only
+// record that it is there. So there are no relations, on purpose: nothing deletes a row by
+// cascade, and src/lib/vault.ts deletes one only after its file.
+model VaultDocument {
+  id          String         @id @default(uuid())
+  buildingId  String         @map("building_id")
+  // The unit whose document this is. Null: a document of the building.
+  unitId      String?        @map("unit_id")
+  // That unit's qr_token_created_at when the document was stored. A rotated door code
+  // starts a new account, and this stops matching: the document is nobody's from then on.
+  ownerSince  DateTime?      @map("owner_since")
+  audience    VaultAudience?
+  // As the uploader typed it. Never in the file's address, an audit entry or a log line.
+  title       String
+  contentType String         @map("content_type")
+  // The size the upload was authorized for, then the size of what was stored.
+  sizeBytes   Int            @map("size_bytes")
+  pathname    String         @unique
+  createdAt   DateTime       @default(now()) @map("created_at")
+  // Null until the server has seen the file in the store: nobody is shown it before.
+  storedAt    DateTime?      @map("stored_at")
+  // Set when it is deleted: nobody is shown it again, and the row goes once its file has.
+  removedAt   DateTime?      @map("removed_at")
+
+  @@index([buildingId, unitId])
+  @@map("vault_documents")
 }
 
 model Translation {

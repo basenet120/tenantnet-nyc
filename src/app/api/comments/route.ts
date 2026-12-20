@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { afterResponse } from "@/lib/after-response";
 import { getSession } from "@/lib/auth";
-import { canViewPost } from "@/lib/post-filters";
+import { postVisibilityWhere } from "@/lib/post-filters";
 import { CONTENT_LIMITS, IMAGE_LIMITS } from "@/lib/constants";
 import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
 import { notifyNewComment } from "@/lib/notifications";
@@ -50,9 +50,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: images.error }, { status: 400 });
   }
 
-  // A post the caller may not see (private, or in another building) is not found.
-  if (!(await canViewPost(session, postId))) {
+  // A post the caller may not see (not for them, or in another building) is not found.
+  const post = await prisma.post.findFirst({
+    where: { AND: [{ id: postId }, postVisibilityWhere(session)] },
+    select: { visibility: true },
+  });
+  if (!post) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
+  }
+
+  // Only its author sees a draft, and a comment is something said to someone.
+  if (post.visibility === "draft") {
+    return NextResponse.json({ error: "A draft takes no comments until it is posted" }, { status: 409 });
   }
 
   // Counted per unit or admin, once the comment is known to be valid.

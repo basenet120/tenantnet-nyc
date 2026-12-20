@@ -24,6 +24,7 @@ export default defineConfig({
       ANTHROPIC_API_KEY: "",
       RESEND_API_KEY: "",
       BLOB_READ_WRITE_TOKEN: "",
+      VAULT_READ_WRITE_TOKEN: "",
     },
   },
 });

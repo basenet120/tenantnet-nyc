@@ -4,6 +4,7 @@ import { AdminNotificationSettings } from "@/components/admin-notification-setti
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { sectionVisibilityWhere } from "@/lib/post-filters";
 
 export default async function AdminNotificationsPage() {
   const session = await getSession();
@@ -16,9 +17,11 @@ export default async function AdminNotificationsPage() {
     where: { id: session.adminId },
     select: { buildingId: true, autoForwardPosts: true, autoForwardSections: true, notifyDigest: true },
   });
+  // Through the rule for sections: a management rep is not offered a tenant-only section,
+  // or told by this list that one exists.
   const sections = admin?.buildingId
     ? await prisma.section.findMany({
-        where: { buildingId: admin.buildingId },
+        where: sectionVisibilityWhere({ type: "admin", role: session.role, buildingId: admin.buildingId }),
         orderBy: { sortOrder: "asc" },
         select: { id: true, name: true },
       })

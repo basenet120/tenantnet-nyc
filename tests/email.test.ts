@@ -178,13 +178,15 @@ describe("email templates", () => {
     expect(sent().html).not.toContain("null");
   });
 
-  it("tell an invited management rep that they see public posts, not all of them", async () => {
+  it("tell an invited management rep that they see the posts open to management, not all of them", async () => {
     const email = await emailWithKey();
 
     await email.sendMgmtRepInvite("to@example.test", "Test Building", "temp-password");
 
-    expect(sent().html).toContain("public posts");
+    expect(sent().html).toContain("the posts that are open to management");
     expect(sent().html).not.toContain("all posts");
+    // Nothing in an invitation says that a building has sections management cannot see.
+    expect(sent().html).not.toMatch(/tenant-only|hidden/i);
   });
 });
 
