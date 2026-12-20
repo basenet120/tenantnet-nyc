@@ -91,7 +91,7 @@ export async function twoBuildings() {
   await createUnitSession(unit.id, building.id);
   const byUnit = { unitId: unit.id, status: "reported", isPinned: true } as const;
   const publicPost = await createPost(section, { ...byUnit, title: `${MARK} lobby door`, body: `${MARK} public body` });
-  const privatePost = await createPost(ownSection, { ...byUnit, title: `${MARK} rent strike`, body: `${MARK} private body`, visibility: "private" });
+  const privatePost = await createPost(ownSection, { ...byUnit, title: `${MARK} rent strike`, body: `${MARK} private body`, visibility: "admin_only" });
   const publicComment = await createComment(publicPost.id, { unitId: unit.id, body: `${MARK} public comment` });
   const privateComment = await createComment(privatePost.id, { unitId: unit.id, body: `${MARK} private comment` });
   const record = await prisma.buildingRecord.create({

@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
-import { CONTENT_LIMITS, IMAGE_LIMITS } from "@/lib/constants";
-import { PostStatus } from "@/generated/prisma/client";
 import { afterResponse } from "@/lib/after-response";
-import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
 import { notifyNewPost } from "@/lib/notifications";
+import { postColumns, readPostInput } from "@/lib/post-input";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
-import { checkImageUrls } from "@/lib/uploads";
 
 // A post in another language is two calls to the translation model, and every post is
 // something the whole building is shown.
@@ -19,8 +16,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // A management rep reads public posts and comments on them; it does not post. The
-  // dashboard never offered them the button; this is the same rule, enforced.
+  // A management rep reads the posts open to it and comments on them; it does not post.
+  // The dashboard never offered them the button; this is the same rule, enforced.
   if (session.type === "admin" && session.role === "mgmt_rep") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -30,60 +27,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No building context" }, { status: 400 });
   }
 
-  const body = await request.json().catch(() => null);
-  const { title, sectionId, content, imageUrls, visibility, language } = (body ?? {}) as Record<string, unknown>;
-
-  if (
-    typeof title !== "string" || !title.trim() ||
-    typeof sectionId !== "string" || !sectionId ||
-    typeof content !== "string" || !content.trim()
-  ) {
-    return NextResponse.json(
-      { error: "Missing required fields: title, sectionId, content" },
-      { status: 400 },
-    );
-  }
-
-  // Postgres cannot store a NUL character in text, or look one up.
-  if ([title, sectionId, content].some((text) => text.includes("\0"))) {
-    return NextResponse.json({ error: "Text cannot contain a NUL character" }, { status: 400 });
-  }
-
-  if (title.length > CONTENT_LIMITS.postTitle) {
-    return NextResponse.json(
-      { error: `Title is too long. Maximum ${CONTENT_LIMITS.postTitle} characters` },
-      { status: 400 },
-    );
-  }
-
-  if (content.length > CONTENT_LIMITS.postBody) {
-    return NextResponse.json(
-      { error: `Post is too long. Maximum ${CONTENT_LIMITS.postBody} characters` },
-      { status: 400 },
-    );
-  }
-
-  // A misspelled "private" must not quietly publish the post to the whole building.
-  if (visibility !== undefined && visibility !== "public" && visibility !== "private") {
-    return NextResponse.json({ error: "Visibility must be public or private" }, { status: 400 });
-  }
-
-  if (language !== undefined && !isSupportedLang(language)) {
-    return NextResponse.json({ error: "Unsupported language" }, { status: 400 });
-  }
-
-  const images = checkImageUrls(imageUrls, IMAGE_LIMITS.maxPerPost, "post");
-  if (images.error !== undefined) {
-    return NextResponse.json({ error: images.error }, { status: 400 });
-  }
-
-  const section = await prisma.section.findUnique({
-    where: { id: sectionId },
-  });
-
-  if (!section || section.buildingId !== buildingId) {
-    return NextResponse.json({ error: "Section not found" }, { status: 404 });
-  }
+  const input = await readPostInput(session, buildingId, await request.json().catch(() => null));
+  if ("refusal" in input) return input.refusal;
 
   // Counted per unit or admin, once the post is known to be valid.
   const limited = enforceRateLimitFor(callerKey(session), "post", POST_RATE_LIMIT);
@@ -94,36 +39,21 @@ export async function POST(request: Request) {
     );
   }
 
-  const isAdmin = session.type === "admin";
-  const lang = language ?? "en";
-
-  // Translate title and body to English if not already English
-  const titleContent = await getEnglishContent(title, lang);
-  const bodyContent = await getEnglishContent(content, lang);
-
   const post = await prisma.post.create({
     data: {
-      title: titleContent.original,
-      titleEn: lang !== "en" ? titleContent.english : null,
-      body: bodyContent.original,
-      bodyEn: lang !== "en" ? bodyContent.english : null,
-      language: lang,
-      sectionId,
+      ...(await postColumns(session, input)),
       buildingId,
-      visibility: visibility === "private" ? "private" : "public",
-      ...(isAdmin
-        ? { adminId: session.adminId }
-        : { unitId: session.unitId }),
-      status: !isAdmin && section.hasIssueTracking ? PostStatus.reported : null,
-      images:
-        images.urls.length > 0
-          ? { create: images.urls.map((url) => ({ url })) }
-          : undefined,
+      ...(session.type === "admin" ? { adminId: session.adminId } : { unitId: session.unitId }),
+      images: { create: input.imageUrls.map((url) => ({ url })) },
+      recipients: { create: input.recipientUnitIds.map((unitId) => ({ unitId })) },
     },
   });
 
-  // Emails to the units and admins who asked for them and may see this post.
-  await afterResponse(() => notifyNewPost(post.id));
+  // Emails to the units and admins who asked for them and may see this post. Nobody but
+  // its author sees a draft, so nobody is told of one until it is posted.
+  if (post.visibility !== "draft") {
+    await afterResponse(() => notifyNewPost(post.id));
+  }
 
   return NextResponse.json({ id: post.id });
 }

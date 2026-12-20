@@ -4,6 +4,13 @@ import { useState, useEffect } from "react";
 import { TRANSLATION_CACHE_PREFIX } from "@/lib/translation-cache";
 import { useBrowserValue } from "@/lib/use-browser-value";
 
+/** A short, stable name for `text`: enough to tell one version of a text from the next. */
+function textVersion(text: string): string {
+  let hash = 5381;
+  for (let index = 0; index < text.length; index++) hash = (hash * 33 + text.charCodeAt(index)) | 0;
+  return (hash >>> 0).toString(36);
+}
+
 /**
  * Displays text translated to the user's preferred language.
  * Shows original text immediately, then swaps in translation.
@@ -29,7 +36,9 @@ export function TranslatedText({
   className?: string;
 }) {
   const needsTranslation = lang !== "en" && text.trim() !== "";
-  const cacheKey = `${TRANSLATION_CACHE_PREFIX}${lang}_${sourceType}_${sourceId}`;
+  // The text is part of the key: a draft can be changed, and the translation of what it
+  // said before must not be shown for what it says now.
+  const cacheKey = `${TRANSLATION_CACHE_PREFIX}${lang}_${sourceType}_${sourceId}_${textVersion(text)}`;
 
   // A translation this tab already has is shown once the page has hydrated. The cache is
   // sessionStorage, which ends with the tab: these are translations of what the person

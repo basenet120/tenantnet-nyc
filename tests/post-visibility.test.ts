@@ -48,7 +48,7 @@ async function buildingWithEveryViewer() {
 
   const byAuthor = { unitId: author.id, status: "reported", isPinned: true } as const;
   const publicPost = await createPost(section, { ...byAuthor, title: PUBLIC_TITLE });
-  const privatePost = await createPost(section, { ...byAuthor, title: PRIVATE_TITLE, visibility: "private" });
+  const privatePost = await createPost(section, { ...byAuthor, title: PRIVATE_TITLE, visibility: "admin_only" });
   const publicComment = await createComment(publicPost.id, { unitId: author.id });
   const privateComment = await createComment(privatePost.id, { unitId: author.id });
 

@@ -1,6 +1,10 @@
 import Link from "next/link";
 
-type SectionNavProps = { sections: { name: string; slug: string }[] };
+type SectionNavProps = {
+  sections: { name: string; slug: string; tenantOnly: boolean }[];
+  /** What a tenant-only section is marked with, in the viewer's language. */
+  tenantOnlyLabel: string;
+};
 
 const SECTION_ICONS: Record<string, string> = {
   maintenance: "\uD83D\uDD27",
@@ -10,7 +14,7 @@ const SECTION_ICONS: Record<string, string> = {
   safety: "\uD83D\uDD12",
 };
 
-export function SectionNav({ sections }: SectionNavProps) {
+export function SectionNav({ sections, tenantOnlyLabel }: SectionNavProps) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
       {sections.map((section) => (
@@ -25,6 +29,8 @@ export function SectionNav({ sections }: SectionNavProps) {
           <span className="font-display text-[0.75rem] tracking-[0.08em] uppercase text-offwhite group-hover:text-offwhite">
             {section.name}
           </span>
+          {/* Management cannot see this section: said on the way in, and again inside. */}
+          {section.tenantOnly && <span className="badge badge-sage">{tenantOnlyLabel}</span>}
         </Link>
       ))}
     </div>

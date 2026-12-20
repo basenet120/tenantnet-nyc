@@ -146,7 +146,7 @@ describe("a new post", () => {
     await createAdmin("mgmt_rep", building.id, { autoForwardPosts: true, autoForwardSections: [section.id] });
     await signInAsUnit(author);
 
-    await routes.createPost({ title: "Rent strike meeting", content: "Thursday, 7pm, in 3B.", sectionId: section.id, visibility: "private" });
+    await routes.createPost({ title: "Rent strike meeting", content: "Thursday, 7pm, in 3B.", sectionId: section.id, visibility: "admin_only" });
     await responseSent();
 
     // The neighbor has every notification on and both management reps forward everything.
@@ -278,7 +278,7 @@ describe("a comment", () => {
   it("by the tenant rep on a private post reaches the post's author, and only them", async () => {
     const { section, author, tenantRep, mgmtRep } = await world();
     await prisma.admin.update({ where: { id: mgmtRep.id }, data: { autoForwardPosts: true } });
-    const post = await createPost(section, { unitId: author.id, title: "Rent strike meeting", visibility: "private" });
+    const post = await createPost(section, { unitId: author.id, title: "Rent strike meeting", visibility: "admin_only" });
     await signInAsAdmin(tenantRep);
 
     await routes.createComment({ postId: post.id, content: "I will be there." });
@@ -337,7 +337,7 @@ describe.each([
   it("of a private post still reaches its author, from a system admin who has entered the building", async () => {
     const { building, section, author, mgmtRep } = await world();
     await prisma.admin.update({ where: { id: mgmtRep.id }, data: { autoForwardPosts: true } });
-    const post = await createPost(section, { unitId: author.id, status: "reported", visibility: "private" });
+    const post = await createPost(section, { unitId: author.id, status: "reported", visibility: "admin_only" });
     await signInAsAdmin(await createAdmin("system_admin", null), building.id);
 
     await changeStatus(post.id, "fixed");
@@ -419,7 +419,7 @@ describe("a management rep who turns forwarding on", () => {
     expect((await routes.saveSettings({ autoForwardPosts: true })).status).toBe(200);
     await signInAsUnit(author);
 
-    await routes.createPost({ title: "Rent strike meeting", content: "Thursday, 7pm.", sectionId: section.id, visibility: "private" });
+    await routes.createPost({ title: "Rent strike meeting", content: "Thursday, 7pm.", sectionId: section.id, visibility: "admin_only" });
     await responseSent();
     expect(emails()).toEqual([]);
 

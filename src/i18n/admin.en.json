@@ -33,7 +33,7 @@
   "units_rotate_w1": "Stop the QR code on the door from working: a new one has to be printed and put up",
   "units_rotate_w2": "Sign out everyone who is signed in as this unit",
   "units_rotate_w3": "Delete the tenant's account for this unit: name, email, phone, username, password and notification settings. They register again with the new code.",
-  "units_rotate_w4": "Keep the unit's posts and comments. Whoever registers the unit next will see them, private posts included.",
+  "units_rotate_w4": "Keep the unit's posts and comments. Whoever registers the unit next will see them: its drafts, its posts for the tenant rep only, and the posts other units shared with it included.",
   "units_cancel": "Cancel",
   "sections_title": "SECTIONS",
   "sections_loading": "Loading sections...",

@@ -117,7 +117,8 @@ async function postSubject(tx: Prisma.TransactionClient, session: AdminSession, 
   }
 
   // The rule itself says whether the rest of the building could open this post. When it
-  // says no (a private post today, whatever else it hides later), the details are restricted.
+  // says no (an admin-only post today, whatever else it hides later), the details are
+  // restricted. An admin cannot open a draft or a post to named units, so none is recorded.
   const anyOtherUnit = { type: "unit", unitId: ANOTHER_UNIT, buildingId: post.buildingId } as const;
   const openToTheBuilding = await tx.post.count({ where: { AND: [{ id: entry.postId }, postVisibilityWhere(anyOtherUnit)] } });
 

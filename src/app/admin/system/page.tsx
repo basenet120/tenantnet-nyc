@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { postVisibilityWhere } from "@/lib/post-filters";
 
 export default async function SystemDashboardPage() {
   const session = await getSession();
@@ -11,14 +12,18 @@ export default async function SystemDashboardPage() {
     redirect("/admin/login");
   }
 
+  // The counts cover every building, whichever one the session has entered, and go through
+  // the same rule as a list: a number would say that drafts and posts to named units exist.
+  const visiblePosts = postVisibilityWhere({ type: "admin", role: session.role, buildingId: null });
+
   const [buildingCount, totalPosts, pendingSignups, recentBuildings] = await Promise.all([
     prisma.building.count(),
-    prisma.post.count(),
+    prisma.post.count({ where: visiblePosts }),
     prisma.buildingSignup.count({ where: { status: "pending" } }),
     prisma.building.findMany({
       take: 5,
       orderBy: { createdAt: "desc" },
-      include: { _count: { select: { units: true, posts: true, admins: true } } },
+      include: { _count: { select: { units: true, posts: { where: visiblePosts }, admins: true } } },
     }),
   ]);
 

@@ -79,7 +79,7 @@ describe("GET /api/cron/weekly-digest", () => {
     const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
     await createPost(section, { unitId: unit.id, title: "Old news", createdAt: eightDaysAgo });
     const recent = await createPost(section, { unitId: unit.id, title: "Hallway light is out" });
-    await createPost(section, { unitId: unit.id, title: "Rent strike meeting", visibility: "private" });
+    await createPost(section, { unitId: unit.id, title: "Rent strike meeting", visibility: "admin_only" });
     const elsewhere = await createBuilding();
     await createPost(await createSection(elsewhere.id), { title: "In another building" });
 

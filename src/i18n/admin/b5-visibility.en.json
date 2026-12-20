@@ -1,1 +1,13 @@
-{}
+{
+  "sections_tenant_only_on": "Tenant-Only: ON",
+  "sections_tenant_only_off": "Tenant-Only: OFF",
+  "sections_tenant_only_label": "Tenant-only",
+  "sections_tenant_only_help": "A tenant-only section is hidden from the management rep: the section itself, every post and comment in it, and every count and email about them. Units, the tenant rep and a system admin use it like any other section.",
+  "sections_tenant_only_confirm_on": "Make “{section}” tenant-only? The management rep will no longer see this section or anything in it, their own comments there included. What they have already read or been emailed cannot be taken back.",
+  "sections_tenant_only_confirm_off": "Open “{section}” to the management rep? They will see the section and whatever is posted in it for the whole building from now on.",
+  "sections_tenant_only_enabled": "“{section}” is now tenant-only",
+  "sections_tenant_only_disabled": "“{section}” is now open to the management rep",
+  "sections_tenant_only_has_posts": "Tenants have posted in this section on the promise that management cannot read it, so it cannot be opened to management. Add a new section instead.",
+  "sections_tenant_only_failed": "Failed to change the section",
+  "mod_tenant_only": "tenant-only"
+}

@@ -145,13 +145,13 @@ export async function sendWelcomeEmail(
  * What an email about a new post holds: who posted, in which section, the title and a link.
  * Never the post's text: that is read on the site, by someone who has signed in.
  */
-function newPostHtml(heading: string, authorLabel: string, postTitle: string, sectionName: string, postUrl: string, note: string) {
+function newPostHtml(heading: string, authorLabel: string, postTitle: string, sectionName: string, postUrl: string, note: string, audience = "") {
   return wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
           ${heading}
         </h2>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
-          <strong style="color:#f5f0eb;">${esc(authorLabel)}</strong> posted in <strong style="color:#d4795f;">${esc(sectionName)}</strong>
+          <strong style="color:#f5f0eb;">${esc(authorLabel)}</strong> posted in <strong style="color:#d4795f;">${esc(sectionName)}</strong>${audience && `<br>${esc(audience)}`}
         </p>
         <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:16px;margin-bottom:24px;">
           <p style="margin:0;font-size:16px;font-weight:700;color:#f5f0eb;">${esc(postTitle)}</p>
@@ -162,15 +162,19 @@ function newPostHtml(heading: string, authorLabel: string, postTitle: string, se
       `);
 }
 
-/** A tenant's post, to the units that asked to hear of new posts. One email for each address in `to`. */
+/**
+ * A tenant's post, to the units that asked to hear of new posts. One email for each address
+ * in `to`. `toNamedUnits`: the post is for the units its author chose, and says so.
+ */
 export async function sendNewPostNotification(
   to: string[],
   authorLabel: string,
   postTitle: string,
   sectionName: string,
   postUrl: string,
+  toNamedUnits = false,
 ) {
-  const subject = `New post in ${sectionName}: ${postTitle}`;
+  const subject = toNamedUnits ? `New post for your unit in ${sectionName}: ${postTitle}` : `New post in ${sectionName}: ${postTitle}`;
   const html = newPostHtml(
     "New Post",
     authorLabel,
@@ -178,6 +182,7 @@ export async function sendNewPostNotification(
     sectionName,
     postUrl,
     manageNote("You receive this because new-post emails are on for your unit.", "/settings"),
+    toNamedUnits ? "Only your unit and the other units its author chose can read this post." : "",
   );
   return deliver("new-post notification", to.map((address) => ({ to: address, subject, html })));
 }
@@ -285,7 +290,7 @@ export async function sendMgmtRepInvite(
           <p style="margin:8px 0 0;font-size:12px;color:#a8a29e;">Please change this after your first login.</p>
         </div>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
-          As a management rep, you can view the building's public posts and comment on them, helping maintain open communication with tenants.
+          As a management rep, you can read the posts that are open to management and comment on them, helping maintain open communication with tenants.
         </p>
         <a href="${esc(`${getSiteUrl()}/admin/login`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
           Sign In
