@@ -34,7 +34,7 @@ export type PostInput = {
   title: string;
   content: string;
   language: string;
-  section: { id: string; hasIssueTracking: boolean };
+  section: { id: string; hasIssueTracking: boolean; mutualAid: boolean };
   visibility: PostVisibility;
   /** The units named, each once and never the author's own. Empty unless the level is "units". */
   recipientUnitIds: string[];
@@ -111,7 +111,7 @@ export async function readPostInput(session: Session, buildingId: string, body: 
   // A section of another building, and one this caller is not shown, are not found.
   const section = await prisma.section.findFirst({
     where: { AND: [{ id: sectionId, buildingId }, sectionVisibilityWhere(session)] },
-    select: { id: true, hasIssueTracking: true },
+    select: { id: true, hasIssueTracking: true, mutualAid: true },
   });
   if (!section) {
     return refuse("Section not found", 404);
@@ -134,13 +134,15 @@ export async function readPostInput(session: Session, buildingId: string, body: 
  * The columns of a post as `input` has them, with the English version of a post written in
  * another language. A status is the issue tracker's, and the tracker is kept by the admins:
  * a unit's post has one where an admin can open it. A draft has none until it is posted,
- * and a post to named units never has one, because nobody could ever acknowledge it.
+ * and a post to named units never has one, because nobody could ever acknowledge it. A
+ * post in a mutual-aid section never has one either: an offer or a request between
+ * neighbours is not an issue for anyone to acknowledge or fix.
  */
 export async function postColumns(session: Session, input: PostInput) {
   const title = await getEnglishContent(input.title, input.language);
   const body = await getEnglishContent(input.content, input.language);
   const tracked = input.visibility === "building" || input.visibility === "admin_only";
-  const isIssue = tracked && session.type === "unit" && input.section.hasIssueTracking;
+  const isIssue = tracked && session.type === "unit" && input.section.hasIssueTracking && !input.section.mutualAid;
   return {
     title: title.original,
     titleEn: input.language !== "en" ? title.english : null,

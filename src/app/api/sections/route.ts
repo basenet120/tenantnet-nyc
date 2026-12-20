@@ -19,7 +19,8 @@ export async function GET() {
   }
 
   // Through the rule for sections: a management rep is not given a tenant-only section, so
-  // `tenantOnly` is false on every section it is.
+  // `tenantOnly` is false on every section it is, and so is `mutualAid`: a mutual-aid
+  // section is always tenant-only.
   const sections = await prisma.section.findMany({
     where: sectionVisibilityWhere(session),
     orderBy: { sortOrder: "asc" },
@@ -29,6 +30,7 @@ export async function GET() {
       slug: true,
       hasIssueTracking: true,
       tenantOnly: true,
+      mutualAid: true,
     },
   });
 

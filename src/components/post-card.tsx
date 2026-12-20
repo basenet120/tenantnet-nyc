@@ -4,6 +4,7 @@ import Link from "next/link";
 import { StatusBadge } from "./status-badge";
 import { TranslatedText } from "./translated-text";
 import { useI18n } from "./i18n-provider";
+import styles from "./mutual-aid.module.css";
 
 type PostCardProps = {
   id: string;
@@ -16,6 +17,8 @@ type PostCardProps = {
   visibility?: string;
   /** True for a post in a tenant-only section, where the section is not said otherwise. */
   tenantOnly?: boolean;
+  /** True for a post in a mutual-aid section: shown in sage, and never with a status. */
+  mutualAid?: boolean;
   createdAt: Date | string;
   commentCount: number;
   imageCount: number;
@@ -35,6 +38,7 @@ export function PostCard({
   isPinned,
   visibility,
   tenantOnly = false,
+  mutualAid = false,
   createdAt,
   commentCount,
   imageCount,
@@ -53,7 +57,7 @@ export function PostCard({
       <div
         className={`card relative p-5 transition-all duration-150 hover:border-l-terracotta hover:border-l-4 ${
           isPinned ? "border-l-4 border-l-amber" : ""
-        }`}
+        } ${mutualAid ? styles.post : ""}`}
       >
         {/* Top row: section label + status badge */}
         <div className="flex items-start justify-between gap-3 mb-2">
@@ -70,7 +74,8 @@ export function PostCard({
                 {t(`level_${visibility}`)}
               </span>
             )}
-            {status && <StatusBadge status={status} />}
+            {/* An offer or a request is not an issue: where a status would be, its kind. */}
+            {mutualAid ? <span className="badge badge-sage">{t("mutual_aid_badge")}</span> : status && <StatusBadge status={status} />}
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 type SectionNavProps = {
-  sections: { name: string; slug: string; tenantOnly: boolean }[];
+  sections: { name: string; slug: string; tenantOnly: boolean; mutualAid?: boolean }[];
   /** What a tenant-only section is marked with, in the viewer's language. */
   tenantOnlyLabel: string;
 };
@@ -14,6 +14,12 @@ const SECTION_ICONS: Record<string, string> = {
   safety: "\uD83D\uDD12",
 };
 
+const MUTUAL_AID_ICON = "\uD83E\uDD1D";
+
+// A mutual-aid section is told apart on the way in: sage where the others are terracotta.
+const TILE = "border-border hover:bg-terracotta hover:border-terracotta";
+const MUTUAL_AID_TILE = "border-sage-dark hover:bg-sage-dark hover:border-sage";
+
 export function SectionNav({ sections, tenantOnlyLabel }: SectionNavProps) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
@@ -21,10 +27,12 @@ export function SectionNav({ sections, tenantOnlyLabel }: SectionNavProps) {
         <Link
           key={section.slug}
           href={`/section/${section.slug}`}
-          className="flex flex-col items-center gap-2 border-2 border-border rounded-lg px-4 py-4 text-center no-underline transition-all duration-150 hover:bg-terracotta hover:border-terracotta hover:text-offwhite hover:-translate-y-0.5 hover:shadow-lg group"
+          className={`flex flex-col items-center gap-2 border-2 rounded-lg px-4 py-4 text-center no-underline transition-all duration-150 hover:text-offwhite hover:-translate-y-0.5 hover:shadow-lg group ${
+            section.mutualAid ? MUTUAL_AID_TILE : TILE
+          }`}
         >
           <span className="text-2xl" aria-hidden="true">
-            {SECTION_ICONS[section.slug] || "\uD83D\uDCCC"}
+            {section.mutualAid ? MUTUAL_AID_ICON : SECTION_ICONS[section.slug] || "\uD83D\uDCCC"}
           </span>
           <span className="font-display text-[0.75rem] tracking-[0.08em] uppercase text-offwhite group-hover:text-offwhite">
             {section.name}

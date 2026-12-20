@@ -44,7 +44,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
     prisma.section.findMany({
       where: { AND: [{ buildingId }, sectionVisibilityWhere(session)] },
       orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true, slug: true, tenantOnly: true },
+      select: { id: true, name: true, slug: true, tenantOnly: true, mutualAid: true },
     }),
     // The units a post can name: every other unit of the building, by its label, which is
     // on every post that unit writes. Nothing else of a unit is read, and a unit nobody has
@@ -64,7 +64,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
 
   return (
     <NewPostForm
-      sections={sections.map(({ id, name, tenantOnly }) => ({ id, name, tenantOnly }))}
+      sections={sections.map(({ id, name, tenantOnly, mutualAid }) => ({ id, name, tenantOnly, mutualAid }))}
       units={units}
       levels={levels}
       draft={draft}

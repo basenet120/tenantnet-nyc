@@ -77,7 +77,7 @@ type Scene = Awaited<ReturnType<typeof scene>>;
 type Viewer = keyof Scene["signInAs"];
 
 const save = (body: unknown) => saveListing(apiRequest("/api/skills", { method: "PUT", body }));
-const deleteOwn = () => deleteOwnListing(apiRequest("/api/skills", { method: "DELETE" }));
+const deleteOwn = () => deleteOwnListing();
 const remove = (id: string) => removeListing(apiRequest(`/api/admin/skills/${id}`, { method: "DELETE" }), { params: Promise.resolve({ id }) });
 const rotate = (id: string) => rotateQrCode(apiRequest(`/api/admin/units/${id}/rotate`, { method: "POST" }), { params: Promise.resolve({ id }) });
 const listingOf = (unitId: string) => prisma.skillListing.findUnique({ where: { unitId } });
@@ -214,7 +214,8 @@ describe("PUT /api/skills", () => {
     const response = await save({ skills: ["plumbing", "plumbing", "electrical"], note: "" });
 
     expect(response.status).toBe(200);
-    expect(await listingOf(w.unit.id)).toMatchObject({ id: w.listings.own.id, skills: ["plumbing", "electrical"], note: "" });
+    // Each skill once, in the order of the list.
+    expect(await listingOf(w.unit.id)).toMatchObject({ id: w.listings.own.id, skills: ["electrical", "plumbing"], note: "" });
     expect(rowsChanged(before, await everyRow()).map(({ table, change, row }) => [table, change, row.id])).toEqual([["skill_listings", "changed", w.listings.own.id]]);
   });
 

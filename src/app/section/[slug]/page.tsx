@@ -2,6 +2,8 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { MutualAidLinks, RESOURCES_PATH, SKILLS_PATH } from "@/components/mutual-aid-links";
+import styles from "@/components/mutual-aid.module.css";
 import { PostCard } from "@/components/post-card";
 import { TenantOnlyNotice } from "@/components/tenant-only-notice";
 import { PostStatus } from "@/generated/prisma/client";
@@ -63,8 +65,9 @@ export default async function SectionFeedPage({
     notFound();
   }
 
+  // A mutual-aid section has no status workflow: no filter, whatever the address asks for.
   const statusFilter =
-    status && status !== "all" && Object.values(PostStatus).includes(status as PostStatus)
+    !section.mutualAid && status && status !== "all" && Object.values(PostStatus).includes(status as PostStatus)
       ? (status as PostStatus)
       : undefined;
 
@@ -87,7 +90,7 @@ export default async function SectionFeedPage({
   return (
     <div className="min-h-dvh">
       {/* Header */}
-      <header className="border-b-2 border-[var(--color-border)] px-5 sm:px-6 py-5">
+      <header className={`border-b-2 px-5 sm:px-6 py-5 ${section.mutualAid ? "border-sage" : "border-[var(--color-border)]"}`}>
         <div className="container-narrow flex items-center gap-4">
           <Link
             href="/dashboard"
@@ -115,17 +118,34 @@ export default async function SectionFeedPage({
               {roleBadgeLabel(session, t)}
             </p>
           </div>
+          {section.mutualAid && <span className="badge badge-sage">{t("mutual_aid_badge")}</span>}
         </div>
       </header>
 
       <main className="container-narrow py-8">
+        {/* What a mutual-aid section is for, and the ways to the directory and the list. A
+            management rep never gets this far: the section is tenant-only. */}
+        {section.mutualAid && (
+          <div className={`${styles.band} mb-8`}>
+            <p className="text-sm text-offwhite">{t("mutual_aid_intro")}</p>
+            <MutualAidLinks
+              className="mt-5"
+              label={t("mutual_aid_more_label")}
+              ways={[
+                { href: SKILLS_PATH, title: t("skills_title"), description: t("skills_link_desc") },
+                { href: RESOURCES_PATH, title: t("resources_title"), description: t("resources_link_desc") },
+              ]}
+            />
+          </div>
+        )}
+
         {/* Who cannot read this section, and what that does not protect against. */}
         {section.tenantOnly && (
           <TenantOnlyNotice className="mb-8" badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
         )}
 
         {/* Status filter pills */}
-        {section.hasIssueTracking && (
+        {section.hasIssueTracking && !section.mutualAid && (
           <div className="flex flex-wrap gap-2 pb-6">
             {STATUS_OPTIONS.map((option) => {
               const isActive =
@@ -157,9 +177,9 @@ export default async function SectionFeedPage({
         {!(isAdmin && session.role === "mgmt_rep") && (
           <Link
             href={`/new-post?section=${slug}`}
-            className="btn btn-primary w-full mb-8 no-underline"
+            className={`btn w-full mb-8 no-underline ${section.mutualAid ? styles.button : "btn-primary"}`}
           >
-            {t("section_new_post")}
+            {section.mutualAid ? t("mutual_aid_new_post") : t("section_new_post")}
           </Link>
         )}
 
@@ -168,7 +188,7 @@ export default async function SectionFeedPage({
           {posts.length === 0 ? (
             <div className="text-center py-16">
               <p className="text-[var(--color-text-secondary)] text-sm">
-                {t("section_no_posts")}
+                {section.mutualAid ? t("mutual_aid_no_posts") : t("section_no_posts")}
               </p>
             </div>
           ) : (
@@ -182,7 +202,8 @@ export default async function SectionFeedPage({
                 bodyEn={post.bodyEn}
                 authorLabel={authorLabel(post, t)}
                 sectionName={post.section.name}
-                status={post.status ?? null}
+                status={section.mutualAid ? null : (post.status ?? null)}
+                mutualAid={section.mutualAid}
                 isPinned={post.isPinned}
                 visibility={post.visibility}
                 createdAt={post.createdAt}
