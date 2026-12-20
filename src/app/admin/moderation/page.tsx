@@ -13,6 +13,7 @@ type Section = {
   name: string;
   slug: string;
   hasIssueTracking: boolean;
+  tenantOnly: boolean;
 };
 
 type Post = {
@@ -204,7 +205,7 @@ export default function ModerationPage() {
               <option value="">{t("mod_bulletin_select")}</option>
               {sections.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}
+                  {s.tenantOnly ? `${s.name} (${t("mod_tenant_only")})` : s.name}
                 </option>
               ))}
             </select>
@@ -248,6 +249,7 @@ export default function ModerationPage() {
                     <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
                       {postAuthorLabel(post)} {t("mod_in")}{" "}
                       <span className="text-terracotta-light">{post.section.name}</span>
+                      {post.section.tenantOnly && <span className="badge badge-sage ms-2">{t("mod_tenant_only")}</span>}
                       {" "}&middot;{" "}
                       {new Date(post.createdAt).toLocaleDateString()}
                     </p>

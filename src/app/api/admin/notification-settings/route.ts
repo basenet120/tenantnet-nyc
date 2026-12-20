@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { sectionVisibilityWhere } from "@/lib/post-filters";
 
 /**
  * An admin's own email settings: whether new posts are forwarded, from which sections
@@ -48,7 +49,10 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "autoForwardSections must be a list of section ids" }, { status: 400 });
     }
     const ids = [...new Set(autoForwardSections as string[])];
-    const found = await prisma.section.count({ where: { id: { in: ids }, buildingId: admin.buildingId } });
+    // Through the rule for sections: a section this admin is not shown is answered like one
+    // that does not exist.
+    const visible = sectionVisibilityWhere({ type: "admin", role: session.role, buildingId: admin.buildingId });
+    const found = await prisma.section.count({ where: { AND: [{ id: { in: ids } }, visible] } });
     if (found !== ids.length) {
       return NextResponse.json({ error: "Section not found" }, { status: 400 });
     }

@@ -20,10 +20,14 @@ export default async function BuildingDetailPage({
 
   const { buildingId } = await params;
 
+  // The system admin's view of this building, whichever building the session has entered.
+  // The count of posts goes through it like the list: both leave out what no admin opens.
+  const visiblePosts = postVisibilityWhere({ type: "admin", role: session.role, buildingId });
+
   const building = await prisma.building.findUnique({
     where: { id: buildingId },
     include: {
-      _count: { select: { units: true, posts: true, admins: true, sections: true } },
+      _count: { select: { units: true, posts: { where: visiblePosts }, admins: true, sections: true } },
       admins: { select: { id: true, email: true, name: true, role: true, createdAt: true } },
       records: { orderBy: { createdAt: "asc" } },
     },
@@ -33,8 +37,7 @@ export default async function BuildingDetailPage({
 
   const [recentPosts, pendingSignups] = await Promise.all([
     prisma.post.findMany({
-      // The system admin's view of this building, whichever building the session has entered.
-      where: postVisibilityWhere({ type: "admin", role: session.role, buildingId }),
+      where: visiblePosts,
       take: 10,
       orderBy: { createdAt: "desc" },
       include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } } },

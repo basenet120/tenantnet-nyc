@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { postVisibilityWhere } from "@/lib/post-filters";
 
 export default async function BuildingsListPage() {
   const session = await getSession();
@@ -11,11 +12,14 @@ export default async function BuildingsListPage() {
     redirect("/admin/login");
   }
 
+  // Each building's posts are counted through the rule a list of them would go through.
+  const visiblePosts = postVisibilityWhere({ type: "admin", role: session.role, buildingId: null });
+
   const [buildings, pendingSignups] = await Promise.all([
     prisma.building.findMany({
       orderBy: { createdAt: "desc" },
       include: {
-        _count: { select: { units: true, posts: true, admins: true } },
+        _count: { select: { units: true, posts: { where: visiblePosts }, admins: true } },
       },
     }),
     prisma.buildingSignup.count({ where: { status: "pending" } }),

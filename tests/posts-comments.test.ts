@@ -96,7 +96,7 @@ describe("POST /api/posts", () => {
       title: "Leak",
       body: "Under the sink.",
       unitId: unit.id,
-      visibility: "public",
+      visibility: "building",
       language: "en",
       images: [{ url: UPLOADED }],
     });
@@ -158,7 +158,7 @@ describe("POST /api/posts", () => {
     ["a section id that is not text", { sectionId: { id: "x" } }],
     ["a language the site does not have", { language: "xx" }],
     ["a language that is the name of an object method", { language: "constructor" }],
-    ["a visibility other than public or private", { visibility: "Private" }],
+    ["a visibility that is not one of the four levels", { visibility: "Admin_only" }],
   ])("refuses %s", async (_, change) => {
     const { section } = await tenant();
 
@@ -174,15 +174,15 @@ describe("POST /api/posts", () => {
     expect((await createPostRoute(malformed("/api/posts"))).status).toBe(400);
   });
 
-  it("keeps a supported language and a private visibility", async () => {
+  it("keeps a supported language and an admin-only visibility", async () => {
     const { section } = await tenant();
 
     const response = await createPostRoute(
-      postRequest({ title: "Gotera", sectionId: section.id, content: "Debajo del fregadero.", language: "es", visibility: "private" }),
+      postRequest({ title: "Gotera", sectionId: section.id, content: "Debajo del fregadero.", language: "es", visibility: "admin_only" }),
     );
 
     const { id } = await response.json();
-    expect(await prisma.post.findUnique({ where: { id } })).toMatchObject({ language: "es", visibility: "private", title: "Gotera" });
+    expect(await prisma.post.findUnique({ where: { id } })).toMatchObject({ language: "es", visibility: "admin_only", title: "Gotera" });
   });
 
   it("is refused for a management rep, who reads and comments but does not post", async () => {

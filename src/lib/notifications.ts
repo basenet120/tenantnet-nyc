@@ -14,8 +14,9 @@ import { getSiteUrl } from "./site-url";
 // Who is emailed when something happens to a post. Three rules hold for every email here:
 //
 // - Each recipient is put to canViewPost(): nobody is told of a post, not even that it
-//   exists, unless they could open it on the site. A private post therefore reaches its
-//   author and the tenant rep, and never another unit or a management rep.
+//   exists, unless they could open it on the site. An admin-only post therefore reaches its
+//   author and the tenant rep, a post to named units reaches those units and no admin, and
+//   neither ever reaches another unit or a management rep. A draft reaches nobody.
 // - Nobody is emailed about what they did themselves, at any account: a tenant rep who lives
 //   in the building has a unit and an admin account under one address.
 // - An email carries the post's title and a link, never the text of a post or a comment.
@@ -109,6 +110,7 @@ export async function notifyNewPost(postId: string): Promise<void> {
         buildingId: true,
         sectionId: true,
         adminId: true,
+        visibility: true,
         section: { select: { name: true } },
         unit: { select: { label: true, email: true } },
         admin: { select: { role: true, email: true } },
@@ -120,8 +122,9 @@ export async function notifyNewPost(postId: string): Promise<void> {
     const author = post.unit?.email ?? post.admin?.email;
     const isBulletin = post.adminId !== null;
     const units = await unitAddresses(post, isBulletin ? "notifyBulletins" : "notifyNewPosts", {}, [author]);
-    const send = isBulletin ? sendBulletinNotification : sendNewPostNotification;
-    await send(units, authorLabel(post), post.title, post.section.name, url);
+    if (isBulletin) await sendBulletinNotification(units, authorLabel(post), post.title, post.section.name, url);
+    // A unit named on a post is told that it was: the post is not one the whole building reads.
+    else await sendNewPostNotification(units, authorLabel(post), post.title, post.section.name, url, post.visibility === "units");
     // Not to an address that has just been told as a unit.
     const admins = await forwardAddresses(post, [author, ...units]);
     await sendPostForwardEmail(admins, post.title, post.section.name, url);

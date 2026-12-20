@@ -38,7 +38,7 @@ async function buildingWithPosts() {
     unitId: author.id,
     title: "Rent strike meeting",
     body: "Thursday at seven, apartment 1A.",
-    visibility: "private",
+    visibility: "admin_only",
   });
   const publicComment = await createComment(publicPost.id, { unitId: author.id, body: "Still out today." });
   const privateComment = await createComment(privatePost.id, { unitId: author.id, body: "Bring your lease." });

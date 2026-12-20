@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
+import { sectionVisibilityWhere } from "@/lib/post-filters";
 
 export async function GET() {
   const session = await getSession();
@@ -12,20 +13,22 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const buildingId = sessionBuildingId(session);
-  if (!buildingId) {
+  if (!sessionBuildingId(session)) {
     // e.g. a platform system_admin with no building context — nothing to scope to here.
     return NextResponse.json([]);
   }
 
+  // Through the rule for sections: a management rep is not given a tenant-only section, so
+  // `tenantOnly` is false on every section it is.
   const sections = await prisma.section.findMany({
-    where: { buildingId },
+    where: sectionVisibilityWhere(session),
     orderBy: { sortOrder: "asc" },
     select: {
       id: true,
       name: true,
       slug: true,
       hasIssueTracking: true,
+      tenantOnly: true,
     },
   });
 
