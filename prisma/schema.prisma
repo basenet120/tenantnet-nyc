@@ -105,6 +105,8 @@ model Building {
   records  BuildingRecord[]
   reports  Report[]
   reportThreads ReportThread[]
+  skillListings  SkillListing[]
+  localResources LocalResource[]
 
   @@map("buildings")
 }
@@ -175,6 +177,7 @@ model Unit {
   passwordResetTokens PasswordResetToken[]
   reports  Report[]
   postsNamedIn PostRecipient[]
+  skillListing SkillListing?
 
   @@unique([buildingId, label])
   @@map("units")
@@ -247,6 +250,11 @@ model Section {
   // management rep is never shown it or told that it exists: sectionVisibilityWhere() and
   // postVisibilityWhere() in src/lib/post-filters.ts.
   tenantOnly       Boolean @default(false) @map("tenant_only")
+  // True: a mutual-aid section, where neighbours offer and ask for help. Its posts never
+  // get a status, and it is always tenant-only and never issue-tracking: the database
+  // refuses anything else (CHECK "sections_mutual_aid_kind", which Prisma cannot express
+  // here and which exists only in the migration SQL).
+  mutualAid        Boolean @default(false) @map("mutual_aid")
 
   building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   posts    Post[]
@@ -510,6 +518,52 @@ model VaultDocument {
 
   @@index([buildingId, unitId])
   @@map("vault_documents")
+}
+
+// ─── Mutual aid ──────────────────────────────────────────
+
+// What a household says it can help its neighbours with: the skills directory. A unit has
+// no row until it adds one, and at most one. It belongs to a household, not to an
+// apartment: ownerSince is the unit's qr_token_created_at when the row was last saved, a
+// rotated door code changes that column, and the row is nobody's from then on. Who is shown
+// a row is in src/lib/mutual-aid.ts and nowhere else.
+model SkillListing {
+  id         String   @id @default(uuid())
+  buildingId String   @map("building_id")
+  unitId     String   @unique @map("unit_id")
+  ownerSince DateTime @map("owner_since")
+  // Codes from SKILLS in src/lib/mutual-aid-limits.ts, worded by the strings "skill_<code>".
+  skills     String[]
+  // As the household typed it. Never in an audit entry, an email or a log line.
+  note       String   @default("")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unit     Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([buildingId])
+  @@map("skill_listings")
+}
+
+// A business or a service near a building that its tenants recommend to each other, kept
+// by the tenant rep. Never a person: the form says so. Read by the tenant side of the
+// building only (src/lib/mutual-aid.ts).
+model LocalResource {
+  id          String   @id @default(uuid())
+  buildingId  String   @map("building_id")
+  name        String
+  description String   @default("")
+  phone       String?
+  address     String?
+  // An http or https address, as new URL() wrote it. Nothing else is stored here.
+  url         String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@index([buildingId])
+  @@map("local_resources")
 }
 
 model Translation {
