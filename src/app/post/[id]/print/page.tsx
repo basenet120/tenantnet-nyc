@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PrintRecord } from "@/components/print-record";
-import type { Prisma } from "@/generated/prisma/client";
+import type { AdminRole, Prisma } from "@/generated/prisma/client";
 import { auditWording, newYorkTime, readPostHistory } from "@/lib/audit-log";
 import { getSession, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 import { postVisibilityWhere } from "@/lib/post-filters";
-import { roleText } from "@/lib/report-wording";
 import { getSiteUrl } from "@/lib/site-url";
 import { uploadedImageUrl } from "@/lib/uploads";
 
@@ -18,9 +17,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("print_post_heading") };
 }
 
-/** Who wrote a post or a comment: a unit by its label, an admin by its role. Never a person. */
-function authorText(by: { unit: { label: string } | null; admin: { role: string } | null }, t: Translate): string {
-  if (by.admin) return roleText(by.admin.role, t);
+/** Who wrote a post or a comment: a unit by its label, an admin by its role, worded as the admin log words it. Never a person. */
+function authorText(by: { unit: { label: string } | null; admin: { role: AdminRole } | null }, t: Translate): string {
+  if (by.admin) return t(`audit_value_${by.admin.role}`);
   return by.unit ? `${t("common_unit")} ${by.unit.label}` : t("post_unknown_author");
 }
 
@@ -136,14 +135,14 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
       back={{ href: `/post/${post.id}`, label: t("print_back_post") }}
       address={{ label: t("print_address_post"), url: `${getSiteUrl()}/post/${post.id}` }}
       printed={newYorkTime(new Date(), lang)}
-      printedBy={session.type === "unit" ? t("print_by_unit") : roleText(session.role, t)}
+      printedBy={session.type === "unit" ? t("print_by_unit") : t(`audit_value_${session.role}`)}
     >
       <h2 className="print-record-title" dir="auto">
         {post.title}
       </h2>
       <dl className="print-record-fields">
         <dt>{t("print_section")}</dt>
-        <dd>{post.section.name}</dd>
+        <dd dir="auto">{post.section.name}</dd>
         <dt>{t("print_author")}</dt>
         <dd>{author}</dd>
         <dt>{t("print_created")}</dt>

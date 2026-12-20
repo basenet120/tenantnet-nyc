@@ -62,9 +62,15 @@ export function PrintRecord({
           <h1>{heading}</h1>
           {building && (
             <p className="print-record-building">
-              <strong>{building.name}</strong>
-              <br />
-              {buildingAddress(building)}
+              {/* Many buildings are named by their street address: once is enough. */}
+              {building.name !== building.address && (
+                <>
+                  <strong dir="auto">{building.name}</strong>
+                  <br />
+                </>
+              )}
+              {/* Its own direction: in a right-to-left page the house number would land at the end. */}
+              <bdi>{buildingAddress(building)}</bdi>
             </p>
           )}
           <p className="print-record-note">{about}</p>

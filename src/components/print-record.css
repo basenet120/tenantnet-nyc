@@ -216,7 +216,8 @@
   /* A heading stays with what it heads. */
   .print-record h1,
   .print-record h2,
-  .print-record h3 {
+  .print-record h3,
+  .print-record h2 + .print-record-note {
     break-after: avoid;
   }
 
@@ -228,9 +229,9 @@
     break-inside: avoid;
   }
 
-  /* A photo fits the page it is on, with its caption under it. */
+  /* Two photos to a page, each with its caption under it. */
   .print-record-photo img {
-    max-height: 19cm;
+    max-height: 10cm;
   }
 
   .print-record p {

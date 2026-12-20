@@ -287,7 +287,7 @@ describe("the print of a post", () => {
 
     const text = pageText(await postPrint(f.post.id));
 
-    expect(inOrder(text, "Unit 4C", "Same in 4C", "Tenant Rep", "I called the super", "Mgmt Rep", "A plumber is booked")).toBe(true);
+    expect(inOrder(text, "Unit 4C", "Same in 4C", "Tenant rep", "I called the super", "Management rep", "A plumber is booked")).toBe(true);
     expect(text).toContain("Nov 3, 2026, 10:05 AM EST");
   });
 
@@ -353,7 +353,7 @@ describe("the print of a post", () => {
     const f = await oneBuilding();
     await signInAsAdmin(f.tenantRep);
 
-    expect(frame(await postPrint(f.post.id)).printedBy).toBe("Tenant Rep");
+    expect(frame(await postPrint(f.post.id)).printedBy).toBe("Tenant rep");
   });
 });
 
