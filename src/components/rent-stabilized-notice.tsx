@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n-provider";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
@@ -11,6 +11,7 @@ export function RentStabilizedNotice({ buildingType }: { buildingType: string })
   const { t, lang } = useI18n();
   const [visible, setVisible] = useState(false);
   const [stabData, setStabData] = useState<any>(null);
+  const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (buildingType !== "rent_stabilized") return;
@@ -41,12 +42,13 @@ export function RentStabilizedNotice({ buildingType }: { buildingType: string })
 
   return (
     <Dialog open={visible} onOpenChange={(o) => { if (!o) dismiss(); }}>
-      <DialogContent className="w-full max-w-lg border-2 border-[var(--color-terracotta)] bg-[var(--color-charcoal)] p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
+      {/* Opens at its title. Its first link is halfway down, and would scroll it there. */}
+      <DialogContent initialFocus={title} className="w-full max-w-lg border-2 border-[var(--color-terracotta)] bg-[var(--color-charcoal)] p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
         <div className="mb-4">
           <p className="font-display text-xs uppercase tracking-[0.15em] text-terracotta mb-1">
             {t("rs_did_you_know")}
           </p>
-          <DialogTitle className="font-display text-xl sm:text-2xl uppercase tracking-tight text-offwhite leading-tight">
+          <DialogTitle ref={title} tabIndex={-1} className="font-display text-xl sm:text-2xl uppercase tracking-tight text-offwhite leading-tight outline-none">
             {t("rs_title")}
           </DialogTitle>
           <DialogDescription className="sr-only">{t("rs_intro")}</DialogDescription>
@@ -91,14 +93,14 @@ export function RentStabilizedNotice({ buildingType }: { buildingType: string })
                     href="https://hcr.ny.gov/rent-stabilization-information"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-terracotta-light hover:text-terracotta-text"
+                    className="underline text-terracotta-light"
                   >
                     hcr.ny.gov
                   </a>.
                   {" "}{t("rs_step_1_email")}{" "}
                   <a
                     href="mailto:RentAdmin@hcr.ny.gov"
-                    className="text-terracotta-light hover:text-terracotta-text"
+                    className="underline text-terracotta-light"
                   >
                     RentAdmin@hcr.ny.gov
                   </a>{" "}
@@ -133,7 +135,7 @@ export function RentStabilizedNotice({ buildingType }: { buildingType: string })
               href="https://www.lawhelpny.org"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-terracotta-light hover:text-terracotta-text"
+              className="underline text-terracotta-light"
             >
               LawHelpNY.org
             </a>{" "}

@@ -172,6 +172,8 @@ export default async function SectionFeedPage({
                       : `/section/${slug}?status=${option}`
                   }
                   aria-current={isActive ? "true" : undefined}
+                  // The site's link colour is in no layer, and would win over a class.
+                  style={isActive ? { color: "var(--color-offwhite)" } : undefined}
                   className={`px-4 py-2 text-xs font-display uppercase tracking-[0.08em] border-2 whitespace-nowrap no-underline transition-colors ${
                     isActive
                       ? "bg-terracotta-fill border-terracotta text-offwhite"

@@ -178,7 +178,7 @@ export function VaultDocuments({
                 <select
                   aria-label={`${t("vault_audience_label")}: ${document.title}`}
                   // The site's own rule makes every select as wide as its row.
-                  style={{ width: "auto" }}
+                  style={{ width: "auto", maxWidth: "100%" }}
                   value={document.audience}
                   disabled={busy === document.id}
                   onChange={(event) => shareWith(document.id, event.target.value as Audience)}

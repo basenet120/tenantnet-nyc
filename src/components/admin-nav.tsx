@@ -54,7 +54,7 @@ export default function AdminNav({
   return (
     <div>
       {isSystemAdminInBuilding && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2 bg-[var(--color-terracotta)]/10 border-2 border-[var(--color-terracotta)]/30 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 bg-[var(--color-terracotta)]/10 border-2 border-[var(--color-terracotta)]/30 mb-3">
           <p className="text-xs text-[var(--color-terracotta-light)]">
             <span className="font-display uppercase tracking-wider">{t("role_system_admin")}</span>
             {" "}{t("system_viewing")}{" "}

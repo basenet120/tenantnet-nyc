@@ -187,7 +187,7 @@ export default function AdminUnitsPage() {
         <span className="text-[0.625rem] font-display uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
           {t("units_density")}
         </span>
-        <div role="group" aria-label={t("units_density")} className="flex border-2 border-[var(--color-border)]">
+        <div role="group" aria-label={t("units_density")} className="flex flex-wrap border-2 border-[var(--color-border)]">
           {(["compact", "comfortable", "expanded"] as Density[]).map((d, i) => (
             <button
               key={d}

@@ -264,7 +264,7 @@ export default function ModerationPage() {
                   </Link>
 
                   {/* Actions */}
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => togglePin(post)}
                       aria-label={`${post.isPinned ? t("mod_unpin") : t("mod_pin")}: ${post.title}`}

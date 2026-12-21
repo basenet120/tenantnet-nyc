@@ -58,13 +58,14 @@ export function CommentForm({ postId }: { postId: string }) {
           onChange={(e) => setContent(e.target.value)}
           placeholder={t("comment_placeholder")}
           rows={3}
+          required
           className="w-full border-2 border-border bg-charcoal-light text-offwhite placeholder-[var(--color-text-secondary)] px-3 py-3 text-sm transition-colors"
         />
       </div>
       <ImageUpload maxImages={3} onImagesChange={setImageUrls} />
       <button
         type="submit"
-        disabled={!content.trim() || submitting}
+        disabled={submitting}
         className="btn btn-primary font-display text-[0.8125rem] tracking-[0.08em] uppercase disabled:opacity-40 disabled:cursor-not-allowed transition-all"
       >
         {submitting ? t("comment_posting") : t("comment_post")}

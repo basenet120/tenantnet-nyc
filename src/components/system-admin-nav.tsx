@@ -55,7 +55,7 @@ export default function SystemAdminNav({
           )}
         </Link>
       ))}
-      <div className="ms-auto flex items-center gap-2 py-1.5 pe-2">
+      <div className="ms-auto flex flex-wrap items-center gap-2 py-1.5 pe-2">
         <BuildingSwitcher />
         <Link
           href="/admin/onboard"

@@ -19,8 +19,8 @@ const readPage = cache(readPublicPage);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await readPage((await params).slug);
-  if (!page) return {};
   const { t } = await getAppStrings();
+  if (!page) return { title: t("not_found_title") };
   // The preview another site shows of a link (openGraph) stays the site's own: it is kept
   // there after the page is closed. For the same reason search engines are asked not to
   // list the page or keep a copy.

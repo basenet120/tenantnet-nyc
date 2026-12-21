@@ -142,7 +142,6 @@ export default async function Home() {
             <div className="w-[1px] h-8 bg-[var(--color-border-light)] relative overflow-hidden">
               <div
                 className="hero-scroll-pulse absolute inset-x-0 h-4 bg-terracotta"
-                style={{ animation: "scrollPulse 2s ease-in-out infinite" }}
               />
             </div>
           </div>
@@ -404,6 +403,9 @@ export default async function Home() {
         @keyframes scrollPulse {
           0%, 100% { top: 0; }
           50% { top: 100%; }
+        }
+        .hero-scroll-pulse {
+          animation: scrollPulse 2s ease-in-out infinite;
         }
         [data-still] .hero-scroll-pulse {
           animation-play-state: paused;

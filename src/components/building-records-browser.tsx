@@ -261,7 +261,7 @@ function RentStabilizationTab({ externalUrl, buildingId }: { externalUrl?: strin
           <strong className="text-offwhite">718-739-6400</strong> {t("records_or")}{" "}
           <a
             href="mailto:RentAdmin@hcr.ny.gov"
-            className="text-terracotta-light hover:text-terracotta-text"
+            className="underline text-terracotta-light"
           >
             RentAdmin@hcr.ny.gov
           </a>.
