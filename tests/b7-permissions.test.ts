@@ -47,6 +47,7 @@ const TENANT_SIDE_ONLY: Permission[] = [
   "audit_details",
   "mutual_aid",
   "public_page",
+  "association",
   "assign_roles",
 ];
 const SYSTEM_ADMIN_ONLY: Permission[] = ["manage_buildings", "define_roles"];
