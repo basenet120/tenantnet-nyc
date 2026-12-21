@@ -3,6 +3,7 @@ import { PATCH as moderatePost } from "@/app/api/admin/posts/[id]/moderate/route
 import { PATCH as threadRoute } from "@/app/api/admin/reports/[id]/thread/route";
 import { POST as rotateQrCode } from "@/app/api/admin/units/[id]/rotate/route";
 import { GET as adminUnits } from "@/app/api/admin/units/route";
+import { POST as voteRoute } from "@/app/api/governance/motions/[id]/vote/route";
 import { POST as addComment } from "@/app/api/comments/route";
 import { DELETE as deleteDraft, PUT as saveDraft } from "@/app/api/posts/[id]/route";
 import { POST as createPostRoute } from "@/app/api/posts/route";
@@ -13,6 +14,8 @@ import { GET as download } from "@/app/api/vault/[id]/route";
 import { POST as authorizeUpload } from "@/app/api/vault/uploads/route";
 import AuditLogPage from "@/app/audit-log/page";
 import DashboardPage from "@/app/dashboard/page";
+import MotionPage from "@/app/governance/motions/[id]/page";
+import OfficesPage from "@/app/governance/offices/page";
 import NewPostPage from "@/app/new-post/page";
 import PostPage from "@/app/post/[id]/page";
 import ReportPage from "@/app/reports/[id]/page";
@@ -31,6 +34,7 @@ import { cheapPasswordHashing } from "./helpers/accounts";
 import { acceptAuditEntries, auditEntries, refuseAuditEntries } from "./helpers/audit-log";
 import { everyRow, rowsChanged } from "./helpers/database";
 import { createAdmin, createBuilding, createComment, createPost, createSection, createUnit } from "./helpers/factories";
+import { createCommittee, createOffice, createOpenMotion, setMode } from "./helpers/governance";
 import { elementsNamed, NOT_FOUND, pageText, rowsReadBy } from "./helpers/page";
 import { createReport } from "./helpers/reports";
 import { apiRequest } from "./helpers/request";
@@ -742,6 +746,62 @@ describe("the vault of a unit whose door code is rotated", () => {
 });
 
 // ─── The rotation itself ─────────────────────────────────────────────────────
+
+// Offices, committee seats and votes hold the date of the account they belong to and are
+// matched with it (src/lib/governance.ts, src/lib/motions.ts), as vault documents are: the
+// rotation has nothing to delete, and nextAccountStart() nothing to date itself after.
+describe("the office, the committee seat and the vote of a unit whose door code is rotated", () => {
+  async function inAssociation() {
+    const h = await household();
+    await setMode(h.building.id, "association");
+    await createOffice(h.unit, "treasurer");
+    await createCommittee(h.building, "Safety", [h.unit, h.friend]);
+    const voters = [{ unit: h.unit }, { unit: h.friend }];
+    const voted = await createOpenMotion(h.building, voters, { title: "Voted by 3A" });
+    const waiting = await createOpenMotion(h.building, voters, { title: "Not voted by 3A" });
+    await h.signInAs.unit();
+    expect((await vote(voted.id)).status).toBe(201);
+    return { ...h, voted, waiting };
+  }
+  const vote = (id: string) => voteRoute(apiRequest("/api/x", { body: { choice: "no" } }), withId(id));
+
+  it("are its own before the rotation", async () => {
+    const h = await inAssociation();
+    await h.signInAs.friend();
+    const offices = pageText(await OfficesPage());
+    expect(offices).toMatch(/Treasurer.*3A/);
+    expect(offices).toContain("2B, 3A");
+    await h.signInAs.unit();
+    expect(pageText(await MotionPage(withId(h.voted.id)))).toContain("Your unit voted: No.");
+  });
+
+  it("are not the next household's: the office is vacant, the seat empty, and it cannot vote or read a vote as its own", async () => {
+    const h = await inAssociation();
+    await rotateDoorCode(h);
+    await moveIn(h.unit, "next_3a");
+
+    for (const reader of ["unit", "friend", "tenantRep"] as const) {
+      await h.signInAs[reader]();
+      const offices = await OfficesPage();
+      expect(elementsNamed(offices, "VacateOffice"), reader).toEqual([]);
+      // The keeper's form still offers the unit by its label: only the list of who sits is asked.
+      const listed = elementsNamed(offices, "p").map((line) => pageText(line));
+      expect(listed.filter((line) => line.includes("3A")), reader).toEqual([]);
+      expect(listed.filter((line) => line.includes("2B")), reader).toHaveLength(1);
+    }
+
+    await h.signInAs.unit();
+    for (const motion of [h.voted, h.waiting]) {
+      expect((await vote(motion.id)).status).toBe(403);
+      const text = pageText(await MotionPage(withId(motion.id)));
+      expect(text).toContain("was not on the list of voters");
+      expect(text).not.toMatch(/Your unit (has )?voted/);
+    }
+    // What the building is told stays: that 3A voted, while it is a roll call.
+    expect(pageText(await MotionPage(withId(h.voted.id)))).toContain("3A");
+    expect(await prisma.motionVote.count()).toBe(1);
+  });
+});
 
 describe("POST /api/admin/units/[id]/rotate", () => {
   /** The household, with more on its draft than the fixture gives it, and translations made of two posts. */

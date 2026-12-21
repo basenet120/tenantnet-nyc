@@ -26,7 +26,7 @@ export default async function MotionPage({ params }: { params: Promise<{ id: str
     <GovernanceFrame title={motion.title} building={governance.buildingName} back={{ href: "/governance", label: t("gov_back") }} dir={dir}>
       <div className="space-y-4">
         <p className="flex flex-wrap items-center gap-2">
-          <MotionState motion={motion} t={t} />
+          <MotionState motion={{ status: motion.status, outcome: motion.outcome }} t={t} />
           <span className="badge badge-muted">{motion.anonymous ? t("gov_anonymous") : t("gov_roll_call")}</span>
         </p>
         {motion.body && <WrittenText>{motion.body}</WrittenText>}
