@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
-import { can, viewerFor } from "@/lib/permissions";
+import { accessOf, can, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 
 export default async function SystemDashboardPage() {
@@ -37,7 +37,7 @@ export default async function SystemDashboardPage() {
         <h1 className="text-3xl tracking-tight">TENANTNET.NYC</h1>
       </div>
 
-      <SystemAdminNav current="/admin/system" pendingSignups={pendingSignups} />
+      <SystemAdminNav current="/admin/system" pendingSignups={pendingSignups} access={accessOf(session)} />
 
       {/* Stats */}
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">

@@ -97,12 +97,17 @@ code.
 
 | File | What it owns |
 | --- | --- |
-| `auth.ts` | `getSession()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()`; `nextAccountStart()`: when the account begins that a rotated door code starts |
+| `auth.ts` | `getSession()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()`; `adminHome()`: the building an admin account's new session starts in; `nextAccountStart()`: when the account begins that a rotated door code starts |
+| `permissions.ts` | `PERMISSIONS`: the closed list of what an admin may do; the three built-in roles; `permissionsFor()`: what a role on each side may hold; `resolveRole()`, `can()`, `onTenantSide()`, `holdsAll()`, `viewerFor()`, `accessOf()`, `roleStamp()`, `roleNameProblem()`. Imports nothing, so the browser reads it too. The only file that names a role |
+| `roles.ts` | `membersOf()`, `membersWho()`, `ownMembership()`, `chosenRole()`: which role an admin account has in which building; `signature()`: what an admin's post or comment is signed with |
+| `role-definitions.ts` | `defineRole()`, `changeRole()`, `deleteRole()`, `listRoles()`: the roles a system admin defines |
+| `role-assignment.ts` | `mayGive()`, `giveRole()`, `changeRoleOf()`, `announceRole()`, `membersAndRoles()`, `INVITE_RATE_LIMIT`: giving an account a role in a building, changing it, taking it away |
+| `role-wording.ts` | `roleText()`, `roleInEnglish()`: a role as a page or an email names it |
 | `post-filters.ts` | `postVisibilityWhere()`, `canViewPost()`, `sectionVisibilityWhere()`, `canSeeTenantNames()`: who sees which post and which section; `accountStart()`: a unit viewer's `since` |
 | `post-input.ts` | `readPostInput()`, `postColumns()`, `postLevelsFor()`: what a request that writes a post may hold, checked once for `POST /api/posts` and `PUT /api/posts/[id]` |
 | `reports.ts` | `reportVisibilityWhere()`, `canSeeReports()`, `readReport()`, `listReports()`, `listReportThreads()`, `markReport()`, `threadReport()`: who sees which sent report, and what may be done to one |
 | `report-tracking.ts` | `newTrackingToken()`, `trackingTokenHash()`, `wrapLinks()`, `agentClass()`, `coarseRegion()`, `recordOpen()`, `recordClick()`: tracking of the recipient's copy of a report |
-| `report-email.ts`, `report-wording.ts` | the two emails a report goes out as; `senderText()`, `roleText()`, `agentText()` for the pages |
+| `report-email.ts`, `report-wording.ts` | the two emails a report goes out as; `senderText()`, `agentText()` for the pages |
 | `vault.ts` | `vaultWhere()`, `vaultKeeper()`, `keptVaultWhere()`, `vaultViewer()`: who sees and who keeps a document; `vaultToken()`, `reserveUpload()`, `removeDocuments()`, `clearAbandonedDocuments()` |
 | `vault-limits.ts` | `VAULT_LIMITS`, `VAULT_TYPES`, `VAULT_AUDIENCES`, `formatBytes()`: the vault's limits, read by the browser too |
 | `mutual-aid.ts` | `mutualAidReader()`: who reads the skills directory and the list of local resources; `currentSkillListings()`: which entries of the directory exist for anyone; `readSkillInput()`, `readResourceInput()`; `SKILL_RATE_LIMIT`, `KEEPER_RATE_LIMIT` |
@@ -139,9 +144,10 @@ code.
 ## Accounts, sign-in and sessions
 
 Two kinds of account. A **unit** is an apartment: one shared account per household. An
-**admin** is a person with a role. A unit row outlives its households: when one leaves, the
-door code is rotated, that account ends, and the next household starts another on the same
-row ("A unit's account, and `since`").
+**admin** is a person, with a role in each building the account belongs to ("Roles and
+permissions"). A unit row outlives its households: when one leaves, the door code is
+rotated, that account ends, and the next household starts another on the same row ("A
+unit's account, and `since`").
 
 - **Door code.** `GET /auth/[token]` (`src/app/auth/[token]/route.ts`) looks the unit up by
   `qrToken`, creates a session and redirects to `/dashboard`, or to `/register` if nobody
@@ -155,16 +161,29 @@ row ("A unit's account, and `since`").
 - **Password.** `POST /api/auth/tenant` takes a username or an email. An email is tried
   against units, then against admins, so an admin can sign in there too.
   `POST /api/auth/admin` takes an admin's email. A password is checked even when no account
-  matches (`passwordMatches()` compares against a decoy), so the answer takes as long.
+  matches (`passwordMatches()` compares against a decoy), so the answer takes as long. An
+  admin account that has no role in any building is answered 403 at both, once its password
+  was right, and gets no session.
 - **Sessions.** A row in `sessions` and an `httpOnly` cookie, `tn_session`, for 30 days.
   Everything reads it through `getSession()`, which returns `{ type: "unit", unitId, unitLabel,
   buildingId, isRegistered, since }` or `{ type: "admin", adminId, email, role, buildingId,
-  name }`. `since` is when the unit's present door code was issued, which is when the
-  account that is signed in began. Expired rows are deleted each time anyone signs in.
+  name, side, permissions }`. `since` is when the unit's present door code was issued, which
+  is when the account that is signed in began. Expired rows are deleted each time anyone
+  signs in.
+- **An admin's session is in one building**, and is the role the account has there: its
+  `side` and its `permissions`, read from the database on every request, so a role that
+  was changed or taken away a moment ago is already not this one. Only that building's
+  membership is read. `role` says which role it is, for a page or a record to name
+  (`roleStamp()`); nothing decides by it. An admin other than a system admin has a session
+  only in a building where it has a role: with the role taken away, or the building
+  deleted, `getSession()` returns null. A new session starts in the building the account
+  has had a role in longest (`adminHome()`); a system admin's starts in none.
 - **Admins are created** by the seed (system admin, first tenant rep), by a system admin
-  onboarding a building (`POST /api/admin/system/onboard`: its tenant rep), and by a tenant
-  rep inviting a management rep (`POST /api/admin/invite-mgmt`). Invites email a temporary
-  password.
+  onboarding a building (`POST /api/admin/system/onboard`: its tenant rep), and by whoever
+  gives roles in a building (`POST /api/admin/members`, and `POST /api/admin/invite-mgmt`
+  for a management rep). An invitation emails a temporary password. An address that has an
+  admin account already never gets a second one: the account is given a role in one more
+  building, and keeps its password and its name.
 - **Emails are stored in lowercase** and are unique: one per unit, one per admin. Every
   route that writes or looks up an account email goes through `normalizeEmail()`. The
   database refuses capitals (CHECK constraints `units_email_lowercase` and
@@ -194,22 +213,28 @@ row ("A unit's account, and `since`").
 | Who | Belongs to | May |
 | --- | --- | --- |
 | unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; print its posts and sent reports as records; keep documents of its own in the vault and read the building's documents for tenants; read the skills directory and keep its own entry in it; read the list of local resources; read the building's audit log. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
-| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; invite a management rep; see tenant names; read, mark and thread every sent report of the building; print posts and sent reports as records; keep the building's documents in the vault; read the skills directory and remove an entry from it; keep the list of local resources; read the building's audit log. It is never shown a draft, a post to named units or a unit's own document |
+| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; give admin accounts a role in the building, change it and take it away (`/admin/admins`), which includes inviting a management rep; see tenant names; read, mark and thread every sent report of the building; print posts and sent reports as records; keep the building's documents in the vault; read the skills directory and remove an entry from it; keep the list of local resources; read the building's audit log. It is never shown a draft, a post to named units or a unit's own document |
 | `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, open a print view, see a mutual-aid section, the skills directory or the list of local resources, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, or any of the audit log |
-| `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, sees no sent report and has no vault |
+| `system_admin` | no building | onboard buildings, review signup requests, define roles (`/admin/system/roles`), and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, sees no sent report and has no vault |
+
+These three are the built-in roles. A system admin can define others, and one admin account
+can have a role in several buildings: "Roles and permissions" has what a role is made of,
+and what an admin whose role is none of the three is shown.
 
 **A post has one of four levels** (`posts.visibility`), chosen by its author when it is
 written and fixed once it is posted:
 
 | Level | Who sees it |
 | --- | --- |
-| `building` (the default; "public" until December 2026) | every unit and every admin of the building; a management rep only outside tenant-only sections |
-| `admin_only` ("private" until December 2026) | the unit that wrote it, the tenant rep, a system admin. An admin's own post at this level: the tenant rep and a system admin |
+| `building` (the default; "public" until December 2026) | every unit and every admin of the building; an admin on the management side only outside tenant-only sections |
+| `admin_only` ("private" until December 2026) | the unit that wrote it, and the building's admins whose role holds `read_rep_posts`: the tenant rep, a system admin. An admin's own post at this level: those admins |
 | `units` | the unit that wrote it and the units it names (`post_recipients`). No admin of any role |
 | `draft` | the unit that wrote it, until that unit posts it. No admin of any role |
 
-- A unit may post at all four. A tenant rep or a system admin posts at `building` or
-  `admin_only` (`postLevelsFor()`); a management rep posts nothing.
+- A unit may post at all four. An admin posts at `building` with the permission `post`, and
+  at `admin_only` with `read_rep_posts` as well (`postLevelsFor()`): the tenant rep and a
+  system admin hold both. No role on the management side can hold either, so a management
+  rep posts nothing.
 - A draft is changed, posted or deleted only by its unit (`PUT` and `DELETE
   /api/posts/[id]`). It takes no comments, sends no email and has no status. Posting it
   sets `created_at` to that moment: a post cannot be backdated.
@@ -235,34 +260,38 @@ where: { id, post: postVisibilityWhere(session) }                // a comment
 ```
 
 - `canViewPost(viewer, postId)` asks the post rule about one post. Code with no session
-  (the digest, notifications) builds a viewer per recipient:
-  `{ type: "admin", role, buildingId }`, or for a unit
-  `{ type: "unit", unitId, buildingId, since: unit.qrTokenCreatedAt }`.
+  (the digest, notifications) builds a viewer per recipient: for an admin
+  `viewerFor(member.role, buildingId)`, from the members `membersOf(buildingId)` lists, or
+  for a unit `{ type: "unit", unitId, buildingId, since: unit.qrTokenCreatedAt }`.
 - A post the caller may not see answers **404**, not 403: the caller is not told it exists.
 - `canSeeTenantNames(viewer)` decides whether first names and registration status are
   loaded at all.
 - Never include a whole unit row (`unit: true`): it carries `passwordHash`, `qrToken`,
   name, email and phone. Select the fields you show: `unit: { select: { label: true } }`.
-- A role the rule does not know gets a management rep's view until it is given a rule.
+- The rule asks which side an admin is on before it asks what the role holds. A viewer
+  whose side is missing or unknown gets what the management side gets, and an admin viewer
+  with no building gets nothing unless it is a system admin.
 
 **The rule for sections is `sectionVisibilityWhere(viewer)`, in the same file.** A section
-marked tenant-only (`sections.tenant_only`) is for the tenant side: units, the tenant rep, a
-system admin. A management rep gets no sign of it, and the post rule defers to this one, so
-nothing in such a section reaches a management rep either. Every list of sections and every
-lookup of one by id or slug goes through it:
+marked tenant-only (`sections.tenant_only`) is for the tenant side: units, and the admins
+whose role is on that side (the tenant rep, a system admin). An admin on the management
+side gets no sign of it, whatever its role holds: the side alone decides. The post rule
+defers to this one, so nothing in such a section reaches the management side either. Every
+list of sections and every lookup of one by id or slug goes through it:
 
 ```ts
 where: { AND: [{ buildingId }, sectionVisibilityWhere(session)] }      // the list
 where: { AND: [{ id: sectionId }, sectionVisibilityWhere(session)] }   // one, or null
 ```
 
-- A management rep is answered for a tenant-only section exactly as for a section that does
-  not exist: the same status and the same body. A route that refuses a management rep does
-  it before it looks the section up.
-- Never give a management rep a whole section row: `sortOrder` shows, by a gap, that a
+- An admin on the management side is answered for a tenant-only section exactly as for a
+  section that does not exist: the same status and the same body. A route that refuses one
+  does it before it looks the section up.
+- Never give the management side a whole section row: `sortOrder` shows, by a gap, that a
   section is missing. Select the fields you show.
-- Only the tenant side sets the flag (`PUT` and `POST /api/admin/sections`), inside
-  `audited()`. Opening a tenant-only section is refused (409) while it holds a post at the
+- Only an admin whose role holds `manage_sections` sets the flag (`PUT` and
+  `POST /api/admin/sections`), inside `audited()`; no role on the management side can hold
+  it. Opening a tenant-only section is refused (409) while it holds a post at the
   level `building`: tenants wrote those on the promise that management could not read them.
 - Wherever someone reads or writes in a tenant-only section, show `TenantOnlyNotice`
   (`src/components/tenant-only-notice.tsx`): it says who cannot read the section, and that
@@ -282,10 +311,10 @@ from `since` on, and each rule says so itself:
 | the details of a restricted audit log entry that concerns it | `readAuditLog()`: recorded at or after `since` |
 | its documents in the vault | `vaultWhere()`: stored under this very `since` (`ownerSince`) |
 
-- What other people could read is not touched by a rotation. The tenant rep and a system
-  admin keep the unit's `admin_only` posts and its reports, the units a post was shared with
-  keep it, and a post for the whole building stays one, under the unit's label: the next
-  household sees those, and is emailed about a comment on one.
+- What other people could read is not touched by a rotation. The admins who read them (the
+  tenant rep, a system admin) keep the unit's `admin_only` posts and its reports, the units
+  a post was shared with keep it, and a post for the whole building stays one, under the
+  unit's label: the next household sees those, and is emailed about a comment on one.
 - `getSession()` fills `since` in, so a session fits every rule as it is. The types have no
   unit viewer without it (`PostViewer`, `ReportViewer`, `VaultViewer`): code that builds one
   by hand says which account is asking, `since: unit.qrTokenCreatedAt`, as
@@ -308,14 +337,182 @@ from `since` on, and each rule says so itself:
 **Building scope.** Routes take the building from the session (`sessionBuildingId()`),
 never from the request, and check that an id from the request belongs to it. A system
 admin who has entered no building has `buildingId: null`; several admin routes read that
-as "every building". Decide on purpose what a new route does in that case. A tenant rep or
-management rep whose building was deleted gets no session.
+as "every building". Decide on purpose what a new route does in that case. Every other
+admin has a session only in a building where it has a role: one whose role was taken away,
+or whose building was deleted, gets none.
 
-**In a route:** call `getSession()`, answer 401 without one, 403 for a role that may not
-(`session.role === "mgmt_rep"` is the usual check), 400 when a building is needed and
-there is none. The `require…()` helpers in `auth.ts` throw instead of answering and no
-route uses them. A route in which an admin changes or removes something does it inside
+**In a route:** call `getSession()`, answer 401 without one, 403 for an admin whose role
+does not hold what the route needs (`!can(session, "moderate")`: "Roles and permissions"),
+400 when a building is needed and there is none. Never compare `session.role` with
+anything. The `require…()` helpers in `auth.ts` throw instead of answering and no route
+uses them. A route in which an admin changes or removes something does it inside
 `audited()`: see "Audit log".
+
+## Roles and permissions
+
+What an admin may do in a building is the role its account has there: a side of the
+building, and a set of permissions. `src/lib/permissions.ts` defines all of it and is the
+only file that names a role: `tests/b7-permissions.test.ts` fails when another file under
+`src/`, `prisma/` or `scripts/` writes `"tenant_rep"`, `"mgmt_rep"` or `"system_admin"`.
+A rule or a route asks for a permission, never for a role.
+
+**A permission** is one entry of `PERMISSIONS`. The list is closed: text from a request or
+from a stored row that is not on it is refused or not read, never taken for a permission
+(`isPermission()`). Each is worded for people by the app string
+`audit_value_permission_<code>`, which the page where roles are defined and the audit log
+show.
+
+| Permission | What it opens | A role may hold it |
+| --- | --- | --- |
+| `comment` | commenting on the posts it can read; uploading a photo | on either side |
+| `post` | writing posts and bulletins for the whole building | on the tenant side |
+| `read_rep_posts` | reading the posts written for the tenant rep only; with `post`, writing at that level | on the tenant side |
+| `moderate` | pinning, setting a status, deleting posts and comments | on the tenant side |
+| `tenant_names` | tenants' first names, and which units have registered | on the tenant side |
+| `door_codes` | seeing, printing and rotating door codes | on the tenant side |
+| `manage_sections` | adding and changing sections; marking one tenant-only or mutual aid | on the tenant side |
+| `reports` | sending reports; reading, marking and threading every report of the building | on the tenant side |
+| `keep_vault` | every document of the building: reading, adding, deleting, choosing its audience | on the tenant side |
+| `audit_details` | the restricted details of the audit log | on the tenant side |
+| `mutual_aid` | the skills directory and the list of local resources: reading both, removing an entry, keeping the list | on the tenant side |
+| `assign_roles` | giving admin accounts a role in the building, changing it, taking it away | on the tenant side |
+| `manage_buildings` | onboarding buildings, signup requests, entering any building | never: the system admin's alone |
+| `define_roles` | defining roles | never: the system admin's alone |
+
+**A role** is on one side and holds some of these.
+
+- Three are **built in**: `system_admin` (tenant side, all fourteen), `tenant_rep` (tenant
+  side, the twelve a building has to give) and `mgmt_rep` (management side, `comment`).
+  They are in the code (`BUILT_IN_ROLES`, and `builtIn` in each permission's entry), not in
+  a table, so nothing can change or remove them. Which account is a system admin is
+  `admins.is_system_admin`; such an account has no role in any building and is given none.
+- A system admin **defines** others: rows of `roles` (`name`, `side`, `permissions`).
+- An admin account has **one role in each building it belongs to**: a row of
+  `admin_memberships`, which names a built-in role by its key (`built_in`) or a defined one
+  (`role_id`), never both (CHECK `admin_memberships_one_role`), and holds the email
+  switches the account has in that building. `membersOf(buildingId)` lists a building's
+  accounts with their roles, `membersWho(buildingId, permission)` those that hold one.
+
+**The wall.** Every role is on the tenant side or on the management side, the landlord's,
+for good. A role on the management side holds nothing that reaches what tenants keep from
+management, whoever defines it and however. It is refused in five places, each of which
+would do alone:
+
+1. `permissionsFor("management")` is the list of what such a role may hold, which the form
+   offers and the routes accept: `comment`, and nothing else.
+2. `resolveRole()` reads a stored role's permissions through that list: what a row holds
+   beyond it is not read.
+3. `can()` checks the side before the permission: a viewer on the management side is
+   refused everything else, whatever it carries.
+4. The rules that guard tenants' content ask the side first, before any permission:
+   `postVisibilityWhere()`, `sectionVisibilityWhere()`, `vaultWhere()`,
+   `canReadAuditLog()`.
+5. The database refuses to store it (CHECK `roles_management_side`) and refuses to move a
+   role to the other side (trigger `roles_keep_their_side`). Both exist only in the
+   migration SQL.
+
+**Fail closed.** A viewer, a role or a stored row that is missing, malformed or names
+something this code does not know is `NO_ROLE`: the management side, with no permissions.
+What an admin is shown with no permission at all is therefore one of two floors:
+
+- **On the management side**, or with a side the code does not know: the building's posts
+  that are for the whole building, outside tenant-only sections, and the building's
+  documents that were shared with management. That is what a management rep reads today.
+- **On the tenant side**: what any unit of the building is shown at the level of the
+  building, and nothing that is one household's. The posts for the whole building in every
+  section, tenant-only ones included; the documents for tenants and for everyone; the audit
+  log without its restricted details; the print view of a post it can open. No names, no
+  door codes, no reports, no skills directory or list of resources, and no posts for the
+  tenant rep: each needs its permission.
+
+**In a rule or a route** ask `can(viewer, "<permission>")`, or `onTenantSide(viewer)` where
+the side alone decides. A session is such a viewer as it is. Code with no session makes one
+with `viewerFor(member.role, buildingId)`. `session.role` is a name to show or to record,
+and nothing may decide by it.
+
+**Defining roles** is for `define_roles`, which only a system admin holds:
+`/admin/system/roles`, `GET` and `POST /api/admin/system/roles`, `PUT` and `DELETE
+/api/admin/system/roles/[id]`, in `src/lib/role-definitions.ts`. Everyone else is answered
+401, as by the other system routes.
+
+- A role stays on the side it was defined on (400). A permission its side may not hold, a
+  permission that is the system admin's alone and text that is no permission are refused
+  (400), never dropped.
+- A name (`roleNameProblem()`) is one line of at most 60 characters, taken by no other role
+  whatever the letter case (409), not what a built-in role is called, and never like a
+  code: not lowercase letters, digits and underscores only (CHECK `roles_name_not_a_code`).
+  That is what keeps a name apart from a built-in role's key wherever a role is recorded.
+  It names an office, never a person: the audit log keeps it for good, on every entry the
+  role acted in. A name that holds an email address is refused; nothing can tell that one
+  is a person's, so the page where it is typed says so.
+- A role somebody holds is not removed (409; the database refuses too, `ON DELETE
+  RESTRICT`). A change that would leave a building with nobody who can give roles is
+  refused (409).
+- A built-in role is not a row: asking to change or remove one finds nothing (404).
+
+**Giving roles** is for `assign_roles`, in the building the session is in: `/admin/admins`,
+`GET` and `POST /api/admin/members`, `PATCH` and `DELETE /api/admin/members/[id]` (the id
+is the membership's), and `POST /api/admin/invite-mgmt`, in `src/lib/role-assignment.ts`.
+
+- Nobody gives a role that holds more than their own, and nobody changes or takes away the
+  role of an account that holds more than they do: `mayGive()` (403).
+- Nobody changes or takes away their own role (403).
+- A building is never left with nobody who can give roles (409).
+- An account has one role in a building (409 for a second), and a system admin's account
+  is given none (409).
+- An account of another building is not found (404). A system admin gives roles in the
+  building it has entered, never in every one (400 with none).
+- An address with no account gets one, and is emailed a temporary password. An address that
+  has an account keeps it and has one more building; the two are answered alike.
+- Taking a role away deletes the account's sessions in that building. The account stays,
+  with whatever role it has elsewhere; with none anywhere it cannot sign in.
+- No email is sent when a role is changed or taken away.
+
+**Several buildings.** A session is in one building at a time. `GET /api/admin/buildings`
+lists the buildings an account has a role in (every building, for a system admin), and
+`POST /api/admin/system/switch-building` puts the session in another one of them: the
+switcher in the admin navigation, shown to an account with more than one. Anything else
+(a building it has no role in, one that does not exist, no building) is answered 401.
+Nothing crosses from one building to another: only the membership of the session's building
+is read, so an account that is a tenant rep in one building and on the management side of
+another is, in the second, on the management side and nothing more. Its email switches are
+the membership's, one set for each building.
+
+**A role in a record.** What outlives a role names it as `roleStamp()` wrote it at that
+moment: the key of a built-in role, or the name a defined one had. `audit_log.actor_role`,
+`reports.sender_role` and `report_status_changes.marked_by` hold that, and so do
+`posts.author_role` and `comments.author_role`, with `author_side` beside them: an admin's
+post or comment is signed when it is written (`...signature(session)` in the row a route
+creates), and goes on saying who wrote it after the role is renamed, changed or taken
+away. `roleText(stamp, t, side)` words a stamp for a page and `roleInEnglish()` for an
+email: a built-in role by its string, a defined role by its name, and a defined role on the
+management side as "Name (management)", whatever it is called.
+
+**Adding a permission**, for a feature that some admins should have and others not:
+
+1. One entry in `PERMISSIONS`: `holds: "tenant side"`, and in `builtIn` the built-in roles
+   that hold it (`system_admin` and `tenant_rep`, if a tenant rep should). Nothing changes
+   for anyone until something asks for it.
+2. Its words, `audit_value_permission_<code>`, in the phase's file in `src/i18n/app/`: what
+   it allows, as the tick box on the roles page says it.
+3. `can(session, "<code>")` in the route, and in the rule if it reads tenants' content,
+   after the side.
+4. A line for it in the lists at the top of `tests/b7-permissions.test.ts`, which fail
+   until it is there, a row in the table of `tests/b7-rules.test.ts`, and a row in the
+   table above.
+
+- There is nothing to migrate. A defined role does not hold a new permission until a system
+  admin ticks it, and a code that is removed from the list is no longer read from the rows
+  that still hold it.
+- A permission the management side may hold too is `holds: "either side"`. It is then
+  offered to roles on both sides, so it must reach nothing tenants keep from management.
+  The CHECK `roles_management_side` lists what a row on that side may store, so it needs a
+  migration that extends the constraint as well.
+- A feature for a kind of admin that does not exist yet (an officer, a board member, a
+  read-only property manager) needs no code for the role: a system admin defines it. A
+  fourth built-in role would need an entry in `BUILT_IN_ROLES`, its `role_<key>` and
+  `audit_value_<key>` strings, and a migration that extends the CHECK
+  `admin_memberships_built_in`.
 
 ## Audit log
 
@@ -344,6 +541,11 @@ await audited(session, async (tx, record) => {
 - Make every change through `tx`. Call `record` once for each thing that changed, and not
   at all when nothing did (a status set to what it already was). The actor and the role
   are taken from the session.
+- **The role that acted is written as it was called at that moment** (`actorRole`, by
+  `roleStamp()`): the key of a built-in role, or the name a defined role had. An entry is
+  never changed, so it reads the same after the role is renamed or removed, and an entry
+  written before roles could be defined reads as it always did. A role named in the
+  details is written the same way, by `roleValue(stamp)`.
 - **About a post, or a comment on one:** pass `postId` and nothing about the building. The
   building, the author's unit and whether the details are restricted are read from the
   post, through `postVisibilityWhere()`, so record before deleting the post.
@@ -351,9 +553,10 @@ await audited(session, async (tx, record) => {
 - **About anything else:** pass `buildingId`, read from the row acted on: never from the
   request, and not from the session either, because a system admin may have entered no
   building, or another one. `null` is for what belongs to no building. `unitId` is the unit
-  an entry concerns; `restricted: true` keeps the details to that unit, the tenant rep and
-  a system admin. Restrict whenever the details would tell the other units something they
-  are not told elsewhere (a rotated door code says a unit has no registered tenant).
+  an entry concerns; `restricted: true` keeps the details to that unit and to the admins
+  whose role holds `audit_details` (the tenant rep, a system admin). Restrict whenever the
+  details would tell the other units something they are not told elsewhere (a rotated door
+  code says a unit has no registered tenant).
 - **The unit an entry concerns is an account.** An entry about something a unit's account
   wrote or sent names the unit only while that account lasts: the thing's own rule is asked
   whether the unit, as it is now, is shown it. After a rotated door code it is not, and
@@ -373,20 +576,23 @@ await audited(session, async (tx, record) => {
 - **Never in an entry:** a title, a body, a person's name, an email address, a phone
   number, a token. An entry cannot be removed, so it would keep what a deletion was meant
   to remove. A post's title is read from the post when the log is shown, through the
-  visibility rule, and is gone when the post is.
+  visibility rule, and is gone when the post is. An entry about an admin account's role
+  names the role and never the account: which account it was is `subjectId`, which no
+  reader is shown.
 - **Nothing updates or deletes an entry.** No code does, `tests/audit-log.test.ts` fails
   if any appears, and the database refuses both (trigger `audit_log_append_only`, which
   exists only in the migration SQL). The table has no foreign keys: an entry outlives the
   post, the unit, the admin and the building it names. `TRUNCATE` is not refused: the
   tests empty every table with it.
 
-**Who reads it** is `canReadAuditLog()`: the units and the tenant rep of the building, and
-a system admin who has entered it. A system admin who has entered no building reads the
-entries that belong to no building, never every building's. A management rep, and any role
-added later until it is added there, reads none: the page answers 404. `readAuditLog()`
-gives every reader the time, the role and what happened. The details and the post's title
-are for everyone when the entry is not restricted; otherwise for the unit concerned, the
-tenant rep, a system admin, and anyone who may open the post now. The unit concerned is
+**Who reads it** is `canReadAuditLog()`: the units of the building and its admins on the
+tenant side (the tenant rep, a system admin who has entered it, a defined role on that
+side). A system admin who has entered no building reads the entries that belong to no
+building, never every building's. An admin on the management side reads none, whatever its
+role holds: the page answers 404. `readAuditLog()` gives every reader the time, the role
+and what happened. The details and the post's title are for everyone when the entry is not
+restricted; otherwise for the unit concerned, an admin whose role holds `audit_details`
+(the tenant rep, a system admin), and anyone who may open the post now. The unit concerned is
 given the details of what was recorded since its door code was issued (`since`): what was
 recorded before that concerned the household that had the unit then. Which admin account
 acted is stored (`actorId`) and shown to nobody. Times are shown in New York time
@@ -397,7 +603,11 @@ acted is stored (`actorId`) and shown to nobody. Times are shown in New York tim
 | `post_deleted` | `DELETE /api/admin/posts/[id]`, `PATCH /api/admin/posts/[id]/moderate` (delete) |
 | `post_status_changed`, `post_pinned`, `post_unpinned` | `PATCH /api/admin/posts/[id]`, `PATCH /api/admin/posts/[id]/moderate` |
 | `comment_deleted` | `DELETE /api/admin/comments/[id]` |
-| `role_granted` | `POST /api/admin/invite-mgmt` (a management rep), `POST /api/admin/system/onboard` (the new building's tenant rep) |
+| `role_granted` | an address with no admin account is given one, with a role: `POST /api/admin/members`, `POST /api/admin/invite-mgmt` (a management rep), `POST /api/admin/system/onboard` (the new building's tenant rep) |
+| `role_added` | the same three routes, when the address has an admin account already: the account is given a role in one more building |
+| `role_changed`, `role_removed` | `PATCH /api/admin/members/[id]`, `DELETE /api/admin/members/[id]` |
+| `role_defined`, `role_deleted` | `POST /api/admin/system/roles`, `DELETE /api/admin/system/roles/[id]`, in no building |
+| `role_renamed`, `role_permission_added`, `role_permission_removed` | `PUT /api/admin/system/roles/[id]` (and `POST`, one `role_permission_added` for each permission of a new role), in no building and again in every building where an account holds the role: there it is what an admin of the building may now do, or no longer |
 | `unit_qr_rotated` | `POST /api/admin/units/[id]/rotate`, recorded after the unit's new door code date is set: the household that registers next is told of it |
 | `section_created`, `section_renamed`, `section_updated` | `POST /api/admin/sections`, `PUT /api/admin/sections` |
 | `section_closed_to_management`, `section_opened_to_management` | `PUT /api/admin/sections` (the tenant-only flag set or cleared), `POST /api/admin/sections` (a section created tenant-only: after `section_created`) |
@@ -424,7 +634,10 @@ marking its own report (that is on the report's timeline). An upload to the vaul
 an upload nobody was shown, and what a unit does with its own documents or with its own
 entry in the skills directory. The drafts a
 rotation deletes: no admin is ever told that a unit has one. Signing out, or a session that
-expires, inside a building leaves no `building_left`.
+expires, inside a building leaves no `building_left`. An account going from one building it
+has a role in to another (the building switcher): it is no visitor there, its role in the
+building is in the log from the day it was given, and it can read the building whenever it
+signs in. A system admin has a role in no building, so its coming and going is recorded.
 
 A route that records is tested for three things, with `tests/helpers/audit-log.ts`: the
 action leaves exactly the entries it should, a refused attempt leaves none, and the action
@@ -432,7 +645,7 @@ is undone when its entry cannot be written. `tests/README.md` says how.
 
 ## Mutual aid
 
-Three things for neighbours, none of them for a management rep.
+Three things for neighbours, none of them for the management side.
 
 - **A mutual-aid section** is a section with `mutualAid: true`. Its posts never get a status
   (`postColumns()` in `src/lib/post-input.ts`; the two routes in which an admin sets a
@@ -442,7 +655,7 @@ Three things for neighbours, none of them for a management rep.
   both, 409 when it asks for one and the stored section is the other), and so does the
   database (CHECK `sections_mutual_aid_kind`, which exists only in the migration SQL).
   Because it is tenant-only, `sectionVisibilityWhere()` hides it and everything in it from
-  a management rep: there is no second rule. A section that holds a post with a status
+  the management side: there is no second rule. A section that holds a post with a status
   cannot become one. Ending mutual aid leaves the section tenant-only.
 - **The skills directory** (`/mutual-aid/skills`, table `skill_listings`): what a household
   says it can help with. Opt-in, one entry a unit: skills from `SKILLS` and a note. Only
@@ -450,15 +663,18 @@ Three things for neighbours, none of them for a management rep.
   taken from the session). An entry shows the unit's label and what the unit wrote; nothing
   else is read from `units`.
 - **The list of local resources** (`/mutual-aid/resources`, table `local_resources`):
-  businesses and services near the building, never people. Kept by the tenant rep and by a
-  system admin who has entered the building (`/api/admin/resources`).
+  businesses and services near the building, never people. Kept by the admins whose role
+  holds `mutual_aid`: the tenant rep, and a system admin who has entered the building
+  (`/api/admin/resources`).
 
 Rules:
 
 - **Who reads both is `mutualAidReader(session)`** in `src/lib/mutual-aid.ts`: `"unit"`,
-  `"keeper"` (tenant rep, system admin) or `null`. A management rep gets `null`, and so
-  does a role added later until it is added there. The pages answer 404 for `null`. No page
-  a management rep can open may read either table or count its rows.
+  `"keeper"` (an admin whose role holds `mutual_aid`: the tenant rep, a system admin) or
+  `null`. No role on the management side can hold that permission, so a management rep
+  gets `null`, and so does an admin on the tenant side whose role does not hold it. The
+  pages answer 404 for `null`. No page the management side can open may read either table
+  or count its rows.
 - **An entry of the directory is a household's, not an apartment's.** It is stored with the
   unit's `qrTokenCreatedAt` (`ownerSince`), as a unit's vault documents are. A rotated door
   code changes that column and the entry is shown to nobody from then on; the rotate route
@@ -486,10 +702,12 @@ A report emailed from `/send-report` is kept in `reports`, in one step with the 
 row is written in a transaction that commits only once Resend has accepted the emails.
 
 **Who sees a report is one function: `reportVisibilityWhere(viewer)` in
-`src/lib/reports.ts`.** The unit that sent it, the tenant rep, and a system admin who has
-entered the building. A management rep, another unit, and a system admin with no building
-entered get nothing. It includes the building scope; combine it with `AND`, as the post
-rule. Whoever may see a report may mark it.
+`src/lib/reports.ts`.** The unit that sent it, and the admins of the building whose role
+holds `reports`: the tenant rep, and a system admin who has entered the building. No role
+on the management side can hold that permission: a management rep, another unit, an admin
+on the tenant side without it, and a system admin with no building entered get nothing. It
+includes the building scope; combine it with `AND`, as the post rule. Whoever may see a
+report may mark it, and an admin sends one with the same permission.
 
 - "The unit that sent it" is the account that did: a unit sees the reports it sent since
   its door code was issued ("A unit's account, and `since`"). The tenant rep keeps them all.
@@ -567,7 +785,8 @@ rather than the address. A refusal is a 429 with `Retry-After`.
 | `GET /api/vault/[id]` | 120 per hour | account |
 | `PUT /api/skills` | 30 per hour | unit |
 | `/api/admin/resources`, `/api/admin/resources/[id]`, `/api/admin/skills/[id]` | 60 per hour, counted together | admin |
-| `/api/admin/invite-mgmt` | 10 per hour | admin |
+| `/api/admin/invite-mgmt`, `POST /api/admin/members` | 10 per hour, counted together | admin |
+| `PATCH` and `DELETE /api/admin/members/[id]` | 60 per hour, counted together | admin |
 | `/api/building-signup` | 5 per hour; 3 confirmation emails per day | client address; inbox |
 
 A new route that sends email, calls the translation model, creates an account or accepts
@@ -597,8 +816,8 @@ saves as a PDF. There is no PDF library.
 - **Who gets one.** A post: whoever may read the building's admin log from inside the
   building and may open the post; `readPostHistory()` in `src/lib/audit-log.ts` asks both
   and returns null otherwise (404). A draft has none: nothing was posted. A report:
-  whoever `readReport()` gives it to. A management rep gets neither, not even of a post it
-  can read. The post's own page shows the link to the same people and to nobody else.
+  whoever `readReport()` gives it to. The management side gets neither, not even of a post
+  it can read. The post's own page shows the link to the same people and to nobody else.
 - **What is never on one:** a person's name (an admin is a role, a unit a label), who else
   may see the post (its level, the units it names, a tenant-only section), a photo's
   address, a report's thread, which unit printed it. What the person printing should be
@@ -631,9 +850,11 @@ in a private Blob store (`VAULT_READ_WRITE_TOKEN`), never the photo store. The p
   code it is nobody's, and the rotate route has its file deleted
   (`clearAbandonedDocuments()`, after the response). Anything else that ever resets a
   unit's account must move `qr_token_created_at` too.
-- A building's document has an audience: `reps`, `tenants` or `everyone`. A management rep
-  sees `everyone` only. The tenant rep and a system admin who has entered the building keep
-  them. The default is `reps`.
+- A building's document has an audience: `reps`, `tenants` or `everyone`. The management
+  side sees `everyone` only. The admins whose role holds `keep_vault` (the tenant rep, and a
+  system admin who has entered the building) see them all and keep them. An admin on the
+  tenant side without it reads `tenants` and `everyone`, as a unit does, and keeps nothing.
+  The default is `reps`.
 - A system admin with no building entered has no vault: decide nothing as "every building".
 - A file is never reachable by an address. Reads go through `GET /api/vault/[id]`, which
   checks the rule and streams the bytes as a download. Never send `pathname` to a browser,
@@ -662,7 +883,8 @@ in a private Blob store (`VAULT_READ_WRITE_TOKEN`), never the photo store. The p
 - `src/lib/notifications.ts` decides who is told. Three rules hold for every notification:
   each recipient is put to `canViewPost()`; nobody is emailed about their own action; an
   email carries a title and a link, never the text of a post or comment. Units are named
-  by label and admins by role.
+  by label and admins by the role their post or comment was signed with (`author_role`),
+  a defined role on the management side as "Name (management)".
   A post to named units is emailed to those units and says that it is for them; it is
   never forwarded to an admin or put in a digest. A draft is emailed to nobody until it is
   posted, and then once.
@@ -681,7 +903,10 @@ in a private Blob store (`VAULT_READ_WRITE_TOKEN`), never the photo store. The p
   | Weekly digest | the building's admins who turned it on | `notifyDigest` |
 
   Units set theirs in `/settings`; admins in `/admin/notifications`. A system admin
-  belongs to no building and gets neither forwards nor a digest.
+  belongs to no building and gets neither forwards nor a digest. An admin's switches are
+  kept with the role it has in a building (`admin_memberships`; `ownMembership(session)`
+  for the building the session is in): an account with a role in two buildings has two
+  sets, and is forwarded and sent, for each building, what its role there may read.
 - **Send after the response:** `await afterResponse(() => notifyNewPost(post.id))`. Work
   that is started and not awaited can be cut off on a serverless platform.
 - Every value interpolated into email HTML goes through `escapeHtml()`, link targets
@@ -691,7 +916,12 @@ in a private Blob store (`VAULT_READ_WRITE_TOKEN`), never the photo store. The p
   request carries `Authorization: Bearer <CRON_SECRET>`.
 - A report (`/api/send-report`) goes out as one batch: the recipient's email, and a copy
   each for the sender and the tenant rep, every one with Reply-To set to the tenant rep and
-  the sender. Nobody is on CC ("Sent reports").
+  the sender. Nobody is on CC ("Sent reports"). "The tenant rep" here is one account: of
+  those whose role in the building holds `reports`, the one that has had its role longest
+  (`membersWho()`).
+- An account given a role is told by one email: `sendMgmtRepInvite()` or
+  `sendAdminInvite()` with a temporary password for a new account, `sendRoleAddedEmail()`
+  for an account that existed. It names the role and the building, never who gave it.
 - Without `RESEND_API_KEY`, `npm run dev` logs `[email] would send …` for each email that
   goes through `deliver()`. Reports and password reset emails use the client directly and
   log only that they were skipped. The Resend client honours `RESEND_BASE_URL`: with it and
@@ -788,6 +1018,21 @@ short:
 - A unit viewer built by hand needs `since`: `unit.qrTokenCreatedAt`, from the row a
   factory returned. A unit's own content dated before that date is not shown to it, so a
   test that backdates a post backdates the unit's door code as well.
+- An admin viewer built by hand is a side and permissions, not a role's name:
+  `adminViewer("tenant_rep", buildingId)` (`tests/helpers/viewers.ts`) for a built-in
+  role, `viewerFor(role, buildingId)` for another.
+- **What each permission opens, and nothing else,** is the table in
+  `tests/b7-rules.test.ts`, asked of the rules and the routes with roles that hold one
+  permission, all but one, or none, and with a role on the management side that carries
+  everything. A new permission is added to it, and to the lists at the top of
+  `tests/b7-permissions.test.ts`, which also fails when a file outside
+  `src/lib/permissions.ts` names a built-in role.
+- **That a tenant rep, a management rep and a system admin are answered as before roles
+  could be defined** is `tests/b7-unchanged.test.ts`: it asks every page and route as each
+  kind of visitor and compares the answers with records written on the code before phase
+  B7. It runs only when asked, `B7_WALK=check npx vitest run tests/b7-unchanged.test.ts`,
+  and is worth running after a change to who may see or do what. Its header says when a
+  record may be written again.
 - A test that passed the first time has not shown that it can fail: break the rule it
   guards and watch it fail once.
 
@@ -829,8 +1074,9 @@ short:
   layout is not rendered again on navigation, and the root layout reads the session to
   tell the footer which links the role can use (`footerLinks()` in
   `src/components/app-footer.tsx`).
-- **Posts are attributed to units, never to people.** An admin's post shows the role, and
-  the admin's name before it when the account has one.
+- **Posts are attributed to units, never to people.** An admin's post shows the role it
+  was signed with when it was written ("A role in a record"), and the admin's name before
+  it when the account has one.
 - **Privacy defaults.** When a choice is open, take the more private one: answer the same
   whether or not an account exists, name nobody in an email to an unverified address, send
   a title and a link rather than the text.
@@ -841,7 +1087,17 @@ short:
   phone: four take 328 of 375 pixels. A new page is linked from the dashboard's header and,
   for admins, from `adminNavItems()` in `src/components/admin-nav.tsx`, whose row scrolls
   sideways where it does not fit. `buildBreadcrumb()` in `src/components/breadcrumb.tsx`
-  names it. A link a role cannot use is not shown to that role.
+  names it. A link an admin cannot use is not shown to it: `adminNavItems()`,
+  `systemNavItems()` and `footerLinks()` choose by an `Access` (`accessOf(session)`: the
+  side and the permissions of the role, and nothing else of the session), and each link
+  names the permission that shows it. The browser is told no more than that, and decides
+  nothing by it: every page and route asks the session.
+- **A page drawn in the browser** (`/admin/units`, `/admin/sections`, `/admin/moderation`,
+  `/admin/system/signups`) is sent by the server to whoever asks for its address, before it
+  knows who is looking: its navigation is drawn for `ACCESS_UNTIL_READ`
+  (`src/lib/use-admin-context.ts`) until the page has read what the admin layout wrote. A
+  link added later is not put in that: it shows once the reader is known to hold its
+  permission. A page the server draws passes `access={accessOf(session)}` instead.
 - **Dialogs.** The site's top and bottom bars lie over a dialog. One with more than a few
   lines needs a height that ends between them and scrolls, as the rotate dialog on
   `/admin/units` has.
@@ -862,6 +1118,7 @@ Each change updates the documents it makes false, in the same pull request:
 | add a service, a schedule or a deployment step | "Deploying" in `README.md`; report it in the pull request for `BLOCKERS.md` |
 | add a migration | nothing here; report it in the pull request for `BLOCKERS.md` |
 | add or change a role, or who may see or do what | `postVisibilityWhere()` first, then "Roles, and who may see what" here, and the role tests |
+| add a permission, or change which roles hold one | `PERMISSIONS` in `src/lib/permissions.ts`, its string, the table and the recipe under "Roles and permissions" here, and the tables in `tests/b7-permissions.test.ts` and `tests/b7-rules.test.ts` |
 | add a kind of row that is a unit's own, or anything that resets a unit's account | its rule, `nextAccountStart()`, the table under "A unit's account, and `since`" here, and `tests/a8-rotation.test.ts` |
 | add a rate limit, an input limit or a notification | the matching table here |
 | record a new kind of admin action, or change who reads the audit log | the table and the rules under "Audit log" here |

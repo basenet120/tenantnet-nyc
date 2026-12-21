@@ -12,7 +12,7 @@
   "roles_unused": "Nobody holds it",
   "roles_new": "Define a role",
   "roles_name": "Name",
-  "roles_name_hint": "Start with a capital letter, or use more than one word. It is shown on every post and comment the role writes, and in the admin log.",
+  "roles_name_hint": "Start with a capital letter, or use more than one word. Name the office, never a person: the name is shown on every post and comment the role writes, and the admin log keeps it for good.",
   "roles_side": "Side",
   "roles_side_tenant": "Tenant side",
   "roles_side_management": "Management side",

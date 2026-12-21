@@ -272,7 +272,8 @@ const RESERVED_NAMES = ["system admin", "tenant rep", "management rep", "mgmt re
 
 /**
  * Why `name` cannot be the name of a defined role, or null if it can. A name is one line of
- * text that could not be a code and is not what a built-in role is called.
+ * text that could not be a code, is not what a built-in role is called and holds no email
+ * address.
  */
 export function roleNameProblem(name: unknown): string | null {
   if (typeof name !== "string") return "A role needs a name";
@@ -281,6 +282,8 @@ export function roleNameProblem(name: unknown): string | null {
   if (text.length > ROLE_NAME_MAX) return `A role's name is at most ${ROLE_NAME_MAX} characters`;
   if (/[\u0000-\u001f\u007f]/.test(text)) return "A role's name is one line of text";
   if (CODE.test(text)) return "Start the name with a capital letter, or use more than one word";
+  // The admin log keeps a role's name for good, and names no person and no address.
+  if (text.includes("@")) return "Name the office, not a person: a role's name cannot hold an email address";
   if (RESERVED_NAMES.includes(text.toLowerCase().replace(/\s+/g, " "))) return "That is the name of a built-in role";
   return null;
 }

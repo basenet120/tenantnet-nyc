@@ -6,7 +6,7 @@ import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { EnterBuildingButton } from "@/components/enter-building-button";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
-import { can, roleStamp, viewerFor } from "@/lib/permissions";
+import { accessOf, can, roleStamp, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 import { membersOf } from "@/lib/roles";
 
@@ -58,7 +58,7 @@ export default async function BuildingDetailPage({
         <h1 className="text-3xl tracking-tight">{building.name}</h1>
       </div>
 
-      <SystemAdminNav current="/admin/system/buildings" pendingSignups={pendingSignups} />
+      <SystemAdminNav current="/admin/system/buildings" pendingSignups={pendingSignups} access={accessOf(session)} />
 
       {/* Quick Actions */}
       <div className="mt-6 flex gap-3">

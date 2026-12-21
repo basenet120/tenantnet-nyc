@@ -23,8 +23,12 @@ buildings side by side.
   and nothing the last one kept to itself.
 - The interface, posts and comments are translated into Spanish, Chinese, Russian, Yiddish,
   Arabic, French, Haitian Creole, Bengali and Korean.
-- Three kinds of admin: a tenant rep runs a building, a management rep reads the posts
-  that are for the whole building, and a system admin sets up buildings.
+- Three kinds of admin are built in: a tenant rep runs a building, a management rep reads
+  the posts that are for the whole building, and a system admin sets up buildings. A system
+  admin can define further roles, each a set of permissions on the tenant side or on the
+  management side of a building, and a tenant rep gives them to admin accounts. A role on
+  the management side can never be given anything tenants keep from management.
+- One admin account can have a role in several buildings, and works in one at a time.
 - What an admin does (deleting a post, changing a status, rotating a door code and so on)
   is recorded in a log that the building's tenants can read and nobody can change.
 

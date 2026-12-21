@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { adminNavItems } from "@/components/admin-nav";
+import { systemNavItems } from "@/components/system-admin-nav";
 import { appStrings } from "@/i18n/strings";
 import {
   BUILT_IN_ROLES,
@@ -21,6 +23,8 @@ import {
   type AdminViewer,
   type Permission,
 } from "@/lib/permissions";
+import { ACCESS_UNTIL_READ } from "@/lib/use-admin-context";
+import { accessFor } from "./helpers/viewers";
 
 // The closed list of permissions, the three roles every installation has, and the wall
 // between the two sides of a building. Nothing here touches the database: what the rules
@@ -250,7 +254,7 @@ describe("how a role is written into a record that outlives it", () => {
     expect(roleNameProblem(name)).toBeTruthy();
   });
 
-  it.each([["nothing", ""], ["spaces", "   "], ["a name that is too long", `S${"e".repeat(60)}`], ["a line break", "Secretary\nTenant Rep"], ["a NUL character", "Secret\0ary"], ["a number", 7], ["no name", undefined]])(
+  it.each([["nothing", ""], ["spaces", "   "], ["a name that is too long", `S${"e".repeat(60)}`], ["a line break", "Secretary\nTenant Rep"], ["a NUL character", "Secret\0ary"], ["a number", 7], ["no name", undefined], ["an email address", "Rita.Rep@example.test"], ["a name with an address in it", "Ask rita@example.test"]])(
     "a defined role cannot be named %s",
     (_, name) => {
       expect(roleNameProblem(name)).toBeTruthy();
@@ -259,6 +263,27 @@ describe("how a role is written into a record that outlives it", () => {
 
   it.each(["Secretary", "Building Secretary", "Comité de vivienda", "住户委员会", "Property manager (read-only)", "Co-chair"])("a defined role can be named %s", (name) => {
     expect(roleNameProblem(name)).toBeNull();
+  });
+});
+
+describe("the navigation a page draws before the browser has read who is looking", () => {
+  // Four admin pages are drawn in the browser. The server sends their frame to whoever asks
+  // for the address, a management rep and a visitor with no session included, before the
+  // page knows who that is. Neither of the two links that came with roles is in that frame.
+  const hrefs = (items: { href: string }[]) => items.map((item) => item.href);
+
+  it("is a building's as it was before roles could be given: no link to the page where they are", () => {
+    expect(hrefs(adminNavItems(ACCESS_UNTIL_READ))).toEqual(["/admin", "/admin/units", "/admin/moderation", "/admin/notifications", "/audit-log", "/reports", "/vault"]);
+    // Once the page has read that its reader gives roles, the link is there.
+    expect(hrefs(adminNavItems(accessFor("tenant_rep")))).toContain("/admin/admins");
+  });
+
+  it("links to the page where roles are defined only for a reader known to define them", () => {
+    const before = ["/admin/system", "/admin/system/buildings", "/admin/system/signups", "/audit-log"];
+
+    expect(hrefs(systemNavItems(ACCESS_UNTIL_READ))).toEqual(before);
+    for (const reader of [null, accessFor("unit"), accessFor("mgmt_rep"), accessFor("tenant_rep")]) expect(hrefs(systemNavItems(reader))).toEqual(before);
+    expect(hrefs(systemNavItems(accessFor("system_admin")))).toEqual(["/admin/system", "/admin/system/buildings", "/admin/system/signups", "/admin/system/roles", "/audit-log"]);
   });
 });
 

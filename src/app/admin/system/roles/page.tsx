@@ -4,7 +4,7 @@ import SystemAdminNav from "@/components/system-admin-nav";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAdminStrings } from "@/lib/get-admin-strings";
-import { can } from "@/lib/permissions";
+import { accessOf, can } from "@/lib/permissions";
 import { listRoles } from "@/lib/role-definitions";
 
 /**
@@ -32,7 +32,7 @@ export default async function RolesPage() {
         <h1 className="text-3xl tracking-tight">{t("roles_title")}</h1>
       </div>
 
-      <SystemAdminNav current="/admin/system/roles" pendingSignups={pendingSignups} />
+      <SystemAdminNav current="/admin/system/roles" pendingSignups={pendingSignups} access={accessOf(session)} />
 
       <RolesManager builtIn={roles.builtIn} roles={roles.roles} mayHold={roles.mayHold} />
     </div>

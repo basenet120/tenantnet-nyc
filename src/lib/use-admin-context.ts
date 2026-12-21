@@ -7,14 +7,21 @@ import { useBrowserValue } from "./use-browser-value";
 // The admin layout writes both attributes on the element that wraps every admin page.
 const adminAttribute = (name: string) => document.querySelector("[data-admin-access]")?.getAttribute(name) ?? null;
 
-// What a page shows until it has read the attribute: the links a tenant rep has, as
-// before. It is the navigation only: the routes behind every link ask the session.
+// What a page shows until it has read the attribute: the links a tenant rep had before
+// roles could be given, as before. The server draws that for whoever asks for the page, so
+// the link to the page where roles are given is not among them: it is drawn once the page
+// has read that its reader gives roles. It is the navigation only: the routes behind every
+// link ask the session.
 const tenantRep = builtInRole(TENANT_REP);
-const UNTIL_READ: Access = { type: "admin", side: tenantRep.side, permissions: tenantRep.permissions };
+export const ACCESS_UNTIL_READ: Access = {
+  type: "admin",
+  side: tenantRep.side,
+  permissions: tenantRep.permissions.filter((permission) => permission !== "assign_roles"),
+};
 
 /** What the layout wrote, read as an Access: anything else in it is not one. */
 function readAccess(written: string | null): Access {
-  if (written === null) return UNTIL_READ;
+  if (written === null) return ACCESS_UNTIL_READ;
   try {
     const { side, permissions } = JSON.parse(written) as { side?: unknown; permissions?: unknown };
     if ((side !== "tenant" && side !== "management") || !Array.isArray(permissions)) return null;

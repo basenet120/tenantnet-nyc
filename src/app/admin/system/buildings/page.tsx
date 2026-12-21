@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
-import { can, viewerFor } from "@/lib/permissions";
+import { accessOf, can, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 
 export default async function BuildingsListPage() {
@@ -35,7 +35,7 @@ export default async function BuildingsListPage() {
         <h1 className="text-3xl tracking-tight">{t("system_buildings")}</h1>
       </div>
 
-      <SystemAdminNav current="/admin/system/buildings" pendingSignups={pendingSignups} />
+      <SystemAdminNav current="/admin/system/buildings" pendingSignups={pendingSignups} access={accessOf(session)} />
 
       <div className="mt-8">
         {buildings.length === 0 ? (

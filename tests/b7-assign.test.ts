@@ -8,6 +8,7 @@ import { POST as inviteMgmtRep } from "@/app/api/admin/invite-mgmt/route";
 import { GET as listMembers, POST as addMember } from "@/app/api/admin/members/route";
 import { DELETE as removeMember, PATCH as changeMember } from "@/app/api/admin/members/[id]/route";
 import { POST as adminLogin } from "@/app/api/auth/admin/route";
+import { POST as tenantLogin } from "@/app/api/auth/tenant/route";
 import { getSession } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
@@ -477,14 +478,17 @@ describe("DELETE /api/admin/members/[id]", () => {
     await remove((await membershipOf(s.helper, s.building.id)).id);
     signOut();
 
-    const login = await adminLogin(apiRequest("/api/auth/admin", { body: { email: "helper@example.test", password } }));
+    // An admin can sign in at either page, and neither lets this account in.
+    const atTheAdminPage = await adminLogin(apiRequest("/api/auth/admin", { body: { email: "helper@example.test", password } }));
+    const atTheTenantPage = await tenantLogin(apiRequest("/api/auth/tenant", { body: { username: "helper@example.test", password } }));
 
-    expect(login.status).toBe(403);
+    expect([atTheAdminPage.status, atTheTenantPage.status]).toEqual([403, 403]);
     expect(await prisma.session.count({ where: { adminId: s.helper.id } })).toBe(0);
     expect(await getSession()).toBeNull();
     // A wrong password is answered as for any account: nothing says that this one has no role.
     const wrong = await adminLogin(apiRequest("/api/auth/admin", { body: { email: "helper@example.test", password: "not-the-password" } }));
-    expect(wrong.status).toBe(401);
+    const wrongAtTheTenantPage = await tenantLogin(apiRequest("/api/auth/tenant", { body: { username: "helper@example.test", password: "not-the-password" } }));
+    expect([wrong.status, wrongAtTheTenantPage.status]).toEqual([401, 401]);
   });
 });
 
