@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import AdminNav from "@/components/admin-nav";
 import { POST_STATUS } from "@/lib/constants";
+import { stampedRole } from "@/lib/permissions";
 import { useAdminContext } from "@/lib/use-admin-context";
 import { useAdminI18n } from "@/components/admin-i18n-provider";
 
@@ -29,7 +30,7 @@ type Post = {
 };
 
 export default function ModerationPage() {
-  const { role, buildingName } = useAdminContext();
+  const { access, buildingName } = useAdminContext();
   const { t } = useAdminI18n();
   const [posts, setPosts] = useState<Post[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
@@ -137,10 +138,9 @@ export default function ModerationPage() {
 
   function postAuthorLabel(post: Post) {
     if (post.admin) {
-      const tag = post.admin.role === "system_admin" ? t("mod_role_system_admin")
-        : post.admin.role === "tenant_rep" ? t("mod_role_tenant_rep")
-        : post.admin.role === "mgmt_rep" ? t("mod_role_mgmt_rep")
-        : t("mod_role_staff");
+      // The role the post was signed with: a built-in role by its string, a defined role by its name.
+      const { key, name } = stampedRole(post.admin.role);
+      const tag = key ? t(`mod_role_${key}`) : name || t("mod_role_staff");
       return post.admin.name ? `${post.admin.name} (${tag})` : post.admin.email;
     }
     return post.unit?.label ?? t("mod_unknown_author");
@@ -153,7 +153,7 @@ export default function ModerationPage() {
           <p className="section-label border-b-0 mb-1">{t("building_title")}</p>
           <h1 className="text-3xl tracking-tight">{t("mod_title")}</h1>
         </div>
-        <AdminNav current="/admin/moderation" role={role} buildingName={buildingName} />
+        <AdminNav current="/admin/moderation" access={access} buildingName={buildingName} />
         <p className="mt-8 text-sm text-[var(--color-text-secondary)]">{t("mod_loading")}</p>
       </div>
     );
@@ -167,7 +167,7 @@ export default function ModerationPage() {
         <h1 className="text-3xl tracking-tight">{t("mod_title")}</h1>
       </div>
 
-      <AdminNav current="/admin/moderation" role={role} buildingName={buildingName} />
+      <AdminNav current="/admin/moderation" access={access} buildingName={buildingName} />
 
       {/* Create Bulletin */}
       <div className="mt-8 card-dark border-l-[3px] border-l-terracotta">

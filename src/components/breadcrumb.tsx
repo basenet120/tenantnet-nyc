@@ -135,6 +135,11 @@ function buildAdminBreadcrumb(pathname: string, t: (key: any) => string): Segmen
       return crumbs;
     }
 
+    if (pathname === "/admin/system/roles") {
+      crumbs.push({ href: pathname, label: t("breadcrumb_roles") });
+      return crumbs;
+    }
+
     return crumbs;
   }
 
@@ -150,6 +155,7 @@ function buildAdminBreadcrumb(pathname: string, t: (key: any) => string): Segmen
     "/admin/sections": t("breadcrumb_sections"),
     "/admin/moderation": t("breadcrumb_moderation"),
     "/admin/onboard": t("breadcrumb_onboard"),
+    "/admin/admins": t("breadcrumb_admins"),
   };
 
   if (ADMIN_ROUTES[pathname]) {

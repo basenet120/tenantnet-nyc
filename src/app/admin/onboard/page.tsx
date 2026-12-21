@@ -133,6 +133,8 @@ export default function OnboardWizardPage() {
 
       const data = await res.json();
       toast.success(`${data.buildingName} onboarded! ${data.unitCount} units, ${data.recordCount} NYC records.`);
+      // The tenant rep's address had an admin account: it was not given a second one.
+      if (data.existingAccount) toast.info(t("onboard_existing_account"), { duration: 15000 });
       router.push("/admin/system/buildings");
     } catch {
       toast.error(t("onboard_error"));

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import bcrypt from "bcryptjs";
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
+import { adminsAsBefore } from "./helpers/admins";
 
 /**
  * Runs prisma/seed.ts the way `npx prisma db seed` does, against the test database. Both
@@ -29,7 +30,7 @@ describe("prisma/seed.ts", () => {
     const first = seed({ ADMIN_EMAIL: " Admin@Example.TEST ", ADMIN_PASSWORD: "a-seeded-password" });
 
     expect(first.status, first.stderr).toBe(0);
-    const admins = await prisma.admin.findMany({ orderBy: { role: "asc" } });
+    const admins = await adminsAsBefore();
     expect(admins.map((admin) => [admin.role, admin.email])).toEqual([
       ["system_admin", "admin@example.test"],
       ["tenant_rep", "rep@tenantnet.nyc"],
@@ -44,6 +45,6 @@ describe("prisma/seed.ts", () => {
     const again = seed({ ADMIN_EMAIL: "ADMIN@example.test", ADMIN_PASSWORD: "another-password" });
 
     expect(again.status, again.stderr).toBe(0);
-    expect(await prisma.admin.findMany({ orderBy: { role: "asc" } })).toEqual(admins);
+    expect(await adminsAsBefore()).toEqual(admins);
   });
 });

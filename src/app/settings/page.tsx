@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n-provider";
 import { ACCOUNT_LIMITS, PASSWORD_MAX_LENGTH } from "@/lib/account-input";
+import { isSystemAdminRole } from "@/lib/permissions";
 import { clearTranslationCacheInEveryTab } from "@/lib/translation-cache";
 
 type Settings = {
@@ -189,7 +190,7 @@ export default function SettingsPage() {
       >
         <div className="max-w-2xl mx-auto flex items-center gap-3">
           <Link
-            href={settings?.type === "admin" ? (settings.role === "system_admin" ? "/admin/system" : "/admin") : "/dashboard"}
+            href={settings?.type === "admin" ? (isSystemAdminRole(settings.role) ? "/admin/system" : "/admin") : "/dashboard"}
             className="hover:opacity-70 transition-opacity"
             style={{ color: "var(--color-text-secondary)" }}
             aria-label="Back to dashboard"

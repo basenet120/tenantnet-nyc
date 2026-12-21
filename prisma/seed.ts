@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { generateBuildingRecordUrls } from "../src/lib/nyc-records.js";
 import { generateBuildingEmail } from "../src/lib/building-email.js";
+import { TENANT_REP } from "../src/lib/permissions.js";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
@@ -58,14 +59,15 @@ async function main() {
   const adminEmail = (process.env.ADMIN_EMAIL || "admin@tenantnet.nyc").trim().toLowerCase();
   const adminHash = await bcrypt.hash(adminPassword, 10);
 
+  // A system admin holds the built-in role of that name (src/lib/permissions.ts), which is
+  // in the code and not in a row: the account is marked, and belongs to no building.
   await prisma.admin.upsert({
     where: { email: adminEmail },
-    update: { role: "system_admin", buildingId: null },
+    update: { isSystemAdmin: true, memberships: { deleteMany: {} } },
     create: {
       email: adminEmail,
       passwordHash: adminHash,
-      role: "system_admin",
-      buildingId: null,
+      isSystemAdmin: true,
       name: "System Admin",
     },
   });
@@ -74,16 +76,20 @@ async function main() {
   const repEmail = "rep@tenantnet.nyc";
   const repHash = await bcrypt.hash(adminPassword, 10);
 
-  await prisma.admin.upsert({
+  // The tenant rep has the built-in role of that name in this building: a membership.
+  const rep = await prisma.admin.upsert({
     where: { email: repEmail },
-    update: { role: "tenant_rep", buildingId: building.id },
+    update: { isSystemAdmin: false },
     create: {
       email: repEmail,
       passwordHash: repHash,
-      role: "tenant_rep",
-      buildingId: building.id,
       name: "Tenant Rep",
     },
+  });
+  await prisma.adminMembership.upsert({
+    where: { adminId_buildingId: { adminId: rep.id, buildingId: building.id } },
+    update: { builtIn: TENANT_REP, roleId: null },
+    create: { adminId: rep.id, buildingId: building.id, builtIn: TENANT_REP },
   });
 
   // 4. Seed 17 units: 1A on floor 1, then 2A-2D through 5A-5D

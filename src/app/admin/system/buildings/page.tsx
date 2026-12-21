@@ -4,22 +4,23 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { accessOf, can, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 
 export default async function BuildingsListPage() {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     redirect("/admin/login");
   }
 
   // Each building's posts are counted through the rule a list of them would go through.
-  const visiblePosts = postVisibilityWhere({ type: "admin", role: session.role, buildingId: null });
+  const visiblePosts = postVisibilityWhere(viewerFor(session, null));
 
   const [buildings, pendingSignups] = await Promise.all([
     prisma.building.findMany({
       orderBy: { createdAt: "desc" },
       include: {
-        _count: { select: { units: true, posts: { where: visiblePosts }, admins: true } },
+        _count: { select: { units: true, posts: { where: visiblePosts }, memberships: true } },
       },
     }),
     prisma.buildingSignup.count({ where: { status: "pending" } }),
@@ -34,7 +35,7 @@ export default async function BuildingsListPage() {
         <h1 className="text-3xl tracking-tight">{t("system_buildings")}</h1>
       </div>
 
-      <SystemAdminNav current="/admin/system/buildings" pendingSignups={pendingSignups} />
+      <SystemAdminNav current="/admin/system/buildings" pendingSignups={pendingSignups} access={accessOf(session)} />
 
       <div className="mt-8">
         {buildings.length === 0 ? (
@@ -61,7 +62,7 @@ export default async function BuildingsListPage() {
                     <div className="flex gap-4 text-xs text-[var(--color-text-secondary)]">
                       <span>{b._count.units} units</span>
                       <span>{b._count.posts} posts</span>
-                      <span>{b._count.admins} admins</span>
+                      <span>{b._count.memberships} admins</span>
                     </div>
                     <p className="text-xs text-[var(--color-text-secondary)] mt-1">
                       {b.createdAt.toLocaleDateString()}

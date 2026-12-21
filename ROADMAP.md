@@ -66,6 +66,8 @@ the rank-and-file shareholders/owners as full participants.
 
 ### Modular Role System
 
+**Status:** Shipped in December 2026 (phase B7).
+
 **What:** Refactor the current fixed role system (`tenant_rep`, `mgmt_rep`,
 `system_admin`) into a permission grant model. Each role is a named bundle
 of capabilities (post, comment, moderate, vote, sign documents, etc.).
@@ -81,6 +83,25 @@ from a Bronx tenant association without forking the codebase.
 - UI for building admins to compose their own roles, or only system admin
   can define new role types?
 - Audit log requirements grow — who granted what permission to whom, when.
+
+**As built:** A role is a name, a side of the building (the tenant side, or the management
+side) and a set of permissions from a closed list of fourteen, each for one thing an admin
+may do: comment, post, read the posts for the tenant rep, moderate, see tenants' names, see
+and rotate door codes, manage sections, handle reports, keep the vault, read every detail
+of the admin log, keep the mutual-aid pages, give roles. The three roles there were are
+built in, hold what they held, and cannot be changed or removed; every tenant rep,
+management rep and system admin became one of them, with nothing changed in what it sees or
+does. Only a system admin defines further roles (`/admin/system/roles`). In a building,
+whoever holds the permission to give roles (a tenant rep does) gives an admin account one,
+changes it or takes it away (`/admin/admins`): nobody gives more than they hold, nobody
+changes their own role, and a building is never left with nobody who can give roles. A role
+on the management side can be allowed to comment and nothing else, and a role never changes
+sides: that is refused where roles are defined, where they are read, where they are asked,
+and by the database. Defining, changing or removing a role, and giving one to an account,
+changing it or taking it away, are each in the admin log, which names the role and never
+the person. Roles are for admin accounts: a unit has none, and votes and signatures are not
+permissions yet. `CLAUDE.md` ("Roles and permissions") has the list, the rules, and how a
+later feature adds a permission.
 
 ---
 
@@ -327,10 +348,22 @@ Less glamorous but critical for the platform to scale.
 
 ### Multi-Building Tenant Reps
 
+**Status:** Shipped in December 2026 (phase B7).
+
 **What:** A tenant rep currently manages one building. Some experienced
 organizers manage 3-5 buildings (tenant union staff, neighborhood TA
 chairs). Allow a single admin account to manage multiple buildings with
 clear scoping.
+
+**As built:** An admin account has a role in each building it belongs to, and the roles can
+differ: a tenant rep in one building can be on the management side of another. Giving a
+role to an address that already has an admin account adds the building to that account,
+which keeps its password; there is never a second account for one address. The account
+works in one building at a time and goes from one to another with the building switcher in
+the admin navigation. Nothing crosses: what it may see and do is the role it has in the
+building it is in, read again on every request, and its email settings (forwarded posts,
+the weekly digest) are kept for each building separately. Taking its role in a building
+away signs it out of that building and leaves the others as they are.
 
 ### Audit Log
 

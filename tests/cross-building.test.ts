@@ -53,6 +53,7 @@ import {
   type Fixture,
 } from "./helpers/cross-building";
 import { createUnit } from "./helpers/factories";
+import { adminsAsBefore } from "./helpers/admins";
 import { ACCEPTED } from "./helpers/outbox";
 import { NOT_FOUND, pageText, redirectTo } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
@@ -331,7 +332,7 @@ describe("a building named in the body of a request", () => {
     // The invitation itself belongs to the accounts tests. Here: whatever it created is at
     // home, and it is a management rep whatever role was asked for.
     expectChangesAtHomeOnly(changes, f);
-    const invited = await prisma.admin.findMany({ where: { email: "new-manager@example.test" } });
+    const invited = await adminsAsBefore({ email: "new-manager@example.test" });
     expect(invited).toMatchObject([{ buildingId: f.home.building.id, role: "mgmt_rep" }]);
   });
 
@@ -352,7 +353,8 @@ describe("a building named in the body of a request", () => {
 
     expect(response.status).toBe(200);
     expectChangesAtHomeOnly(changes, f);
-    expect(changes).toMatchObject([{ table: "admins", change: "changed", row: { id: me?.type === "admin" && me.adminId, building_id: f.home.building.id } }]);
+    // The settings are kept with the role the caller has in its own building.
+    expect(changes).toMatchObject([{ table: "admin_memberships", change: "changed", row: { admin_id: me?.type === "admin" && me.adminId, building_id: f.home.building.id } }]);
   });
 
   it("is ignored by PATCH /api/settings and POST /api/register: each writes to the caller's own unit and no other", async () => {

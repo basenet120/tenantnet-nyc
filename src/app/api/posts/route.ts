@@ -3,8 +3,9 @@ import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { afterResponse } from "@/lib/after-response";
 import { notifyNewPost } from "@/lib/notifications";
-import { postColumns, readPostInput } from "@/lib/post-input";
+import { postColumns, postLevelsFor, readPostInput } from "@/lib/post-input";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
+import { signature } from "@/lib/roles";
 
 // A post in another language is two calls to the translation model, and every post is
 // something the whole building is shown.
@@ -16,9 +17,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // A management rep reads the posts open to it and comments on them; it does not post.
-  // The dashboard never offered them the button; this is the same rule, enforced.
-  if (session.type === "admin" && session.role === "mgmt_rep") {
+  // An admin posts with a role that may: a management rep reads the posts open to it and
+  // comments on them, and does not post. The dashboard never offered them the button; this
+  // is the same rule, enforced.
+  if (session.type === "admin" && postLevelsFor(session).length === 0) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -43,7 +45,8 @@ export async function POST(request: Request) {
     data: {
       ...(await postColumns(session, input)),
       buildingId,
-      ...(session.type === "admin" ? { adminId: session.adminId } : { unitId: session.unitId }),
+      // An admin's post is signed with the role it is written in.
+      ...(session.type === "admin" ? { adminId: session.adminId, ...signature(session) } : { unitId: session.unitId }),
       images: { create: input.imageUrls.map((url) => ({ url })) },
       recipients: { create: input.recipientUnitIds.map((unitId) => ({ unitId })) },
     },

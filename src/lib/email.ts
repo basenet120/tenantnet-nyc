@@ -299,6 +299,64 @@ export async function sendMgmtRepInvite(
   }]);
 }
 
+/** An admin account was made for `to`, with a role other than the management rep's: the role, the building and the password. */
+export async function sendAdminInvite(
+  to: string,
+  buildingName: string,
+  roleName: string,
+  tempPassword: string,
+) {
+  return deliver("admin invite", [{
+    to,
+    subject: `You've been invited to TENANTNET.NYC — ${buildingName}`,
+    html: wrapHtml(`
+        <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
+          Admin Invite
+        </h2>
+        <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
+          You've been given the role <strong>${esc(roleName)}</strong> for <strong>${esc(buildingName)}</strong> on TENANTNET.NYC.
+        </p>
+        <div style="background:#2a2a2a;border:2px solid #3a3a3a;padding:20px;margin-bottom:24px;">
+          <p style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:0.15em;color:#a8a29e;">Your Temporary Password</p>
+          <p style="margin:0;font-size:18px;font-weight:700;color:#f5f0eb;font-family:monospace;">${esc(tempPassword)}</p>
+          <p style="margin:8px 0 0;font-size:12px;color:#a8a29e;">Please change this after your first login.</p>
+        </div>
+        <a href="${esc(`${getSiteUrl()}/admin/login`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
+          Sign In
+        </a>
+      `),
+  }]);
+}
+
+/**
+ * An admin account that already existed was given a role in one more building. It carries
+ * no password: the account has one, and this goes to an address nobody has checked again.
+ */
+export async function sendRoleAddedEmail(
+  to: string,
+  buildingName: string,
+  roleName: string,
+) {
+  return deliver("role added", [{
+    to,
+    subject: `You have been given a role on TENANTNET.NYC — ${buildingName}`,
+    html: wrapHtml(`
+        <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
+          A New Role
+        </h2>
+        <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
+          Your admin account now has the role <strong>${esc(roleName)}</strong> for <strong>${esc(buildingName)}</strong> on TENANTNET.NYC.
+        </p>
+        <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
+          Sign in with the address and the password you already use. If you have a role in more than one building, the building switcher on the admin pages takes you from one to another.
+        </p>
+        <a href="${esc(`${getSiteUrl()}/admin/login`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
+          Sign In
+        </a>
+      `),
+  }]);
+}
+
 export async function sendTenantRepInvite(
   to: string,
   buildingName: string,

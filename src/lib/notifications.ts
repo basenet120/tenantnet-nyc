@@ -1,4 +1,4 @@
-import type { AdminRole, PostStatus, Prisma } from "@/generated/prisma/client";
+import type { PostStatus, Prisma } from "@/generated/prisma/client";
 import { EMAIL_PATTERN } from "./constants";
 import { prisma } from "./db";
 import {
@@ -8,7 +8,10 @@ import {
   sendPostForwardEmail,
   sendStatusChangeNotification,
 } from "./email";
+import { viewerFor } from "./permissions";
 import { canViewPost } from "./post-filters";
+import { roleInEnglish } from "./role-wording";
+import { membersOf } from "./roles";
 import { getSiteUrl } from "./site-url";
 
 // Who is emailed when something happens to a post. Three rules hold for every email here:
@@ -29,16 +32,13 @@ export function postUrl(postId: string): string {
   return `${getSiteUrl()}/post/${postId}`;
 }
 
-// Admins are named in emails by role, never by name or address.
-const ROLE_LABELS: Record<AdminRole, string> = {
-  system_admin: "System Admin",
-  tenant_rep: "Tenant Rep",
-  mgmt_rep: "Management Rep",
-};
+// Admins are named in emails by role, never by name or address: the role the post or the
+// comment was signed with when it was written.
+type Author = { unit: { label: string } | null; adminId: string | null; authorRole: string | null; authorSide: "tenant" | "management" | null };
 
-function authorLabel(author: { unit: { label: string } | null; admin: { role: AdminRole } | null }): string {
+function authorLabel(author: Author): string {
   if (author.unit) return `Unit ${author.unit.label}`;
-  return author.admin ? ROLE_LABELS[author.admin.role] : "Building Admin";
+  return author.adminId ? roleInEnglish(author.authorRole ?? "", author.authorSide) : "Building Admin";
 }
 
 type Address = string | null | undefined;
@@ -80,22 +80,22 @@ async function unitAddresses(
 }
 
 /**
- * The addresses of the admins `post` is forwarded to: those of its building who turned
- * forwarding on, for this section or for all of them, and who may see the post. A system
- * admin belongs to no building and is forwarded nothing.
+ * The addresses of the admins `post` is forwarded to: those with a role in its building
+ * who turned forwarding on there, for this section or for all of them, and who may see the
+ * post with that role. The switch is the membership's: an account with a role in two
+ * buildings chooses for each. A system admin belongs to no building and is forwarded nothing.
  */
 async function forwardAddresses(post: { id: string; buildingId: string; sectionId: string }, except: Address[]): Promise<string[]> {
-  const admins = await prisma.admin.findMany({
+  const settings = await prisma.adminMembership.findMany({
     where: { buildingId: post.buildingId, autoForwardPosts: true },
-    select: { email: true, role: true, buildingId: true, autoForwardSections: true },
+    select: { id: true, autoForwardSections: true },
   });
-  const subscribed = admins.filter((admin) => {
-    const sections = Array.isArray(admin.autoForwardSections) ? admin.autoForwardSections : [];
-    return sections.length === 0 || sections.includes(post.sectionId);
+  const chosen = new Map(settings.map((membership) => [membership.id, Array.isArray(membership.autoForwardSections) ? membership.autoForwardSections : []]));
+  const subscribed = (await membersOf(post.buildingId)).filter((member) => {
+    const sections = chosen.get(member.id);
+    return sections !== undefined && (sections.length === 0 || sections.includes(post.sectionId));
   });
-  const maySee = await Promise.all(
-    subscribed.map((admin) => canViewPost({ type: "admin", role: admin.role, buildingId: admin.buildingId }, post.id)),
-  );
+  const maySee = await Promise.all(subscribed.map((member) => canViewPost(viewerFor(member.role, post.buildingId), post.id)));
   return addresses(subscribed.filter((_, i) => maySee[i]), except);
 }
 
@@ -113,10 +113,12 @@ export async function notifyNewPost(postId: string): Promise<void> {
         buildingId: true,
         sectionId: true,
         adminId: true,
+        authorRole: true,
+        authorSide: true,
         visibility: true,
         section: { select: { name: true } },
         unit: { select: { label: true, email: true } },
-        admin: { select: { role: true, email: true } },
+        admin: { select: { email: true } },
       },
     });
     if (!post) return;
@@ -142,8 +144,11 @@ export async function notifyNewComment(commentId: string): Promise<void> {
     const comment = await prisma.comment.findUnique({
       where: { id: commentId },
       select: {
+        adminId: true,
+        authorRole: true,
+        authorSide: true,
         unit: { select: { label: true, email: true } },
-        admin: { select: { role: true, email: true } },
+        admin: { select: { email: true } },
         post: { select: { id: true, title: true, buildingId: true, unitId: true } },
       },
     });

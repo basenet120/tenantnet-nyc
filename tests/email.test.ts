@@ -61,6 +61,9 @@ const TEMPLATES: [name: Sender, call: (email: Email) => Promise<number>, fields:
   ],
   ["sendMgmtRepInvite", (email) => email.sendMgmtRepInvite("to@example.test", hostile("buildingName"), hostile("tempPassword")), ["buildingName", "tempPassword"]],
   ["sendTenantRepInvite", (email) => email.sendTenantRepInvite(hostile("to"), hostile("buildingName"), hostile("tempPassword")), ["to", "buildingName", "tempPassword"]],
+  // The name of a role is text a system admin typed.
+  ["sendAdminInvite", (email) => email.sendAdminInvite("to@example.test", hostile("buildingName"), hostile("roleName"), hostile("tempPassword")), ["buildingName", "roleName", "tempPassword"]],
+  ["sendRoleAddedEmail", (email) => email.sendRoleAddedEmail("to@example.test", hostile("buildingName"), hostile("roleName")), ["buildingName", "roleName"]],
   ["sendBuildingSignupConfirmation", (email) => email.sendBuildingSignupConfirmation("to@example.test"), []],
   ["sendPostForwardEmail", (email) => email.sendPostForwardEmail(["to@example.test"], hostile("postTitle"), hostile("sectionName"), HOSTILE_URL), ["postTitle", "sectionName"]],
   [

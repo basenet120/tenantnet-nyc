@@ -2,17 +2,19 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { afterResponse } from "@/lib/after-response";
-import { audited } from "@/lib/audit-log";
+import { audited, roleValue } from "@/lib/audit-log";
 import { randomBytes } from "crypto";
 import { ACCOUNT_LIMITS, boundedText, normalizeEmail, passwordProblem } from "@/lib/account-input";
 import { generateBuildingRecordUrls, lookupHpdBuildingId } from "@/lib/nyc-records";
 import { generateBuildingEmail } from "@/lib/building-email";
-import { sendTenantRepInvite } from "@/lib/email";
+import { sendRoleAddedEmail, sendTenantRepInvite } from "@/lib/email";
 import { hashPassword } from "@/lib/passwords";
+import { TENANT_REP, can } from "@/lib/permissions";
+import { roleInEnglish } from "@/lib/role-wording";
 
 export async function POST(request: Request) {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -45,11 +47,12 @@ export async function POST(request: Request) {
   if (problem) {
     return NextResponse.json({ error: `Tenant rep ${problem.toLowerCase()}` }, { status: 400 });
   }
-  // Without this the whole onboarding would fail on the address further down, as an error
-  // nobody could read.
-  const existingAdmin = await prisma.admin.findUnique({ where: { email: repEmail }, select: { id: true } });
-  if (existingAdmin) {
-    return NextResponse.json({ error: "An admin with this email already exists" }, { status: 409 });
+  // An address that has an admin account already is not given a second one: that account
+  // becomes the new building's tenant rep as well, and keeps its own name and password.
+  // A system admin's account belongs to no building, and is not made a rep of one.
+  const existingAdmin = await prisma.admin.findUnique({ where: { email: repEmail }, select: { id: true, isSystemAdmin: true } });
+  if (existingAdmin?.isSystemAdmin) {
+    return NextResponse.json({ error: "A system admin's account cannot be a building's tenant rep" }, { status: 409 });
   }
 
   const passwordHash = await hashPassword(tenantRepPassword);
@@ -129,21 +132,26 @@ export async function POST(request: Request) {
       });
     }
 
-    // 4. Create tenant rep admin
-    const admin = await tx.admin.create({
-      data: {
-        email: repEmail,
-        passwordHash,
-        role: "tenant_rep",
-        buildingId: building.id,
-        name: repName || null,
-        invitedBy: session.adminId,
-      },
-    });
-    // The first entry of the new building's log.
-    await record({ kind: "role_granted", buildingId: building.id, subjectId: admin.id, details: { role: { code: "tenant_rep" } } });
+    // 4. The building's tenant rep: a new admin account, or one more building for the
+    // account the address has. Either is the first entry of the new building's log.
+    const held = { buildingId: building.id, builtIn: TENANT_REP };
+    if (existingAdmin) {
+      await tx.adminMembership.create({ data: { adminId: existingAdmin.id, ...held } });
+      await record({ kind: "role_added", buildingId: building.id, subjectId: existingAdmin.id, details: { role: roleValue(TENANT_REP) } });
+    } else {
+      const admin = await tx.admin.create({
+        data: {
+          email: repEmail,
+          passwordHash,
+          name: repName || null,
+          invitedBy: session.adminId,
+          memberships: { create: held },
+        },
+      });
+      await record({ kind: "role_granted", buildingId: building.id, subjectId: admin.id, details: { role: roleValue(TENANT_REP) } });
+    }
 
-    return { building, admin, unitCount: units.length };
+    return { building, unitCount: units.length };
   });
 
   // 5. Generate building records from NYC identifiers (outside transaction — makes external API call)
@@ -176,13 +184,20 @@ export async function POST(request: Request) {
     // Record generation is best-effort — building is already created
   }
 
-  // Send tenant rep invite email once the response has gone out
-  await afterResponse(() => sendTenantRepInvite(repEmail, result.building.name, tenantRepPassword));
+  // The email goes once the response has gone out. A new account is sent the password that
+  // was typed for it. An account that existed has its own, and is told of the building only.
+  await afterResponse(() =>
+    existingAdmin
+      ? sendRoleAddedEmail(repEmail, result.building.name, roleInEnglish(TENANT_REP))
+      : sendTenantRepInvite(repEmail, result.building.name, tenantRepPassword),
+  );
 
   return NextResponse.json({
     buildingId: result.building.id,
     buildingName: result.building.name,
     unitCount: result.unitCount,
     recordCount,
+    // Said only when it is so: the password typed here was not used.
+    ...(existingAdmin && { existingAccount: true }),
   });
 }

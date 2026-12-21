@@ -20,7 +20,9 @@ Each run drops that database, rebuilds it from `prisma/migrations`, and fails if
 Tests are `tests/*.test.ts` and import `describe`, `it` and `expect` from `vitest`.
 
 - **Rows:** `createBuilding`, `createUnit`, `createAdmin`, `createSection`, `createPost` and `createComment` in `helpers/factories.ts`. `createReport` and `createReportThread` in `helpers/reports.ts`. `createVaultDocument` in `helpers/vault.ts`. `createSkillListing(unit, overrides)` (pass `ownerSince` for an entry a household before left behind) and `createLocalResource(buildingId, overrides)` in `helpers/mutual-aid.ts`.
-- **Who is calling:** `signInAsUnit(unit)` and `signInAsAdmin(admin)` in `helpers/session.ts`. They create a real session row, so `getSession()` and the guards run unchanged.
+- **Admins and their roles:** `createAdmin(role, buildingId)` makes an account with one of the three built-in roles: a tenant rep or a management rep of `buildingId`, or a system admin, which belongs to no building (`null`). It returns the account with `role` and `buildingId` beside it. `createRole({ name, side, permissions })` makes a role as a system admin would define one (the tenant side and everything a role there may hold, unless told otherwise), `createAdminWithRole(role, buildingId)` an account that has it, and `giveRole(admin, buildingId, role)` gives an account a role in one more building. A role, a building and the email settings are no longer on the admin's row: a test that reads them asks `adminAsBefore(id)` or `adminsAsBefore(where)` in `helpers/admins.ts`, or the `admin_memberships` row itself.
+- **Who is calling:** `signInAsUnit(unit)` and `signInAsAdmin(admin)` in `helpers/session.ts`. They create a real session row, so `getSession()` and the guards run unchanged. An admin is signed in to the building of the row a factory returned: `signInAsAdmin(await giveRole(admin, other.id, "mgmt_rep"))` for an account with a role in a second building, `signInAsAdmin(systemAdmin, building.id)` for a system admin who has entered one.
+- **An admin as a viewer, built by hand,** is the side of its role and what the role holds, never a role's name: `adminViewer("tenant_rep", buildingId)` in `helpers/viewers.ts` for one of the three built-in roles, `viewerFor(role, buildingId)` from `@/lib/permissions` for any other, and `accessFor("mgmt_rep")` for what the navigation and the footer are told.
 - **A unit as a viewer, built by hand** (what the notifications do for each recipient) says since when the unit has had its door code: `{ type: "unit", unitId: unit.id, buildingId, since: unit.qrTokenCreatedAt }`, from the row `createUnit` returned. The compiler refuses one without it. What is a unit's own (its posts below the building level, the posts that name it, its reports, its vault) is shown to it from that date on, so a test that backdates such a row backdates the unit's door code as well: `prisma.unit.update({ data: { qrTokenCreatedAt } })`.
 - **A rotated door code:** go through the real route as the tenant rep, then register the unit again through `POST /api/register`, as `a8-rotation.test.ts` does (`rotateDoorCode`, `moveIn`). That file has, as one table, what each viewer may open before a rotation and after it. A new kind of content that is a unit's own is added to it.
 - **Route handlers** are imported and called: `await POST(apiRequest("/api/posts", { body }))`. A route with a parameter takes a second argument, `{ params: Promise.resolve({ id }) }`.
@@ -52,7 +54,37 @@ What each kind of viewer may see inside their own building is in `post-visibilit
 (tenant names, and the two levels that existed first), `b5-visibility.test.ts` (every
 viewer against every level of a post, as one table), `b6-tenant-only.test.ts` (what a
 management rep is given of a tenant-only section) and `a8-rotation.test.ts` (what a unit
-is shown before and after its door code is rotated).
+is shown before and after its door code is rotated). Those ask as the three built-in
+roles. `b7-rules.test.ts` asks as roles a system admin could define: what each permission
+opens and nothing else, as one table, what a role with no permission is shown on each side,
+and that a role on the management side is shown what a management rep is, whatever it
+carries. A new permission, and a new page or route that asks for one, is added there.
+
+## Roles
+
+`b7-permissions.test.ts` holds the list of permissions written out by hand, on the side each
+may be held on: a permission added to `src/lib/permissions.ts` fails it until it is added
+there too, on purpose. It also reads every file under `src/`, `prisma/` and `scripts/` and
+fails when one outside `src/lib/permissions.ts` names a built-in role in quotes: a rule or
+a route asks `can(session, "<permission>")`. `b7-define.test.ts`, `b7-assign.test.ts` and
+`b7-buildings.test.ts` are the routes that define roles, give them, and take an account
+from one of its buildings to another; `b7-notifications.test.ts` is what an account with
+roles in two buildings is emailed for each; `b7-migration.test.ts` is the migration, on
+rows of the shape it was written for.
+
+`b7-unchanged.test.ts` is of another kind: it asks every page and every route as each kind
+of visitor (nobody, two units, a tenant rep, a management rep, and a system admin inside
+the building, outside every building and inside another one), and compares each answer,
+every row a request changed and every email it sent with a record written on the code as
+it was before phase B7 (`tests/b7-unchanged/`). It does not run with the others:
+
+```bash
+B7_WALK=check npx vitest run tests/b7-unchanged.test.ts
+```
+
+Run it after a change to who may see or do what. When it fails it writes what it got next
+to the kept record, as `<visitor>.now.txt`. `B7_WALK=record` replaces the records: only
+after a page or a route was changed on purpose, and after reading the difference.
 
 ## Seeing a test fail
 

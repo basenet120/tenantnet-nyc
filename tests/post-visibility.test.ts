@@ -18,6 +18,7 @@ import { createAdmin, createBuilding, createComment, createPost, createSection, 
 import { elementsNamed, NOT_FOUND, pageText, postRowsReadBy, redirectTo } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
+import { adminViewer } from "./helpers/viewers";
 
 const PUBLIC_TITLE = "Hallway light is out";
 const PRIVATE_TITLE = "Rent strike meeting";
@@ -278,10 +279,10 @@ describe("postVisibilityWhere", () => {
 
     expect(await titlesFor({ type: "unit", unitId: author.id, buildingId, since: author.qrTokenCreatedAt })).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
     expect(await titlesFor({ type: "unit", unitId: neighbour.id, buildingId, since: neighbour.qrTokenCreatedAt })).toEqual([PUBLIC_TITLE]);
-    expect(await titlesFor({ type: "admin", role: "tenant_rep", buildingId })).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
-    expect(await titlesFor({ type: "admin", role: "mgmt_rep", buildingId })).toEqual([PUBLIC_TITLE]);
-    expect(await titlesFor({ type: "admin", role: "system_admin", buildingId })).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
-    expect(await titlesFor({ type: "admin", role: "system_admin", buildingId: null })).toEqual([
+    expect(await titlesFor(adminViewer("tenant_rep", buildingId))).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
+    expect(await titlesFor(adminViewer("mgmt_rep", buildingId))).toEqual([PUBLIC_TITLE]);
+    expect(await titlesFor(adminViewer("system_admin", buildingId))).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
+    expect(await titlesFor(adminViewer("system_admin", null))).toEqual([
       PUBLIC_TITLE,
       PRIVATE_TITLE,
       "In another building",
@@ -298,7 +299,7 @@ describe("postVisibilityWhere", () => {
   it.each(["tenant_rep", "mgmt_rep"] as const)("shows a %s without a building nothing at all", async (role) => {
     await buildingWithEveryViewer();
 
-    expect(await titlesFor({ type: "admin", role, buildingId: null })).toEqual([]);
+    expect(await titlesFor(adminViewer(role, null))).toEqual([]);
   });
 
   it("answers for one post through canViewPost", async () => {
@@ -314,9 +315,9 @@ describe("postVisibilityWhere", () => {
   });
 
   it("lets only the tenant side see tenant names", () => {
-    expect(canSeeTenantNames({ type: "admin", role: "tenant_rep", buildingId: "b" })).toBe(true);
-    expect(canSeeTenantNames({ type: "admin", role: "system_admin", buildingId: null })).toBe(true);
-    expect(canSeeTenantNames({ type: "admin", role: "mgmt_rep", buildingId: "b" })).toBe(false);
+    expect(canSeeTenantNames(adminViewer("tenant_rep", "b"))).toBe(true);
+    expect(canSeeTenantNames(adminViewer("system_admin", null))).toBe(true);
+    expect(canSeeTenantNames(adminViewer("mgmt_rep", "b"))).toBe(false);
     expect(canSeeTenantNames({ type: "unit", unitId: "u", buildingId: "b", since: new Date(0) })).toBe(false);
   });
 });

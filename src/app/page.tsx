@@ -6,6 +6,7 @@ import { LanguagePicker } from "@/components/language-picker";
 import { LandingSkyline } from "@/components/landing-skyline-wrapper";
 import { HeroStarfield } from "@/components/hero-starfield";
 import { getLang } from "@/lib/get-lang";
+import { can } from "@/lib/permissions";
 import { translateUiStrings, RTL_LANGS } from "@/lib/i18n";
 import landingStrings from "@/i18n/landing.en.json";
 
@@ -16,7 +17,7 @@ export default async function Home() {
     redirect("/dashboard");
   }
   if (session?.type === "admin") {
-    if (session.role === "system_admin") {
+    if (can(session, "manage_buildings")) {
       redirect("/admin/system");
     }
     redirect("/dashboard");

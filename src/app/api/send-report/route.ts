@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { membersWho } from "@/lib/roles";
 import { EMAIL_PATTERN } from "@/lib/constants";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 import { copyEmailHtml, recipientEmailHtml } from "@/lib/report-email";
@@ -41,9 +43,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // A report goes out under the building's name with replies to the tenant rep. A management
-  // rep is the other party: they do not get to write as the building's tenants.
-  if (session.type === "admin" && session.role === "mgmt_rep") {
+  // A report goes out under the building's name with replies to the tenant rep. An admin
+  // sends one with a role that holds "reports", which no role on the management side can:
+  // that is the other party, and does not get to write as the building's tenants.
+  if (session.type === "admin" && !can(session, "reports")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -97,11 +100,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Building not found" }, { status: 404 });
   }
 
-  // Find the tenant rep for this building to use as reply-to
-  const tenantRep = await prisma.admin.findFirst({
-    where: { buildingId, role: "tenant_rep" },
-    select: { email: true, name: true },
-  });
+  // Whoever reads the building's sent reports gets the replies, and the copy a tenant asks
+  // for: the tenant rep. With several, the one who has had the role longest.
+  const [tenantRep] = await membersWho(buildingId, "reports");
 
   const fromAddress = `${displayName(`${building.name} via TENANTNET.NYC`)} <${building.replyEmail ?? "notifications@tenantnet.nyc"}>`;
 

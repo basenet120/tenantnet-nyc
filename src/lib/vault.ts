@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { del } from "@vercel/blob";
-import type { AdminRole, Prisma, VaultAudience } from "@/generated/prisma/client";
+import type { Prisma, VaultAudience } from "@/generated/prisma/client";
 import type { SessionData } from "./auth";
 import { prisma } from "./db";
+import { can, onTenantSide, viewerFor, type AdminViewer } from "./permissions";
 import { accountStart } from "./post-filters";
 import { VAULT_LIMITS, VAULT_TYPES } from "./vault-limits";
 
@@ -27,13 +28,11 @@ type Session = NonNullable<SessionData>;
  * code (`since`, as in PostViewer): that is when its account began. Rotating the code
  * starts a new account, and the documents of the one before are not the new one's.
  */
-export type VaultViewer =
-  | { type: "unit"; unitId: string; buildingId: string; since: Date }
-  | { type: "admin"; role: AdminRole; buildingId: string | null };
+export type VaultViewer = { type: "unit"; unitId: string; buildingId: string; since: Date } | AdminViewer;
 
 /** The session as the vault's rules read it: a unit's carries `since` already. */
 export async function vaultViewer(session: Session): Promise<VaultViewer> {
-  if (session.type === "admin") return { type: "admin", role: session.role, buildingId: session.buildingId };
+  if (session.type === "admin") return viewerFor(session, session.buildingId);
   return { type: "unit", unitId: session.unitId, buildingId: session.buildingId, since: session.since };
 }
 
@@ -45,17 +44,21 @@ const NO_DOCUMENTS: Prisma.VaultDocumentWhereInput = { id: { in: [] } };
  *
  * - A unit sees its own documents, and the building's that are for all tenants or for
  *   everyone.
- * - A tenant rep sees every document of the building, and none of any unit's.
+ * - An admin whose role holds "keep_vault" (the tenant rep) sees every document of the
+ *   building, and none of any unit's.
+ * - Any other admin on the tenant side sees the building's documents that are for all
+ *   tenants or for everyone, as a unit does, and none of any unit's.
  * - A system admin sees what a tenant rep does in the building it has entered. With no
  *   building entered it sees nothing: there is no vault of every building.
- * - A management rep is the party tenants organize against: only the building's documents
- *   someone on the tenant side chose to share with it. So does a role added later, until it
- *   is given a rule of its own.
+ * - An admin on the management side is the party tenants organize against: only the
+ *   building's documents someone on the tenant side chose to share with it. The side is
+ *   asked first, and a viewer whose side is missing or unknown is given the same.
  *
  * Nobody sees an upload the server has not confirmed, or a deleted document.
  */
 export function vaultWhere(viewer: VaultViewer): Prisma.VaultDocumentWhereInput {
-  if (!viewer.buildingId) return NO_DOCUMENTS;
+  // There is no vault of every building: a viewer that names no building is shown nothing.
+  if (typeof viewer.buildingId !== "string" || !viewer.buildingId) return NO_DOCUMENTS;
   const stored = { buildingId: viewer.buildingId, storedAt: { not: null }, removedAt: null };
   if (viewer.type === "unit") {
     const forAllTenants = { unitId: null, audience: { in: ["tenants", "everyone"] } } satisfies Prisma.VaultDocumentWhereInput;
@@ -64,18 +67,19 @@ export function vaultWhere(viewer: VaultViewer): Prisma.VaultDocumentWhereInput 
     if (!since) return { ...stored, ...forAllTenants };
     return { ...stored, OR: [{ unitId: viewer.unitId, ownerSince: since }, forAllTenants] };
   }
-  if (viewer.role === "tenant_rep" || viewer.role === "system_admin") return { ...stored, unitId: null };
-  return { ...stored, unitId: null, audience: "everyone" };
+  if (!onTenantSide(viewer)) return { ...stored, unitId: null, audience: "everyone" };
+  if (can(viewer, "keep_vault")) return { ...stored, unitId: null };
+  return { ...stored, unitId: null, audience: { in: ["tenants", "everyone"] } };
 }
 
 /**
  * What a viewer keeps in the vault, besides reading it: its unit's documents, the
- * building's, or nothing. A management rep keeps nothing, and neither does a role added
- * later until it is added here.
+ * building's, or nothing. An admin keeps the building's with the permission "keep_vault",
+ * which no role on the management side can hold.
  */
 export function vaultKeeper(viewer: VaultViewer): "unit" | "building" | null {
   if (viewer.type === "unit") return "unit";
-  return viewer.role === "tenant_rep" || viewer.role === "system_admin" ? "building" : null;
+  return can(viewer, "keep_vault") ? "building" : null;
 }
 
 /**
@@ -85,7 +89,7 @@ export function vaultKeeper(viewer: VaultViewer): "unit" | "building" | null {
  */
 export function keptVaultWhere(viewer: VaultViewer): Prisma.VaultDocumentWhereInput {
   const keeper = vaultKeeper(viewer);
-  if (!keeper || !viewer.buildingId) return NO_DOCUMENTS;
+  if (!keeper || typeof viewer.buildingId !== "string" || !viewer.buildingId) return NO_DOCUMENTS;
   if (viewer.type === "unit") {
     const since = accountStart(viewer);
     return since ? { buildingId: viewer.buildingId, unitId: viewer.unitId, ownerSince: since, removedAt: null } : NO_DOCUMENTS;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import AdminNav from "@/components/admin-nav";
 import { InviteMgmtForm } from "@/components/invite-mgmt-form";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { accessOf, can } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 
 type RecentPost = {
@@ -13,7 +14,7 @@ type RecentPost = {
   createdAt: Date;
   section: { name: string };
   unit: { label: string } | null;
-  admin: { email: string; name: string | null; role: string } | null;
+  admin: { email: string; name: string | null } | null;
 };
 
 export default async function AdminDashboardPage() {
@@ -50,7 +51,7 @@ export default async function AdminDashboardPage() {
       where: visiblePosts,
       take: 10,
       orderBy: { createdAt: "desc" },
-      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true, role: true } } },
+      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } } },
     }) as Promise<RecentPost[]>,
   ]);
 
@@ -64,7 +65,7 @@ export default async function AdminDashboardPage() {
         <h1 className="text-3xl tracking-tight">{building?.name ?? "TENANTNET.NYC"}</h1>
       </div>
 
-      <AdminNav current="/admin" role={session.role} buildingName={session.role === "system_admin" ? building?.name ?? undefined : undefined} />
+      <AdminNav current="/admin" access={accessOf(session)} buildingName={can(session, "manage_buildings") ? building?.name ?? undefined : undefined} />
 
       {/* Stat Cards */}
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -106,8 +107,17 @@ export default async function AdminDashboardPage() {
         )}
       </div>
 
-      {/* For the tenant side only: a management rep is the one who gets invited. */}
-      {(session.role === "tenant_rep" || session.role === "system_admin") && <InviteMgmtForm />}
+      {/* For whoever gives roles in this building: a management rep is the one who gets invited. */}
+      {can(session, "assign_roles") && <InviteMgmtForm />}
+      {/* The page for every other role, and for changing one or taking it away. The row of
+          links above holds it too, at its far end, where a narrow window has to scroll to it. */}
+      {can(session, "assign_roles") && (
+        <p className="mt-4">
+          <Link href="/admin/admins" className="btn btn-outline btn-sm no-underline">
+            {t("admins_title")}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

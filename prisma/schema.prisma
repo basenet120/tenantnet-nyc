@@ -9,10 +9,13 @@ datasource db {
 
 // ─── Enums ───────────────────────────────────────────────
 
-enum AdminRole {
-  system_admin
-  tenant_rep
-  mgmt_rep
+// The side of a building a role is on: the tenant side, or the management side, which is
+// the landlord's. It is the wall of src/lib/permissions.ts, and a role never changes sides
+// (trigger "roles_keep_their_side", which Prisma cannot express here and which exists only
+// in the migration SQL).
+enum RoleSide {
+  tenant
+  management
 }
 
 // Who a post is for. The rule is postVisibilityWhere() in src/lib/post-filters.ts: nothing
@@ -99,7 +102,7 @@ model Building {
   updatedAt         DateTime     @updatedAt @map("updated_at")
 
   units    Unit[]
-  admins   Admin[]
+  memberships AdminMembership[]
   sections Section[]
   posts    Post[]
   records  BuildingRecord[]
@@ -183,21 +186,22 @@ model Unit {
   @@map("units")
 }
 
+// An admin account: a person who signs in with an address and a password. What it may do
+// is not on this row. It has a role in each building it belongs to (admin_memberships), or
+// it is a system admin, who belongs to none. src/lib/permissions.ts says what a role holds.
 model Admin {
-  id                  String    @id @default(uuid())
+  id            String   @id @default(uuid())
   // Stored in lowercase, like units.email (CHECK "admins_email_lowercase").
-  email               String    @unique
-  passwordHash        String    @map("password_hash")
-  role                AdminRole @default(tenant_rep)
-  buildingId          String?   @map("building_id")
-  name                String?
-  invitedBy           String?   @map("invited_by")
-  autoForwardPosts    Boolean   @default(false) @map("auto_forward_posts")
-  autoForwardSections Json      @default("[]") @map("auto_forward_sections")
-  notifyDigest        Boolean   @default(false) @map("notify_digest")
-  createdAt           DateTime  @default(now()) @map("created_at")
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  // True: the platform's own operator, with the built-in role "system_admin". No route sets
+  // it: the seed does. A system admin has no membership, and is given none.
+  isSystemAdmin Boolean  @default(false) @map("is_system_admin")
+  name          String?
+  invitedBy     String?  @map("invited_by")
+  createdAt     DateTime @default(now()) @map("created_at")
 
-  building Building? @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  memberships AdminMembership[]
   sessions Session[]
   posts    Post[]
   comments Comment[]
@@ -205,6 +209,55 @@ model Admin {
   reports  Report[]
 
   @@map("admins")
+}
+
+// A role a system admin defined: a name and the permissions it holds, each one a code from
+// PERMISSIONS in src/lib/permissions.ts. The three built-in roles are not rows: they are
+// defined in that file. What the database itself refuses (all of it only in the migration
+// SQL, because Prisma cannot express it):
+// - a role on the management side that holds anything but what that side may hold
+//   (CHECK "roles_management_side");
+// - a change of side (trigger "roles_keep_their_side");
+// - a name that could be read as a code (CHECK "roles_name_not_a_code").
+// A role somebody holds is not deleted: admin_memberships.role_id restricts it.
+model Role {
+  id          String   @id @default(uuid())
+  // As the system admin typed it, and shown as typed.
+  name        String   @unique
+  side        RoleSide
+  permissions String[]
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  memberships AdminMembership[]
+
+  @@map("roles")
+}
+
+// The role an admin account has in one building, and the email it asked for there. An
+// account has at most one row a building, and acts in one building at a time: the one its
+// session is in (sessions.building_id). The role is a built-in one ("tenant_rep" or
+// "mgmt_rep") or one a system admin defined, never both and never neither (CHECK
+// "admin_memberships_one_role", and CHECK "admin_memberships_built_in" for the two keys,
+// which exist only in the migration SQL).
+model AdminMembership {
+  id                  String   @id @default(uuid())
+  adminId             String   @map("admin_id")
+  buildingId          String   @map("building_id")
+  builtIn             String?  @map("built_in")
+  roleId              String?  @map("role_id")
+  autoForwardPosts    Boolean  @default(false) @map("auto_forward_posts")
+  autoForwardSections Json     @default("[]") @map("auto_forward_sections")
+  notifyDigest        Boolean  @default(false) @map("notify_digest")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  admin    Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  role     Role?    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([adminId, buildingId])
+  @@index([buildingId])
+  @@map("admin_memberships")
 }
 
 model Session {
@@ -277,6 +330,12 @@ model Post {
   isPinned   Boolean        @default(false) @map("is_pinned")
   status     PostStatus?
   visibility PostVisibility @default(building)
+  // An admin's post is signed with the role its author had in this building when it was
+  // written, as roleStamp() in src/lib/permissions.ts writes one, and with the side that
+  // role was on. A role can be changed or taken away afterwards: the post goes on saying
+  // who wrote it. Both are null for a unit's post.
+  authorRole String?        @map("author_role")
+  authorSide RoleSide?      @map("author_side")
   createdAt  DateTime       @default(now()) @map("created_at")
   updatedAt  DateTime       @updatedAt @map("updated_at")
 
@@ -314,6 +373,9 @@ model Comment {
   body      String
   bodyEn    String?  @map("body_en")
   language  String   @default("en")
+  // The role an admin had when it wrote the comment, and that role's side: as on a post.
+  authorRole String?   @map("author_role")
+  authorSide RoleSide? @map("author_side")
   createdAt DateTime @default(now()) @map("created_at")
 
   post   Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
@@ -349,8 +411,10 @@ model Report {
   // The sender: a unit (the household, as everywhere) or an admin of the tenant side.
   unitId     String?      @map("unit_id")
   adminId    String?      @map("admin_id")
-  // The admin's role when it sent the report. Null for a unit's report.
-  senderRole AdminRole?   @map("sender_role")
+  // The admin's role when it sent the report, as roleStamp() in src/lib/permissions.ts
+  // writes one: the key of a built-in role, or the name a defined role had then. Null for a
+  // unit's report.
+  senderRole String?      @map("sender_role")
   recipient  String
   subject    String
   message    String
@@ -397,7 +461,8 @@ model ReportStatusChange {
   createdAt DateTime     @default(now()) @map("created_at")
   from      ReportStatus
   to        ReportStatus
-  // Who marked it: "unit" for the sender's household, or the admin's role. Never an account.
+  // Who marked it: "unit" for the sender's household, or the admin's role as roleStamp()
+  // writes one. Never an account.
   markedBy  String       @map("marked_by")
 
   report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
@@ -458,6 +523,8 @@ model AuditLogEntry {
   // What happened. Its wording is the string "audit_kind_<kind>" among the app's strings.
   kind       String
   // The admin's role when they acted, and their id. The role is shown; the id never is.
+  // The role is written as roleStamp() in src/lib/permissions.ts writes one: the key of a
+  // built-in role, or the name a defined role had then.
   actorRole  String   @map("actor_role")
   actorId    String   @map("actor_id")
   // The post the entry is about, if any: readers who may open it are shown its title.

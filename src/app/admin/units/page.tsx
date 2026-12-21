@@ -106,7 +106,7 @@ const DENSITY_CLASSES: Record<Density, { grid: string; qr: number }> = {
 };
 
 export default function AdminUnitsPage() {
-  const { role, buildingName } = useAdminContext();
+  const { access, buildingName } = useAdminContext();
   const { t } = useAdminI18n();
   const [units, setUnits] = useState<UnitData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -180,7 +180,7 @@ export default function AdminUnitsPage() {
         <h1 className="text-3xl tracking-tight">{t("units_title")}</h1>
       </div>
 
-      <AdminNav current="/admin/units" role={role} buildingName={buildingName} />
+      <AdminNav current="/admin/units" access={access} buildingName={buildingName} />
 
       {/* Density selector */}
       <div className="mt-6 flex items-center gap-2">

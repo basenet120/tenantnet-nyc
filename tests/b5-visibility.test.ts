@@ -28,6 +28,7 @@ import { createAdmin, createBuilding, createComment, createPost, createSection, 
 import { elementsNamed, NOT_FOUND, pageText, redirectTo, rowsReadBy } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
+import { adminViewer } from "./helpers/viewers";
 
 // Phase B5: a post has one of four levels of visibility. This file asks every kind of viewer
 // about a post at every level, on every page and route that reads posts, and then the routes
@@ -131,17 +132,17 @@ function viewerOf(w: World, viewer: Viewer): PostViewer {
     case "other":
       return { type: "unit", unitId: w.other.id, buildingId, since: w.other.qrTokenCreatedAt };
     case "tenantRep":
-      return { type: "admin", role: "tenant_rep", buildingId };
+      return adminViewer("tenant_rep", buildingId);
     case "mgmtRep":
-      return { type: "admin", role: "mgmt_rep", buildingId };
+      return adminViewer("mgmt_rep", buildingId);
     case "systemAdmin":
-      return { type: "admin", role: "system_admin", buildingId };
+      return adminViewer("system_admin", buildingId);
     case "systemAdminOutside":
-      return { type: "admin", role: "system_admin", buildingId: null };
+      return adminViewer("system_admin", null);
     case "elsewhere":
       return { type: "unit", unitId: w.elsewhereUnit.id, buildingId: w.elsewhere.id, since: w.elsewhereUnit.qrTokenCreatedAt };
     case "elsewhereRep":
-      return { type: "admin", role: "tenant_rep", buildingId: w.elsewhere.id };
+      return adminViewer("tenant_rep", w.elsewhere.id);
     case "anonymous":
       throw new Error("Nobody is looking");
   }
@@ -212,7 +213,7 @@ describe("postVisibilityWhere, for a post at each level", () => {
   it.each(["tenant_rep", "mgmt_rep"] as const)("still shows a %s without a building nothing at all", async (role) => {
     await buildingWithEveryLevel();
 
-    expect(await prisma.post.count({ where: postVisibilityWhere({ type: "admin", role, buildingId: null }) })).toBe(0);
+    expect(await prisma.post.count({ where: postVisibilityWhere(adminViewer(role, null)) })).toBe(0);
   });
 });
 

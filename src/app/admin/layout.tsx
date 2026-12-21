@@ -1,6 +1,7 @@
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { accessOf } from "@/lib/permissions";
 import { AdminI18nProvider } from "@/components/admin-i18n-provider";
 
 export default async function AdminLayout({
@@ -30,13 +31,18 @@ export default async function AdminLayout({
     buildingName = building?.name ?? null;
   }
 
+  // In how many buildings the account has a role: with more than one, the navigation
+  // offers the way from one to another.
+  const buildings = await prisma.adminMembership.count({ where: { adminId: session.adminId, admin: { isSystemAdmin: false } } });
+
   const { strings, lang } = await getAdminStrings();
 
   return (
     <AdminI18nProvider strings={strings} lang={lang}>
       <div
-        data-admin-role={session.role}
+        data-admin-access={JSON.stringify(accessOf(session))}
         data-admin-building={buildingName ?? ""}
+        data-admin-buildings={buildings}
       >
         {children}
       </div>

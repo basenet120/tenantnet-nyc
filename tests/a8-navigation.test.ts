@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import DashboardPage from "@/app/dashboard/page";
 import { adminNavItems } from "@/components/admin-nav";
-import { footerLinks, type FooterRole } from "@/components/app-footer";
+import { footerLinks } from "@/components/app-footer";
 import { buildBreadcrumb } from "@/components/breadcrumb";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
 import { pageText } from "./helpers/page";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
+import { accessFor } from "./helpers/viewers";
 
 // Where the sent reports (/reports) and the document vault (/vault) are linked from. A
 // management rep has no sent reports and is not told the page exists, so no link to it may
@@ -43,14 +44,15 @@ describe("the dashboard", () => {
 });
 
 describe("the navigation of a building's admin pages", () => {
-  const hrefs = (role: string) => adminNavItems(role).map((item) => item.href);
+  const hrefs = (role: "tenant_rep" | "mgmt_rep" | "system_admin") => adminNavItems(accessFor(role)).map((item) => item.href);
 
   it("has the sent reports and the vault for the tenant rep", () => {
-    expect(hrefs("tenant_rep")).toEqual(["/admin", "/admin/units", "/admin/moderation", "/admin/notifications", "/audit-log", "/reports", "/vault"]);
+    // Since phase B7 the row ends with the page where roles are given, for whoever gives them.
+    expect(hrefs("tenant_rep")).toEqual(["/admin", "/admin/units", "/admin/moderation", "/admin/notifications", "/audit-log", "/reports", "/vault", "/admin/admins"]);
   });
 
   it("has them for a system admin, who has no notification settings", () => {
-    expect(hrefs("system_admin")).toEqual(["/admin", "/admin/units", "/admin/moderation", "/audit-log", "/reports", "/vault"]);
+    expect(hrefs("system_admin")).toEqual(["/admin", "/admin/units", "/admin/moderation", "/audit-log", "/reports", "/vault", "/admin/admins"]);
   });
 
   it("has the vault for a management rep, and neither the sent reports nor the audit log", () => {
@@ -58,7 +60,7 @@ describe("the navigation of a building's admin pages", () => {
   });
 
   it("has nothing for a role it does not know", () => {
-    expect(hrefs("board_member")).toEqual([]);
+    expect(adminNavItems("board_member" as never).map((item) => item.href)).toEqual([]);
   });
 });
 
@@ -78,8 +80,8 @@ describe("the breadcrumb", () => {
 describe("the footer", () => {
   // Four items take 328 of the 375 pixels of a phone's width: a fifth does not fit. The two
   // pages are linked from the dashboard instead. Look at a phone before adding one here.
-  it.each(["unit", "tenant_rep", "mgmt_rep", "system_admin"] as const)("has no item for the sent reports or the vault, for a %s", (role: FooterRole) => {
-    const footer = footerLinks("/dashboard", role, (key) => key).map((link) => link.href);
+  it.each(["unit", "tenant_rep", "mgmt_rep", "system_admin"] as const)("has no item for the sent reports or the vault, for a %s", (role) => {
+    const footer = footerLinks("/dashboard", accessFor(role), (key) => key).map((link) => link.href);
 
     expect(footer.filter((href) => PAGES.includes(href))).toEqual([]);
     expect(footer.length).toBeLessThanOrEqual(4);

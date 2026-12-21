@@ -1,0 +1,2896 @@
+# What unit 1A is answered
+
+## Who the server takes this visitor for
+{
+ "type": "unit",
+ "unitId": "<unitA>",
+ "unitLabel": "1A",
+ "buildingId": "<home>",
+ "isRegistered": true
+}
+
+## /
+sent to /dashboard
+
+## /dashboard
+<!DOCTYPE html>
+Dashboard
+<button type="button" aria-label="Change language">
+EN
+</button>
+<h1>Home House</h1>
+Tenantnet.nyc
+Unit 1A
+<a href="/send-report">Send Report</a>
+<a href="/reports">Sent Reports</a>
+<a href="/vault">Documents</a>
+<a href="/new-post">+ New Post</a>
+<h2>Pinned Bulletins</h2>
+<a href="/post/<post.bulletin>">
+Home community
+<h3>Home meeting Thursday</h3>
+Body of post.bulletin
+Rita Rep (Tenant Rep)
+|
+12/13/2026
+|
+Pinned
+</a>
+<h2>NYC Public Records</h2>
+<button>HPD Violations</button>
+<button>HPD Complaints</button>
+<button>Rent Stabilization</button>
+Housing code violations from the NYC Department of Housing Preservation &amp; Development.
+<button>Load Records from NYC Open Data</button>
+<a href="https://example.test/home-hpd">Or view on NYC website </a>
+<h2>Your Open Issues</h2>
+<a href="/post/<post.adminOnly>">
+Home issues
+Tenant rep only
+reported
+<h3>Home leak, for the rep only</h3>
+Body of post.adminOnly
+Unit 1A
+|
+12/14/2026
+|
+1 comments
+</a>
+<a href="/post/<post.open>">
+Home issues
+reported
+<h3>Home hallway light</h3>
+Body of post.open
+Unit 1A
+|
+12/12/2026
+|
+4 comments
+</a>
+<h2>Sections</h2>
+<a href="/section/issues">
+📌
+Home issues
+</a>
+<a href="/section/community">
+🏘️
+Home community
+</a>
+<a href="/section/organizing">
+📌
+Home organizing
+Tenant-only
+</a>
+<a href="/section/mutual-aid">
+🤝
+Home mutual aid
+Tenant-only
+</a>
+More between neighbors
+<a href="/mutual-aid/skills">
+Skills directory
+What your neighbors can help with
+</a>
+<a href="/mutual-aid/resources">
+Local resources
+Places nearby that neighbors recommend
+</a>
+<h2>Recent Posts</h2>
+<a href="/post/<post.draft>">
+Home issues
+Draft
+<h3>Home draft about heat</h3>
+Body of post.draft
+Unit 1A
+|
+12/14/2026
+</a>
+<a href="/post/<post.toUnits>">
+Home community
+Chosen units
+<h3>Home note to 2B</h3>
+Body of post.toUnits
+Unit 1A
+|
+12/14/2026
+|
+1 comments
+</a>
+<a href="/post/<post.adminOnly>">
+Home issues
+Tenant rep only
+reported
+<h3>Home leak, for the rep only</h3>
+Body of post.adminOnly
+Unit 1A
+|
+12/14/2026
+|
+1 comments
+</a>
+<a href="/post/<post.mutualAid>">
+Home mutual aid
+Tenant-only
+<h3>Home soup to share</h3>
+Body of post.mutualAid
+Unit 2B
+|
+12/13/2026
+</a>
+<a href="/post/<post.organizing>">
+Home organizing
+Tenant-only
+<h3>Home rent strike plan</h3>
+Body of post.organizing
+Unit 2B
+|
+12/13/2026
+|
+1 comments
+</a>
+<a href="/post/<post.bulletin>">
+Home community
+<h3>Home meeting Thursday</h3>
+Body of post.bulletin
+Rita Rep (Tenant Rep)
+|
+12/13/2026
+|
+Pinned
+</a>
+<a href="/post/<post.open>">
+Home issues
+reported
+<h3>Home hallway light</h3>
+Body of post.open
+Unit 1A
+|
+12/12/2026
+|
+4 comments
+</a>
+<a href="/post/<post.spanish>">
+Home community
+<h3>Fiesta en casa</h3>
+Todos invitados
+Unit 2B
+|
+12/11/2026
+</a>
+<a href="/post/<post.old>">
+Home issues
+fixed
+<h3>Home old boiler</h3>
+Body of post.old
+Unit 2B
+|
+11/25/2026
+</a>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /section/issues
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+issues
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Home issues</h1>
+Unit 1A
+<a href="/section/issues">all</a>
+<a href="/section/issues?status=reported">reported</a>
+<a href="/section/issues?status=acknowledged">acknowledged</a>
+<a href="/section/issues?status=fixed">fixed</a>
+<a href="/section/issues?status=unresolved">unresolved</a>
+<a href="/new-post?section=issues">+ New Post</a>
+<a href="/post/<post.draft>">
+Home issues
+Draft
+<h3>Home draft about heat</h3>
+Body of post.draft
+Unit 1A
+|
+12/14/2026
+</a>
+<a href="/post/<post.adminOnly>">
+Home issues
+Tenant rep only
+reported
+<h3>Home leak, for the rep only</h3>
+Body of post.adminOnly
+Unit 1A
+|
+12/14/2026
+|
+1 comments
+</a>
+<a href="/post/<post.open>">
+Home issues
+reported
+<h3>Home hallway light</h3>
+Body of post.open
+Unit 1A
+|
+12/12/2026
+|
+4 comments
+</a>
+<a href="/post/<post.old>">
+Home issues
+fixed
+<h3>Home old boiler</h3>
+Body of post.old
+Unit 2B
+|
+11/25/2026
+</a>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /section/community
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+community
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Home community</h1>
+Unit 1A
+<a href="/new-post?section=community">+ New Post</a>
+<a href="/post/<post.bulletin>">
+Home community
+<h3>Home meeting Thursday</h3>
+Body of post.bulletin
+Rita Rep (Tenant Rep)
+|
+12/13/2026
+|
+Pinned
+</a>
+<a href="/post/<post.toUnits>">
+Home community
+Chosen units
+<h3>Home note to 2B</h3>
+Body of post.toUnits
+Unit 1A
+|
+12/14/2026
+|
+1 comments
+</a>
+<a href="/post/<post.spanish>">
+Home community
+<h3>Fiesta en casa</h3>
+Todos invitados
+Unit 2B
+|
+12/11/2026
+</a>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /section/organizing
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+organizing
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Home organizing</h1>
+Unit 1A
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+<a href="/new-post?section=organizing">+ New Post</a>
+<a href="/post/<post.organizing>">
+Home organizing
+<h3>Home rent strike plan</h3>
+Body of post.organizing
+Unit 2B
+|
+12/13/2026
+|
+1 comments
+</a>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /section/mutual-aid
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+mutual aid
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Home mutual aid</h1>
+Unit 1A
+Mutual aid
+Offers, requests and invitations between neighbors. Nothing here is an issue to track: posts in this section have no status.
+More between neighbors
+<a href="/mutual-aid/skills">
+Skills directory
+What your neighbors can help with
+</a>
+<a href="/mutual-aid/resources">
+Local resources
+Places nearby that neighbors recommend
+</a>
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+<a href="/new-post?section=mutual-aid">Offer or Ask</a>
+<a href="/post/<post.mutualAid>">
+Home mutual aid
+<h3>Home soup to share</h3>
+Body of post.mutualAid
+Unit 2B
+|
+12/13/2026
+</a>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /section/no-such-section
+not found
+
+## /section/issues?status=reported
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+issues
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Home issues</h1>
+Unit 1A
+<a href="/section/issues">all</a>
+<a href="/section/issues?status=reported">reported</a>
+<a href="/section/issues?status=acknowledged">acknowledged</a>
+<a href="/section/issues?status=fixed">fixed</a>
+<a href="/section/issues?status=unresolved">unresolved</a>
+<a href="/new-post?section=issues">+ New Post</a>
+<a href="/post/<post.adminOnly>">
+Home issues
+Tenant rep only
+reported
+<h3>Home leak, for the rep only</h3>
+Body of post.adminOnly
+Unit 1A
+|
+12/14/2026
+|
+1 comments
+</a>
+<a href="/post/<post.open>">
+Home issues
+reported
+<h3>Home hallway light</h3>
+Body of post.open
+Unit 1A
+|
+12/12/2026
+|
+4 comments
+</a>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.open>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Home issues</h1>
+<a href="/post/<post.open>/print">Print view</a>
+<h2>Home hallway light</h2>
+Unit 1A
+|
+<time>Dec 12, 2026</time>
+reported
+Body of post.open
+<h3>4 comments</h3>
+Unit 2B
+|
+<time>Dec 13, 2026</time>
+Home comment from 2B
+Rita Rep (Tenant Rep)
+|
+<time>Dec 13, 2026</time>
+Home comment from the rep
+Max Manager (Mgmt Rep)
+|
+<time>Dec 13, 2026</time>
+Home comment from management
+Sam System 1 (System Admin)
+|
+<time>Dec 13, 2026</time>
+Home comment from the system admin
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.bulletin>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/community"></a>
+<h1>Home community</h1>
+<a href="/post/<post.bulletin>/print">Print view</a>
+<h2>Home meeting Thursday</h2>
+Rita Rep (Tenant Rep)
+|
+<time>Dec 13, 2026</time>
+Pinned
+Body of post.bulletin
+<h3>0 comments</h3>
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.organizing>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/organizing"></a>
+<h1>Home organizing</h1>
+<a href="/post/<post.organizing>/print">Print view</a>
+<h2>Home rent strike plan</h2>
+Unit 2B
+|
+<time>Dec 13, 2026</time>
+Body of post.organizing
+<h3>1 Comment</h3>
+Unit 1A
+|
+<time>Dec 15, 2026</time>
+Home count me in
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.mutualAid>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/mutual-aid"></a>
+<h1>Home mutual aid</h1>
+<a href="/post/<post.mutualAid>/print">Print view</a>
+<h2>Home soup to share</h2>
+Unit 2B
+|
+<time>Dec 13, 2026</time>
+Body of post.mutualAid
+<h3>0 comments</h3>
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.adminOnly>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Home issues</h1>
+<a href="/post/<post.adminOnly>/print">Print view</a>
+<h2>Home leak, for the rep only</h2>
+Unit 1A
+|
+<time>Dec 14, 2026</time>
+reported
+Tenant rep only
+Body of post.adminOnly
+<h3>1 Comment</h3>
+Rita Rep (Tenant Rep)
+|
+<time>Dec 15, 2026</time>
+Home reply for 1A only
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.repAdminOnly>
+not found
+
+## /post/<post.toUnits>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/community"></a>
+<h1>Home community</h1>
+<a href="/post/<post.toUnits>/print">Print view</a>
+<h2>Home note to 2B</h2>
+Unit 1A
+|
+<time>Dec 14, 2026</time>
+Chosen units
+Shared with: Unit 2B
+Body of post.toUnits
+<h3>1 Comment</h3>
+Unit 2B
+|
+<time>Dec 15, 2026</time>
+Home answer from 2B
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.draft>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Home issues</h1>
+This is a draft. Only your unit can see it. Nobody has been told about it, and it takes no comments until you post it.
+<a href="/new-post?draft=<post.draft>">Edit or Post This Draft</a>
+<button type="button">Delete Draft</button>
+<h2>Home draft about heat</h2>
+Unit 1A
+|
+<time>Dec 14, 2026</time>
+Draft
+Body of post.draft
+<h3>0 comments</h3>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.old>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Home issues</h1>
+<a href="/post/<post.old>/print">Print view</a>
+<h2>Home old boiler</h2>
+Unit 2B
+|
+<time>Nov 25, 2026</time>
+fixed
+Body of post.old
+<h3>0 comments</h3>
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.spanish>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/community"></a>
+<h1>Home community</h1>
+<a href="/post/<post.spanish>/print">Print view</a>
+<h2>Home party</h2>
+Unit 2B
+|
+<time>Dec 11, 2026</time>
+Everyone is invited
+<h3>0 comments</h3>
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<other.post.open>
+not found
+
+## /post/<other.post.adminOnly>
+not found
+
+## /post/<other.post.organizing>
+not found
+
+## /post/<post.open>/print
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/post/<post.open>">Back to the post</a>
+<button type="button">Print or save as PDF</button>
+This opens your browser&#x27;s print window. To keep a file, choose “Save as PDF” there instead of a printer.
+TENANTNET.NYC
+<h1>Record of a post</h1>
+Home House
+1 Home Street, Manhattan, NY 10027
+A post on TENANTNET.NYC, the forum of this building&#x27;s tenants, as it stood at the time of printing given at the end. Posts and comments are attributed to an apartment (a unit) or to a role, never to a person.
+<h2>Home hallway light</h2>
+Section
+Home issues
+Posted by
+Unit 1A
+Posted
+<time>Dec 12, 2026, 12:00 PM EST</time>
+Last changed
+<time>Dec 15, 2026, 12:00 PM EST</time>
+Written in
+English
+Status
+Reported
+<h2>Text, as written</h2>
+Body of post.open
+<h2>Recorded history</h2>
+What the admins of this building did to this post, taken from the building&#x27;s admin log. The log was introduced after the site opened, and a change of status made before then was not recorded anywhere: for an older post this history may be incomplete.
+<li>
+<time>Dec 12, 2026, 12:00 PM EST</time>
+Unit 1A
+: Posted
+</li>
+<li>
+<time>Dec 13, 2026, 12:50 PM EST</time>
+Tenant rep
+: Deleted a comment
+Comment by Management rep, on a post by Unit 1A
+</li>
+<h2>Comments (4)</h2>
+<li>
+Unit 2B
+·
+<time>Dec 13, 2026, 12:40 PM EST</time>
+Home comment from 2B
+</li>
+<li>
+Tenant rep
+·
+<time>Dec 13, 2026, 12:41 PM EST</time>
+Home comment from the rep
+</li>
+<li>
+Management rep
+·
+<time>Dec 13, 2026, 12:42 PM EST</time>
+Home comment from management
+</li>
+<li>
+System admin
+·
+<time>Dec 13, 2026, 12:43 PM EST</time>
+Home comment from the system admin
+</li>
+This post on the site
+https://tenants.example.test/post/<post.open>
+It opens only for someone who is signed in and may see it.
+Printed
+Dec 15, 2026, 12:00 PM EST
+Printed by
+A tenant account of this building
+Times are New York time.
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.organizing>/print
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/post/<post.organizing>">Back to the post</a>
+<button type="button">Print or save as PDF</button>
+This opens your browser&#x27;s print window. To keep a file, choose “Save as PDF” there instead of a printer.
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+TENANTNET.NYC
+<h1>Record of a post</h1>
+Home House
+1 Home Street, Manhattan, NY 10027
+A post on TENANTNET.NYC, the forum of this building&#x27;s tenants, as it stood at the time of printing given at the end. Posts and comments are attributed to an apartment (a unit) or to a role, never to a person.
+<h2>Home rent strike plan</h2>
+Section
+Home organizing
+Posted by
+Unit 2B
+Posted
+<time>Dec 13, 2026, 12:10 PM EST</time>
+Last changed
+<time>Dec 15, 2026, 12:00 PM EST</time>
+Written in
+English
+<h2>Text, as written</h2>
+Body of post.organizing
+<h2>Recorded history</h2>
+What the admins of this building did to this post, taken from the building&#x27;s admin log. The log was introduced after the site opened, and a change of status made before then was not recorded anywhere: for an older post this history may be incomplete.
+<li>
+<time>Dec 13, 2026, 12:10 PM EST</time>
+Unit 2B
+: Posted
+</li>
+<h2>Comments (1)</h2>
+<li>
+Unit 1A
+·
+<time>Dec 15, 2026, 10:50 AM EST</time>
+Home count me in
+</li>
+This post on the site
+https://tenants.example.test/post/<post.organizing>
+It opens only for someone who is signed in and may see it.
+Printed
+Dec 15, 2026, 12:00 PM EST
+Printed by
+A tenant account of this building
+Times are New York time.
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.adminOnly>/print
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/post/<post.adminOnly>">Back to the post</a>
+<button type="button">Print or save as PDF</button>
+This opens your browser&#x27;s print window. To keep a file, choose “Save as PDF” there instead of a printer.
+TENANTNET.NYC
+<h1>Record of a post</h1>
+Home House
+1 Home Street, Manhattan, NY 10027
+A post on TENANTNET.NYC, the forum of this building&#x27;s tenants, as it stood at the time of printing given at the end. Posts and comments are attributed to an apartment (a unit) or to a role, never to a person.
+<h2>Home leak, for the rep only</h2>
+Section
+Home issues
+Posted by
+Unit 1A
+Posted
+<time>Dec 14, 2026, 12:00 PM EST</time>
+Last changed
+<time>Dec 15, 2026, 12:00 PM EST</time>
+Written in
+English
+Status
+Reported
+<h2>Text, as written</h2>
+Body of post.adminOnly
+<h2>Recorded history</h2>
+What the admins of this building did to this post, taken from the building&#x27;s admin log. The log was introduced after the site opened, and a change of status made before then was not recorded anywhere: for an older post this history may be incomplete.
+<li>
+<time>Dec 14, 2026, 12:00 PM EST</time>
+Unit 1A
+: Posted
+</li>
+<li>
+<time>Dec 14, 2026, 12:02 PM EST</time>
+System admin
+: Pinned a post
+Post by Unit 1A
+</li>
+<h2>Comments (1)</h2>
+<li>
+Tenant rep
+·
+<time>Dec 15, 2026, 10:30 AM EST</time>
+Home reply for 1A only
+</li>
+This post on the site
+https://tenants.example.test/post/<post.adminOnly>
+It opens only for someone who is signed in and may see it.
+Printed
+Dec 15, 2026, 12:00 PM EST
+Printed by
+A tenant account of this building
+Times are New York time.
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.toUnits>/print
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/post/<post.toUnits>">Back to the post</a>
+<button type="button">Print or save as PDF</button>
+This opens your browser&#x27;s print window. To keep a file, choose “Save as PDF” there instead of a printer.
+TENANTNET.NYC
+<h1>Record of a post</h1>
+Home House
+1 Home Street, Manhattan, NY 10027
+A post on TENANTNET.NYC, the forum of this building&#x27;s tenants, as it stood at the time of printing given at the end. Posts and comments are attributed to an apartment (a unit) or to a role, never to a person.
+<h2>Home note to 2B</h2>
+Section
+Home community
+Posted by
+Unit 1A
+Posted
+<time>Dec 14, 2026, 12:20 PM EST</time>
+Last changed
+<time>Dec 15, 2026, 12:00 PM EST</time>
+Written in
+English
+<h2>Text, as written</h2>
+Body of post.toUnits
+<h2>Recorded history</h2>
+What the admins of this building did to this post, taken from the building&#x27;s admin log. The log was introduced after the site opened, and a change of status made before then was not recorded anywhere: for an older post this history may be incomplete.
+<li>
+<time>Dec 14, 2026, 12:20 PM EST</time>
+Unit 1A
+: Posted
+</li>
+<h2>Comments (1)</h2>
+<li>
+Unit 2B
+·
+<time>Dec 15, 2026, 10:40 AM EST</time>
+Home answer from 2B
+</li>
+This post on the site
+https://tenants.example.test/post/<post.toUnits>
+It opens only for someone who is signed in and may see it.
+Printed
+Dec 15, 2026, 12:00 PM EST
+Printed by
+A tenant account of this building
+Times are New York time.
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.draft>/print
+not found
+
+## /post/<other.post.open>/print
+not found
+
+## /new-post
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+New Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>New Post</h1>
+<form>
+<label>Section</label>
+<select>
+<option value selected>Select a section...</option>
+<option value="<home.issues>">Home issues</option>
+<option value="<home.community>">Home community</option>
+<option value="<home.organizing>">Home organizing (Tenant-only)</option>
+<option value="<home.mutualAid>">Home mutual aid (Tenant-only)</option>
+</select>
+<label>Title</label>
+<input type="text" placeholder="What&#x27;s this about?" value>
+<label>Details</label>
+<textarea placeholder="Describe the issue or topic..."></textarea>
+Who can read this
+<label>
+<input type="radio" name="visibility" checked value="building">
+The whole building
+Every unit of the building, the tenant rep and the management rep.
+</label>
+<label>
+<input type="radio" name="visibility" value="admin_only">
+Tenant rep only
+Your unit and the tenant rep. No other unit, and never the management rep.
+</label>
+<label>
+<input type="radio" name="visibility" value="units">
+Chosen units
+Your unit and the units you choose. No admin can open it: not the tenant rep, and never the management rep.
+</label>
+<label>
+<input type="radio" name="visibility" value="draft">
+Draft
+Only your unit, until you post it. Nobody is told about a draft.
+</label>
+A system admin of TENANTNET.NYC can read whatever the tenant rep can. Once it is posted, a post cannot be edited, and who can read it cannot be changed.
+Photos
+<label>Add Photos
+<input type="file"></label>
+<button type="submit">Create Post</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /new-post?section=organizing
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+New Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>New Post</h1>
+<form>
+<label>Section</label>
+<select>
+<option value>Select a section...</option>
+<option value="<home.issues>">Home issues</option>
+<option value="<home.community>">Home community</option>
+<option value="<home.organizing>" selected>Home organizing (Tenant-only)</option>
+<option value="<home.mutualAid>">Home mutual aid (Tenant-only)</option>
+</select>
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+<label>Title</label>
+<input type="text" placeholder="What&#x27;s this about?" value>
+<label>Details</label>
+<textarea placeholder="Describe the issue or topic..."></textarea>
+Who can read this
+<label>
+<input type="radio" name="visibility" checked value="building">
+The whole building
+Every unit of the building and the tenant rep. Not the management rep: this section is tenant-only.
+</label>
+<label>
+<input type="radio" name="visibility" value="admin_only">
+Tenant rep only
+Your unit and the tenant rep. No other unit, and never the management rep.
+</label>
+<label>
+<input type="radio" name="visibility" value="units">
+Chosen units
+Your unit and the units you choose. No admin can open it: not the tenant rep, and never the management rep.
+</label>
+<label>
+<input type="radio" name="visibility" value="draft">
+Draft
+Only your unit, until you post it. Nobody is told about a draft.
+</label>
+A system admin of TENANTNET.NYC can read whatever the tenant rep can. Once it is posted, a post cannot be edited, and who can read it cannot be changed.
+Photos
+<label>Add Photos
+<input type="file"></label>
+<button type="submit">Create Post</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /new-post?draft=<post.draft>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+New Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Edit Draft</h1>
+<form>
+<label>Section</label>
+<select>
+<option value>Select a section...</option>
+<option value="<home.issues>" selected>Home issues</option>
+<option value="<home.community>">Home community</option>
+<option value="<home.organizing>">Home organizing (Tenant-only)</option>
+<option value="<home.mutualAid>">Home mutual aid (Tenant-only)</option>
+</select>
+<label>Title</label>
+<input type="text" placeholder="What&#x27;s this about?" value="Home draft about heat">
+<label>Details</label>
+<textarea placeholder="Describe the issue or topic...">Body of post.draft</textarea>
+Who can read this
+<label>
+<input type="radio" name="visibility" value="building">
+The whole building
+Every unit of the building, the tenant rep and the management rep.
+</label>
+<label>
+<input type="radio" name="visibility" value="admin_only">
+Tenant rep only
+Your unit and the tenant rep. No other unit, and never the management rep.
+</label>
+<label>
+<input type="radio" name="visibility" value="units">
+Chosen units
+Your unit and the units you choose. No admin can open it: not the tenant rep, and never the management rep.
+</label>
+<label>
+<input type="radio" name="visibility" checked value="draft">
+Draft
+Only your unit, until you post it. Nobody is told about a draft.
+</label>
+A system admin of TENANTNET.NYC can read whatever the tenant rep can. Once it is posted, a post cannot be edited, and who can read it cannot be changed.
+Photos
+<label>Add Photos
+<input type="file"></label>
+<button type="submit">Save Draft</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /reports
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Sent Reports
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Sent Reports</h1>
+Home House
+<a href="/send-report">Send a Report</a>
+The reports your household has sent to management or a city agency. Only your household, your tenant rep and the system admin can see them.
+Times are New York time.
+<li>
+Resolved
+<time>Dec 10, 2026, 12:00 PM EST</time>
+<a href="/reports/<report.unitA>">Home heat complaint</a>
+To:
+landlord@example.test
+</li>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /reports/<report.unitA>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+<a href="/reports">Sent Reports</a>
+/
+Report
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/reports"></a>
+<h1>Sent Reports</h1>
+<a href="/reports/<report.unitA>/print">Print view</a>
+Resolved
+<h2>Home heat complaint</h2>
+From
+Unit 1A
+To
+landlord@example.test
+Sent
+<time>Dec 10, 2026, 12:00 PM EST</time>
+Copies to
+the sender, the tenant rep
+Home message from 1A, see https://example.test/heat
+This report is a record of what was sent. It cannot be edited or deleted.
+Mark this report
+Nothing here reads replies. Mark the report when the recipient answers, and again when the problem is resolved or it is clear that it will not be.
+<button type="button">They replied</button>
+<button type="button" disabled>Resolved</button>
+<button type="button">Unresolved</button>
+<button type="button">Take the mark back</button>
+<h2>Tracking</h2>
+Times opened
+1
+First opened
+Dec 10, 2026, 12:30 PM EST
+Last opened
+Dec 10, 2026, 12:30 PM EST
+Links followed
+1
+What this shows: at these times the recipient&#x27;s copy of the email loaded its images, or one of its links was followed. What it does not show: who did it. A mail provider may load the images before anyone reads the message, a scanner may follow the links, and the email may have been forwarded. A mail program that blocks images leaves no trace, so no opens does not mean the report went unread. No IP address is kept: only the time, the approximate region and the kind of program.
+<h2>Timeline</h2>
+Times are New York time.
+<li>
+<time>Dec 10, 2026, 12:00 PM EST</time>
+Report sent
+</li>
+<li>
+<time>Dec 10, 2026, 12:01 PM EST</time>
+The recipient&#x27;s copy was opened: its tracking image was loaded
+By an automated program, such as a security scanner or a link preview. Not counted as opened.
+·
+Region unknown
+</li>
+<li>
+<time>Dec 10, 2026, 12:30 PM EST</time>
+The recipient&#x27;s copy was opened: its tracking image was loaded
+By a mail provider&#x27;s servers, which load images for a reader and sometimes ahead of one
+·
+Approximate region: US-NY
+</li>
+<li>
+<time>Dec 10, 2026, 12:31 PM EST</time>
+A link in the recipient&#x27;s copy was followed
+https://example.test/heat
+By a web browser
+·
+Approximate region: US-NY
+</li>
+<li>
+<time>Dec 11, 2026, 12:00 PM EST</time>
+The sender
+Marked as
+Replied
+</li>
+<li>
+<time>Dec 12, 2026, 12:05 PM EST</time>
+Tenant Rep
+Marked as
+Resolved
+</li>
+<li>
+<time>Dec 12, 2026, 12:06 PM EST</time>
+System Admin
+Marked as
+Resolved
+</li>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /reports/<report.unitB>
+not found
+
+## /reports/<report.rep>
+not found
+
+## /reports/<report.system>
+not found
+
+## /reports/<other.report>
+not found
+
+## /reports/<report.unitA>/print
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+<a href="/reports">Sent Reports</a>
+/
+Report
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/reports/<report.unitA>">Back to the report</a>
+<button type="button">Print or save as PDF</button>
+This opens your browser&#x27;s print window. To keep a file, choose “Save as PDF” there instead of a printer.
+TENANTNET.NYC
+<h1>Record of a sent report</h1>
+Home House
+1 Home Street, Manhattan, NY 10027
+A report emailed through TENANTNET.NYC, the forum of this building&#x27;s tenants, as it stood at the time of printing given at the end. The message is the text that was sent: a sent report cannot be edited or deleted. The sender is an apartment (a unit) or a role, never a person.
+<h2>Home heat complaint</h2>
+From
+Unit 1A
+To
+landlord@example.test
+Sent
+<time>Dec 10, 2026, 12:00 PM EST</time>
+Copies to
+the sender, the tenant rep
+Status
+Resolved
+<h2>Message, as sent</h2>
+Home message from 1A, see https://example.test/heat
+<h2>Tracking</h2>
+Times opened
+1
+First opened
+<time>Dec 10, 2026, 12:30 PM EST</time>
+Last opened
+<time>Dec 10, 2026, 12:30 PM EST</time>
+Links followed
+1
+What this shows: at these times the recipient&#x27;s copy of the email loaded its images, or one of its links was followed. What it does not show: who did it. A mail provider may load the images before anyone reads the message, a scanner may follow the links, and the email may have been forwarded. A mail program that blocks images leaves no trace, so no opens does not mean the report went unread. No IP address is kept: only the time, the approximate region and the kind of program.
+<h2>Timeline</h2>
+<li>
+<time>Dec 10, 2026, 12:00 PM EST</time>
+Report sent
+</li>
+<li>
+<time>Dec 10, 2026, 12:01 PM EST</time>
+The recipient&#x27;s copy was opened: its tracking image was loaded
+By an automated program, such as a security scanner or a link preview. Not counted as opened. · Region unknown
+</li>
+<li>
+<time>Dec 10, 2026, 12:30 PM EST</time>
+The recipient&#x27;s copy was opened: its tracking image was loaded
+By a mail provider&#x27;s servers, which load images for a reader and sometimes ahead of one · Approximate region: US-NY
+</li>
+<li>
+<time>Dec 10, 2026, 12:31 PM EST</time>
+A link in the recipient&#x27;s copy was followed
+https://example.test/heat
+By a web browser · Approximate region: US-NY
+</li>
+<li>
+<time>Dec 11, 2026, 12:00 PM EST</time>
+The sender
+: Marked as Replied
+</li>
+<li>
+<time>Dec 12, 2026, 12:05 PM EST</time>
+Tenant Rep
+: Marked as Resolved
+</li>
+<li>
+<time>Dec 12, 2026, 12:06 PM EST</time>
+System Admin
+: Marked as Resolved
+</li>
+This report on the site
+https://tenants.example.test/reports/<report.unitA>
+It opens only for someone who is signed in and may see it.
+Printed
+Dec 15, 2026, 12:00 PM EST
+Printed by
+A tenant account of this building
+Times are New York time.
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /reports/<report.rep>/print
+not found
+
+## /reports/<other.report>/print
+not found
+
+## /vault
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Document vault
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Document vault</h1>
+Home House
+<h2>Your unit&#x27;s documents</h2>
+Leases, letters, notices, photos. Only your unit can open these. Nobody else is shown them or told that you have any: not your neighbors, not the tenant rep, not management.
+Space used:
+2 KB / 500 MB
+<li>
+doc.unitA lease.pdf
+pdf · 1000 B
+· Added Dec 6, 2026, 12:00 PM EST
+<a href="/api/vault/<doc.unitA>">Download</a>
+<button type="button">Delete</button>
+</li>
+<form>
+<h3>Add a document</h3>
+<label>Choose a file
+<input type="file"></label>
+No file chosen
+A PDF, a Word document, plain text or a photo. Largest file:
+50 MB
+<label>Name</label>
+<input type="text" placeholder="For example: Lease 2026" value>
+<button type="submit" disabled>Upload</button>
+</form>
+<h2>Building documents</h2>
+Documents kept for the building by the tenant rep.
+<li>
+doc.everyone lease.pdf
+pdf · 1000 B
+· Added Dec 10, 2026, 12:00 PM EST
+Tenants and management
+<a href="/api/vault/<doc.everyone>">Download</a>
+</li>
+<li>
+doc.tenants lease.pdf
+pdf · 1000 B
+· Added Dec 9, 2026, 12:00 PM EST
+All tenants
+<a href="/api/vault/<doc.tenants>">Download</a>
+</li>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /audit-log
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Admin Log
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Admin Log</h1>
+Home House
+Everything an admin does in this building is recorded here, with the admin&#x27;s role. An entry cannot be changed or removed, by anyone.
+Times are New York time.
+<li>
+System admin
+<time>Dec 14, 2026, 12:02 PM EST</time>
+Pinned a post
+<a href="/post/<post.adminOnly>">Home leak, for the rep only</a>
+Post by Unit 1A
+</li>
+<li>
+Tenant rep
+<time>Dec 13, 2026, 12:50 PM EST</time>
+Deleted a comment
+<a href="/post/<post.open>">Home hallway light</a>
+Comment by Management rep, on a post by Unit 1A
+</li>
+<li>
+Tenant rep
+<time>Dec 13, 2026, 12:01 PM EST</time>
+Pinned a post
+<a href="/post/<post.bulletin>">Home meeting Thursday</a>
+Post by Tenant rep
+</li>
+<li>
+Tenant rep
+<time>Dec 12, 2026, 12:05 PM EST</time>
+Changed the status of a sent report
+Report by Unit 1A: from Replied to Resolved
+</li>
+<li>
+Tenant rep
+<time>Dec 7, 2026, 12:00 PM EST</time>
+Changed who a document in the building&#x27;s vault is for
+From the tenant rep only to tenants and management
+</li>
+<li>
+System admin
+<time>Dec 6, 2026, 12:00 PM EST</time>
+Entered this building
+</li>
+<li>
+Tenant rep
+<time>Dec 5, 2026, 12:00 PM EST</time>
+Rotated a unit&#x27;s door code and reset its account
+Details are private
+</li>
+<li>
+Tenant rep
+<time>Nov 26, 2026, 12:00 PM EST</time>
+Changed the status of a post
+<a href="/post/<post.old>">Home old boiler</a>
+Post by Unit 2B: from Reported to Fixed
+</li>
+<li>
+Tenant rep
+<time>Nov 16, 2026, 12:00 PM EST</time>
+Gave a new admin account a role
+Role: Management rep
+</li>
+<li>
+Tenant rep
+<time>Nov 15, 2026, 12:00 PM EST</time>
+Added a section
+Section: Home community
+</li>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /audit-log?page=2
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Admin Log
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Admin Log</h1>
+Home House
+Everything an admin does in this building is recorded here, with the admin&#x27;s role. An entry cannot be changed or removed, by anyone.
+Times are New York time.
+Nothing has been recorded yet.
+<a href="/audit-log">Newer</a>
+Page 2
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /mutual-aid/skills
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Skills directory
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Skills directory</h1>
+Home House
+Mutual aid
+Households of this building that have offered to help their neighbors, and what with. Ask a neighbor before you pay for a service.
+The directory is shown to every unit of this building, to the tenant rep and to a system admin of TENANTNET.NYC. The management rep cannot open it, and is not told whether anyone is in it.
+<h2>Your unit&#x27;s entry</h2>
+<form>
+What your household can help with
+<label>
+<input type="checkbox">Electrical work
+</label>
+<label>
+<input type="checkbox">Plumbing
+</label>
+<label>
+<input type="checkbox" checked>Repairs and construction
+</label>
+<label>
+<input type="checkbox">Nursing and first aid
+</label>
+<label>
+<input type="checkbox">Legal questions
+</label>
+<label>
+<input type="checkbox" checked>Translation and interpreting
+</label>
+<label>
+<input type="checkbox">Forms and paperwork
+</label>
+<label>
+<input type="checkbox">Computers and phones
+</label>
+<label>
+<input type="checkbox">Childcare
+</label>
+<label>
+<input type="checkbox">Care for older neighbors
+</label>
+<label>
+<input type="checkbox">Tutoring and homework
+</label>
+<label>
+<input type="checkbox">Errands and lifting
+</label>
+<label>
+<input type="checkbox">Pet care
+</label>
+<label>
+<input type="checkbox">Something else
+</label>
+<label>A short note (optional)</label>
+<textarea placeholder="For example: licensed electrician, evenings and weekends">Home: I fix bikes</textarea>
+The directory is shown to every unit of this building, to the tenant rep and to a system admin of TENANTNET.NYC. The management rep cannot open it, and is not told whether anyone is in it.
+An entry is shown under your unit, never under a name, and nothing from your account is added to it: no name, no email address, no phone number. Whatever you put in the note is read by everyone the directory is shown to. You can change or remove the entry at any time, and it does not pass to whoever lives in the unit after you.
+Listing a skill is an offer to be asked. It is not a promise, and not a professional service.
+<button type="submit">Save Changes</button>
+<button type="button">Remove My Unit&#x27;s Entry</button>
+</form>
+<h2>In the directory</h2>
+<li>
+<h3>Unit 1A</h3>
+<li>Repairs and construction</li>
+<li>Translation and interpreting</li>
+Home: I fix bikes
+</li>
+More between neighbors
+<a href="/mutual-aid/resources">
+Local resources
+Places nearby that neighbors recommend
+</a>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /mutual-aid/resources
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Local resources
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Local resources</h1>
+Home House
+Mutual aid
+Businesses and services near the building that neighbors recommend to each other. The tenant rep keeps this list.
+The list is shown to every unit of this building, to the tenant rep and to a system admin of TENANTNET.NYC. The management rep cannot open it.
+<li>
+<h3>Home hardware store</h3>
+Keys cut while you wait
+Phone
+<a href="tel:2125550142">212-555-0142</a>
+Address
+3 Home Street
+Website
+<a href="https://example.test/hardware">example.test</a>
+</li>
+More between neighbors
+<a href="/mutual-aid/skills">
+Skills directory
+What your neighbors can help with
+</a>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin
+sent to /admin/login
+
+## /admin/notifications
+sent to /admin/login
+
+## /admin/system
+sent to /admin/login
+
+## /admin/system/buildings
+sent to /admin/login
+
+## /admin/system/buildings/<home>
+sent to /admin/login
+
+## /admin/system/buildings/<other>
+sent to /admin/login
+
+## /settings
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Settings
+<button type="button" aria-label="Change language">
+EN
+</button>
+Loading...
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /send-report
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Send Report
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Send Report</h1>
+<a href="/reports">Sent Reports</a>
+Send a report to your landlord, management company, HPD, 311, or any email address. Replies go to you and your building&#x27;s tenant rep.
+<form>
+<label>Send To</label>
+<button type="button">
+Building Management
+</button>
+<button type="button">
+HPD Complaints
+complaints@hpd.nyc.gov
+</button>
+<button type="button">
+NYC 311
+311@nyc.gov
+</button>
+<button type="button">
+Custom Email
+</button>
+<label>Subject</label>
+<input type="text" placeholder="e.g. Heat complaint — Unit 3B, 449 W 125th St" value>
+<label>Message</label>
+<textarea placeholder="Describe the issue in detail. Include dates, unit number, and any prior communication..."></textarea>
+<label>
+<input type="checkbox" checked>
+Also send a copy to my building&#x27;s tenant representative
+Keep your tenant rep in the loop so they can follow up if needed.
+</label>
+How it works:
+This email is sent from your building&#x27;s TENANTNET.NYC address. You get your own copy by email, and the report is kept under Sent Reports. When the recipient replies, the reply goes to you and the tenant representative.
+This report is tracked
+The recipient&#x27;s copy carries an invisible image, and the links in your message pass through TENANTNET.NYC. When the image is loaded or a link is followed, we record the time, the approximate region (a state or a country) and the kind of program that did it. No IP address is kept. You, your tenant rep and the system admin see this on the report&#x27;s page. The recipient is not told. The copies sent to you and to your tenant rep are not tracked.
+<button type="submit" disabled>Send Report</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/units
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Units
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>UNIT MANAGEMENT</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Density
+<button>Compact</button>
+<button>Comfortable</button>
+<button>Expanded</button>
+Loading units...
+<a href="/settings">
+Settings
+</a>
+
+## /admin/moderation
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Moderation
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>MODERATION</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Loading...
+<a href="/settings">
+Settings
+</a>
+
+## /admin/sections
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Sections
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>SECTIONS</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Tenant-only
+A tenant-only section is hidden from the management rep: the section itself, every post and comment in it, and every count and email about them. Units, the tenant rep and a system admin use it like any other section.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+Mutual aid
+A mutual-aid section is for offers, requests and invitations between neighbors. Its posts have no status, it is shown in its own colors, and it is always tenant-only: the management rep never sees it. A section cannot track issues and be a mutual-aid section.
+The building&#x27;s list of local resources, which tenants read next to the mutual-aid section, is kept on its own page.
+<a href="/mutual-aid/resources">Local Resources List</a>
+Loading sections...
+<h2>Add Section</h2>
+<form>
+<label>Name</label>
+<input type="text" placeholder="Section name" value>
+<label>
+<input type="checkbox">Issue Tracking</label>
+<label>
+<input type="checkbox">Tenant-only</label>
+<label>
+<input type="checkbox">Mutual aid</label>
+<button type="submit">Add Section</button>
+</form>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/system/signups
+<!DOCTYPE html>
+<a href="/admin/system">System</a>
+/
+Signups
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>BUILDING SIGNUPS</h1>
+<a href="/admin/system">Dashboard</a>
+<a href="/admin/system/buildings">Buildings</a>
+<a href="/admin/system/signups">Signups</a>
+<a href="/audit-log">Admin Log</a>
+<button>
+Jump to building...
+</button>
+<a href="/admin/onboard">+ Onboard Building</a>
+Loading...
+<a href="/settings">
+Settings
+</a>
+
+## /admin/onboard
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Onboard
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>ONBOARD BUILDING</h1>
+<button aria-label="Step 1: Address"></button>
+<button aria-label="Step 2: Building Details"></button>
+<button aria-label="Step 3: NYC Identifiers"></button>
+<button aria-label="Step 4: Amenities"></button>
+<button aria-label="Step 5: Management"></button>
+<button aria-label="Step 6: Tenant Rep"></button>
+<button aria-label="Step 7: Review"></button>
+Step 1 of 7: Address
+<label>Building Name (optional)</label>
+<input type="text" placeholder="e.g. 449 West 125th Street" value>
+<label>Street Address *</label>
+<input type="text" placeholder="449 West 125th Street" value>
+<label>Borough *</label>
+<select>
+<option value="manhattan" selected>Manhattan</option>
+<option value="bronx">Bronx</option>
+<option value="brooklyn">Brooklyn</option>
+<option value="queens">Queens</option>
+<option value="staten_island">Staten Island</option>
+</select>
+<label>ZIP Code *</label>
+<input type="text" placeholder="10027" value>
+<button disabled>Back</button>
+<button disabled>Next</button>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/login
+<!DOCTYPE html>
+<button type="button" aria-label="Change language">
+EN
+</button>
+TENANTNET.NYC
+<h1>MANAGER SIGN IN</h1>
+<form>
+<label>Email</label>
+<input type="email" placeholder="admin@tenantnet.nyc" value>
+<label>Password</label>
+<input type="password" placeholder="Enter password" value>
+<button type="submit">Sign In</button>
+</form>
+<a href="/auth/forgot-password?from=admin">Forgot your password?</a>
+Authorized personnel only
+
+## /login
+<!DOCTYPE html>
+<button type="button" aria-label="Change language">
+EN
+</button>
+<h1>Tenant
+Net
+.NYC
+</h1>
+Sign in to your building forum
+<form>
+<label>Username or Email</label>
+<input type="text" placeholder="your_username or email@example.com" value>
+<label>Password</label>
+<input type="password" placeholder="Your password" value>
+<button type="submit">Sign In</button>
+</form>
+<a href="/auth/forgot-password">Forgot your password?</a>
+First time?
+<a href="/">Scan the QR code on your apartment door</a>
+
+## GET /api/settings
+200
+{"type":"unit","firstName":"Ana","lastName":"Alvarez","email":"unit-1a@example.test","username":"home_1a","phone":"212-555-0101","label":"1A","notifyNewPosts":true,"notifyComments":true,"notifyStatusChange":true,"notifyBulletins":true}
+
+## GET /api/sections
+200
+[{"id":"<home.issues>","name":"Home issues","slug":"issues","hasIssueTracking":true,"tenantOnly":false,"mutualAid":false},{"id":"<home.community>","name":"Home community","slug":"community","hasIssueTracking":false,"tenantOnly":false,"mutualAid":false},{"id":"<home.organizing>","name":"Home organizing","slug":"organizing","hasIssueTracking":false,"tenantOnly":true,"mutualAid":false},{"id":"<home.mutualAid>","name":"Home mutual aid","slug":"mutual-aid","hasIssueTracking":false,"tenantOnly":true,"mutualAid":true}]
+
+## GET /api/building-records?type=hpd_violations
+400
+{"error":"Building missing BBL identifiers"}
+
+## GET /api/building-records?type=rent_stabilization&buildingId=<other>
+200
+{"buildingType":"rent_stabilized","unitCounts":null,"message":"Building missing BBL identifiers — cannot look up stabilization counts."}
+
+## GET /api/admin/posts
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/units
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/system/buildings-list
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/system/stats
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/system/signups
+401
+{"error":"Unauthorized"}
+
+## GET /api/vault/<doc.unitA>
+200
+content-type: application/pdf
+content-disposition: attachment; filename="document.pdf"; filename*=UTF-8''doc.unitA%20lease.pdf
+the bytes of a stored document
+
+## GET /api/vault/<doc.unitB>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<doc.reps>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<doc.tenants>
+200
+content-type: application/pdf
+content-disposition: attachment; filename="document.pdf"; filename*=UTF-8''doc.tenants%20lease.pdf
+the bytes of a stored document
+
+## GET /api/vault/<doc.everyone>
+200
+content-type: application/pdf
+content-disposition: attachment; filename="document.pdf"; filename*=UTF-8''doc.everyone%20lease.pdf
+the bytes of a stored document
+
+## GET /api/vault/<doc.pendingRep>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<other.doc.everyone>
+404
+{"error":"Document not found"}
+
+## POST /api/posts in an open section
+200
+{"id":"<new id>"}
++ posts {"id":"<new id>","section_id":"<home.issues>","unit_id":"<unitA>","admin_id":null,"title":"A new post of the walk","body":"Written during the walk","is_pinned":false,"status":"reported","created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"building","body_en":null,"title_en":null,"language":"en"}
+email to mgmt@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: [Auto-Forward] New post in Home issues: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Auto-Forwarded Post
+</h2>
+A new post was created in
+Home issues
+A new post of the walk
+<a href="https://tenants.example.test/post/<new id>">
+View on TENANTNET.NYC
+</a>
+You receive this because auto-forward is enabled.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: [Auto-Forward] New post in Home issues: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Auto-Forwarded Post
+</h2>
+A new post was created in
+Home issues
+A new post of the walk
+<a href="https://tenants.example.test/post/<new id>">
+View on TENANTNET.NYC
+</a>
+You receive this because auto-forward is enabled.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to unit-2b@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: New post in Home issues: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Post
+</h2>
+Unit 1A
+posted in
+Home issues
+A new post of the walk
+<a href="https://tenants.example.test/post/<new id>">
+View Post
+</a>
+You receive this because new-post emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/posts for the tenant rep only
+200
+{"id":"<new id>"}
++ posts {"id":"<new id>","section_id":"<home.community>","unit_id":"<unitA>","admin_id":null,"title":"A new post of the walk","body":"Written during the walk","is_pinned":false,"status":null,"created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"admin_only","body_en":null,"title_en":null,"language":"en"}
+email to rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: [Auto-Forward] New post in Home community: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Auto-Forwarded Post
+</h2>
+A new post was created in
+Home community
+A new post of the walk
+<a href="https://tenants.example.test/post/<new id>">
+View on TENANTNET.NYC
+</a>
+You receive this because auto-forward is enabled.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/posts in a tenant-only section
+200
+{"id":"<new id>"}
++ posts {"id":"<new id>","section_id":"<home.organizing>","unit_id":"<unitA>","admin_id":null,"title":"A new post of the walk","body":"Written during the walk","is_pinned":false,"status":null,"created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"building","body_en":null,"title_en":null,"language":"en"}
+email to rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: [Auto-Forward] New post in Home organizing: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Auto-Forwarded Post
+</h2>
+A new post was created in
+Home organizing
+A new post of the walk
+<a href="https://tenants.example.test/post/<new id>">
+View on TENANTNET.NYC
+</a>
+You receive this because auto-forward is enabled.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to unit-2b@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: New post in Home organizing: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Post
+</h2>
+Unit 1A
+posted in
+Home organizing
+A new post of the walk
+<a href="https://tenants.example.test/post/<new id>">
+View Post
+</a>
+You receive this because new-post emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/posts in a mutual-aid section
+200
+{"id":"<new id>"}
++ posts {"id":"<new id>","section_id":"<home.mutualAid>","unit_id":"<unitA>","admin_id":null,"title":"A new post of the walk","body":"Written during the walk","is_pinned":false,"status":null,"created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"building","body_en":null,"title_en":null,"language":"en"}
+email to rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: [Auto-Forward] New post in Home mutual aid: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Auto-Forwarded Post
+</h2>
+A new post was created in
+Home mutual aid
+A new post of the walk
+<a href="https://tenants.example.test/post/<new id>">
+View on TENANTNET.NYC
+</a>
+You receive this because auto-forward is enabled.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to unit-2b@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: New post in Home mutual aid: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Post
+</h2>
+Unit 1A
+posted in
+Home mutual aid
+A new post of the walk
+<a href="https://tenants.example.test/post/<new id>">
+View Post
+</a>
+You receive this because new-post emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/posts for unit 3C
+200
+{"id":"<new id>"}
++ post_recipients {"id":"<new id>","post_id":"<new id>","unit_id":"<unitC>"}
++ posts {"id":"<new id>","section_id":"<home.community>","unit_id":"<unitA>","admin_id":null,"title":"A new post of the walk","body":"Written during the walk","is_pinned":false,"status":null,"created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"units","body_en":null,"title_en":null,"language":"en"}
+
+## POST /api/posts as a draft
+200
+{"id":"<new id>"}
++ posts {"id":"<new id>","section_id":"<home.issues>","unit_id":"<unitA>","admin_id":null,"title":"A new post of the walk","body":"Written during the walk","is_pinned":false,"status":null,"created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"draft","body_en":null,"title_en":null,"language":"en"}
+
+## POST /api/posts in the building next door
+404
+{"error":"Section not found"}
+
+## PUT /api/posts/<post.draft> to post it
+200
+{"id":"<post.draft>"}
+~ posts "<post.draft>" title: "Home draft about heat" -> "A new post of the walk"; body: "Body of post.draft" -> "Written during the walk"; status: null -> "reported"; created_at: "2026-12-14T17:30:00.000Z" -> "2026-12-15T17:00:00.000Z"; visibility: "draft" -> "building"
+email to mgmt@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: [Auto-Forward] New post in Home issues: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Auto-Forwarded Post
+</h2>
+A new post was created in
+Home issues
+A new post of the walk
+<a href="https://tenants.example.test/post/<post.draft>">
+View on TENANTNET.NYC
+</a>
+You receive this because auto-forward is enabled.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: [Auto-Forward] New post in Home issues: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Auto-Forwarded Post
+</h2>
+A new post was created in
+Home issues
+A new post of the walk
+<a href="https://tenants.example.test/post/<post.draft>">
+View on TENANTNET.NYC
+</a>
+You receive this because auto-forward is enabled.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to unit-2b@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: New post in Home issues: A new post of the walk
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Post
+</h2>
+Unit 1A
+posted in
+Home issues
+A new post of the walk
+<a href="https://tenants.example.test/post/<post.draft>">
+View Post
+</a>
+You receive this because new-post emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## DELETE /api/posts/<post.draft>
+200
+{"success":true}
+- posts {"id":"<post.draft>","section_id":"<home.issues>","unit_id":"<unitA>","admin_id":null,"title":"Home draft about heat","body":"Body of post.draft","is_pinned":false,"status":null,"created_at":"2026-12-14T17:30:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"draft","body_en":null,"title_en":null,"language":"en"}
+
+## DELETE /api/posts/<post.open>
+409
+{"error":"Only a draft can be changed or deleted. A post stays as it was posted."}
+
+## POST /api/comments on <post.open>
+200
+{"id":"<new id>"}
++ comments {"id":"<new id>","post_id":"<post.open>","unit_id":"<unitA>","body":"A comment of the walk","created_at":"2026-12-15T17:00:00.000Z","admin_id":null,"body_en":null,"language":"en"}
+
+## POST /api/comments on <post.organizing>
+200
+{"id":"<new id>"}
++ comments {"id":"<new id>","post_id":"<post.organizing>","unit_id":"<unitA>","body":"A comment of the walk","created_at":"2026-12-15T17:00:00.000Z","admin_id":null,"body_en":null,"language":"en"}
+email to unit-2b@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Unit 1A commented on "Home rent strike plan"
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Comment
+</h2>
+Unit 1A
+commented on your post
+Home rent strike plan
+<a href="https://tenants.example.test/post/<post.organizing>">
+View Post
+</a>
+You receive this because comment emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/comments on <post.adminOnly>
+200
+{"id":"<new id>"}
++ comments {"id":"<new id>","post_id":"<post.adminOnly>","unit_id":"<unitA>","body":"A comment of the walk","created_at":"2026-12-15T17:00:00.000Z","admin_id":null,"body_en":null,"language":"en"}
+
+## POST /api/comments on <post.toUnits>
+200
+{"id":"<new id>"}
++ comments {"id":"<new id>","post_id":"<post.toUnits>","unit_id":"<unitA>","body":"A comment of the walk","created_at":"2026-12-15T17:00:00.000Z","admin_id":null,"body_en":null,"language":"en"}
+
+## POST /api/comments on <post.draft>
+409
+{"error":"A draft takes no comments until it is posted"}
+
+## POST /api/comments on <other.post.open>
+404
+{"error":"Post not found"}
+
+## POST /api/translate post_title of <post.adminOnly> to en
+200
+{"translated":"Home leak, for the rep only"}
+
+## POST /api/translate post_title of <post.organizing> to en
+200
+{"translated":"Home rent strike plan"}
+
+## POST /api/translate post_body of <post.spanish> to fr
+200
+{"translated":"Everyone is invited"}
+
+## POST /api/translate comment_body of <comment.mgmt> to en
+200
+{"translated":"Home comment from management"}
+
+## POST /api/translate comment_body of <comment.onAdminOnly> to en
+200
+{"translated":"Home reply for 1A only"}
+
+## POST /api/translate post_title of <other.post.open> to en
+404
+{"error":"Source not found"}
+
+## POST /api/upload without a file
+400
+{"error":"No file provided"}
+
+## POST /api/send-report
+200
+{"success":true,"reportId":"<new id>"}
++ report_links {"id":"<new id>","report_id":"<new id>","token_hash":"<token>","url":"https://example.test/walk"}
++ reports {"id":"<new id>","building_id":"<home>","unit_id":"<unitA>","admin_id":null,"sender_role":null,"recipient":"landlord@example.test","subject":"A report of the walk","message":"No heat, see https://example.test/walk","copy_to_sender":true,"copy_to_tenant_rep":true,"status":"sent","thread_id":null,"created_at":"2026-12-15T17:00:00.000Z","open_token_hash":"<token>"}
+email to landlord@example.test from Home House via TENANTNET.NYC <home-house@example.test> reply-to rep@example.test, unit-1a@example.test: A report of the walk
+<!DOCTYPE html>
+<h1>
+Home House
+</h1>
+1 Home Street &mdash; via TENANTNET.NYC
+No heat, see
+<a href="https://tenants.example.test/r/l/<token>">https://example.test/walk</a>
+Sent by Ana Alvarez (Unit 1A) at Home House.
+Reply to this email — responses go to
+rep@example.test, unit-1a@example.test
+.
+<img src="https://tenants.example.test/r/o/<token>" alt>
+email to rep@example.test from Home House via TENANTNET.NYC <home-house@example.test> reply-to rep@example.test, unit-1a@example.test: A report of the walk
+<!DOCTYPE html>
+<h1>
+Home House
+</h1>
+1 Home Street &mdash; via TENANTNET.NYC
+No heat, see https://example.test/walk
+Sent by Ana Alvarez (Unit 1A) at Home House.
+This is a copy of the report sent to
+landlord@example.test
+. The recipient&#39;s copy is tracked; this one is not.
+The recipient&#39;s replies go to
+rep@example.test, unit-1a@example.test
+.
+Where the report stands:
+<a href="https://tenants.example.test/reports/<new id>">https://tenants.example.test/reports/<new id></a>
+email to unit-1a@example.test from Home House via TENANTNET.NYC <home-house@example.test> reply-to rep@example.test, unit-1a@example.test: A report of the walk
+<!DOCTYPE html>
+<h1>
+Home House
+</h1>
+1 Home Street &mdash; via TENANTNET.NYC
+No heat, see https://example.test/walk
+Sent by Ana Alvarez (Unit 1A) at Home House.
+This is a copy of the report sent to
+landlord@example.test
+. The recipient&#39;s copy is tracked; this one is not.
+The recipient&#39;s replies go to
+rep@example.test, unit-1a@example.test
+.
+Where the report stands:
+<a href="https://tenants.example.test/reports/<new id>">https://tenants.example.test/reports/<new id></a>
+
+## PATCH /api/reports/<report.unitA> unresolved
+200
+{"status":"unresolved"}
++ report_status_changes {"id":"<new id>","report_id":"<report.unitA>","created_at":"2026-12-15T17:00:00.000Z","from":"resolved","to":"unresolved","marked_by":"unit"}
+~ reports "<report.unitA>" status: "resolved" -> "unresolved"
+
+## PATCH /api/reports/<report.rep> replied
+404
+{"error":"Report not found"}
+
+## PATCH /api/reports/<other.report> replied
+404
+{"error":"Report not found"}
+
+## PUT /api/skills
+200
+{"skills":["tech"],"note":"Phones and laptops"}
+~ skill_listings "<skill.unitA>" skills: ["repairs","translation"] -> ["tech"]; note: "Home: I fix bikes" -> "Phones and laptops"; updated_at: "2026-12-11T17:00:00.000Z" -> "2026-12-15T17:00:00.000Z"
+
+## DELETE /api/skills
+200
+{"ok":true}
+- skill_listings {"id":"<skill.unitA>","building_id":"<home>","unit_id":"<unitA>","owner_since":"2026-10-26T17:00:00.000Z","skills":["repairs","translation"],"note":"Home: I fix bikes","updated_at":"2026-12-11T17:00:00.000Z"}
+
+## POST /api/vault/uploads
+201
+{"id":"<new id>","pathname":"vault/<home>/<unitA>/<new id>.pdf","clientToken":"vercel_blob_client_for:vault/<home>/<unitA>/<new id>.pdf"}
++ vault_documents {"id":"<new id>","building_id":"<home>","unit_id":"<unitA>","owner_since":"2026-10-26T17:00:00.000Z","audience":null,"title":"Walk letter.pdf","content_type":"application/pdf","size_bytes":2000,"pathname":"vault/<home>/<unitA>/<new id>.pdf","created_at":"2026-12-15T17:00:00.000Z","stored_at":null,"removed_at":null}
+
+## POST /api/vault/<doc.pendingRep>/complete
+404
+{"error":"Document not found"}
+
+## POST /api/vault/<doc.pendingUnitA>/complete
+200
+{"id":"<doc.pendingUnitA>"}
+~ vault_documents "<doc.pendingUnitA>" stored_at: null -> "2026-12-15T17:00:00.000Z"
+
+## PATCH /api/vault/<doc.reps> for everyone
+403
+{"error":"Forbidden"}
+
+## PATCH /api/vault/<doc.unitA> for everyone
+403
+{"error":"Forbidden"}
+
+## DELETE /api/vault/<doc.tenants>
+404
+{"error":"Document not found"}
+
+## DELETE /api/vault/<doc.reps>
+404
+{"error":"Document not found"}
+
+## DELETE /api/vault/<doc.unitA>
+200
+{"ok":true}
+- vault_documents {"id":"<doc.unitA>","building_id":"<home>","unit_id":"<unitA>","owner_since":"2026-10-26T17:00:00.000Z","audience":null,"title":"doc.unitA lease.pdf","content_type":"application/pdf","size_bytes":1000,"pathname":"vault/<home>/<unitA>/<doc.unitA>.pdf","created_at":"2026-12-06T17:00:00.000Z","stored_at":"2026-12-06T17:00:00.000Z","removed_at":null}
+
+## DELETE /api/vault/<other.doc.everyone>
+404
+{"error":"Document not found"}
+
+## PATCH /api/settings a phone number
+200
+{"success":true}
+~ units "<unitA>" phone: "212-555-0101" -> "212-555-0100"
+
+## PATCH /api/settings a new password
+200
+{"success":true}
+~ units "<unitA>" password_hash: "<password hash>" -> "<password hash>"
+
+## PATCH /api/admin/posts/<post.open> {"isPinned":true}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.open> {"status":"acknowledged"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.adminOnly> {"status":"fixed"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.mutualAid> {"status":"fixed"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.toUnits> {"isPinned":true}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<other.post.open> {"isPinned":false}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"pin"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"status","value":"unresolved"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"delete"}
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/posts/<post.organizing>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/comments/<comment.mgmt>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/comments/<comment.onAdminOnly>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/comments/<comment.onToUnits>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/comments/<other.comment>
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/bulletin
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/bulletin in a tenant-only section
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/sections {"id":"<home.community>","name":"Home community hall"}
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/sections {"id":"<home.issues>","tenantOnly":true}
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/sections {"id":"<home.organizing>","tenantOnly":false}
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/sections {"id":"<other.issues>","name":"Taken over"}
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/sections {"name":"Parking","slug":"parking"}
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/sections {"name":"Legal fund","slug":"legal-fund","tenantOnly":true}
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/sections {"name":"Swap shelf","slug":"swap-shelf","mutualAid":true}
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/units/<unitA>/rotate
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/units/<other.unit>/rotate
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/invite-mgmt a new address
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/invite-mgmt the address of the building's management rep
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/invite-mgmt the address of a system admin
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/notification-settings {"autoForwardPosts":false}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/notification-settings {"autoForwardSections":["<home.issues>"]}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/notification-settings {"autoForwardSections":["<home.organizing>"]}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/notification-settings {"notifyDigest":false}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/reports/<report.unitB>/thread {"title":"Mold"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/reports/<report.unitB>/thread {"threadId":"<thread.heat>"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/reports/<report.unitA>/thread {"threadId":null}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/reports/<other.report>/thread {"title":"Taken over"}
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/skills/<skill.unitA>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/skills/<other.skill>
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/resources
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/resources/<resource.hardware>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/resources/<resource.hardware>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/resources/<other.resource>
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/system/signups
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/lookup-bbl
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/onboard
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/switch-building the building next door
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/switch-building the building
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/switch-building no building
+401
+{"error":"Unauthorized"}
+
+## POST /api/auth/logout
+200
+{"success":true}
+- sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+

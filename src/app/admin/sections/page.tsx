@@ -25,7 +25,7 @@ function generateSlug(name: string): string {
 }
 
 export default function AdminSectionsPage() {
-  const { role, buildingName } = useAdminContext();
+  const { access, buildingName } = useAdminContext();
   const { t } = useAdminI18n();
   // What tenant-only does not protect against is said in the words the tenants are shown.
   const { t: tApp } = useI18n();
@@ -156,7 +156,7 @@ export default function AdminSectionsPage() {
         <h1 className="text-3xl tracking-tight">{t("sections_title")}</h1>
       </div>
 
-      <AdminNav current="/admin/sections" role={role} buildingName={buildingName} />
+      <AdminNav current="/admin/sections" access={access} buildingName={buildingName} />
 
       {/* What a tenant-only section is, and what it is not. */}
       <div className="mt-8 card-dark border-l-[3px] border-l-sage">

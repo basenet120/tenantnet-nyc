@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { can, onTenantSide, type Access } from "@/lib/permissions";
 import { useI18n } from "./i18n-provider";
 
-export type FooterRole = "unit" | "tenant_rep" | "mgmt_rep" | "system_admin";
-
-/** `role` is the visitor's, read from their session by the layout; null with no session. */
-export function AppFooter({ role }: { role: FooterRole | null }) {
+/** `access` is the visitor's, read from their session by the layout; null with no session. */
+export function AppFooter({ access }: { access: Access }) {
   const { t } = useI18n();
   const pathname = usePathname();
 
@@ -24,7 +23,7 @@ export function AppFooter({ role }: { role: FooterRole | null }) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tt = t as (key: any) => string;
-  const navItems = footerLinks(pathname, role, tt);
+  const navItems = footerLinks(pathname, access, tt);
   if (navItems.length === 0) return null;
 
   return (
@@ -66,21 +65,25 @@ export function AppFooter({ role }: { role: FooterRole | null }) {
   );
 }
 
-// `roles`: who can use the page. The APIs behind it refuse what anyone else asks it to do.
-type NavItem = { href: string; label: string; icon: React.ReactNode; roles: FooterRole[] };
+// `shows`: who can use the page. The APIs behind it refuse what anyone else asks it to do.
+type Shows = (access: Access) => boolean;
+type NavItem = { href: string; label: string; icon: React.ReactNode; shows: Shows };
 
-const EVERYONE: FooterRole[] = ["unit", "tenant_rep", "mgmt_rep", "system_admin"];
-// A management rep reads public posts and comments on them. It does not post, moderate or
-// handle door codes.
-const TENANT_SIDE: FooterRole[] = ["unit", "tenant_rep", "system_admin"];
-const BUILDING_ADMINS: FooterRole[] = ["tenant_rep", "system_admin"];
+const EVERYONE: Shows = (access) => access !== null;
+const ADMINS: Shows = (access) => access?.type === "admin";
+// A unit posts, and an admin whose role holds "post". A management rep reads public posts
+// and comments on them: it does not post, moderate or handle door codes.
+const WHO_POSTS: Shows = (access) => access?.type === "unit" || can(access, "post");
+// The admin log is for the tenant side: a building's units, and its admins on that side.
+const TENANT_SIDE: Shows = (access) => access?.type === "unit" || onTenantSide(access);
+const SYSTEM_ADMINS: Shows = (access) => can(access, "manage_buildings");
 
-/** The links the footer shows on `pathname` to a visitor with `role`: the ones that role can use. */
-export function footerLinks(pathname: string, role: FooterRole | null, t: (key: string) => string): NavItem[] {
+/** The links the footer shows on `pathname` to a visitor with this access: the ones they can use. */
+export function footerLinks(pathname: string, access: Access, t: (key: string) => string): NavItem[] {
   const isAdmin = pathname.startsWith("/admin");
   const isSystem = pathname.startsWith("/admin/system");
   const navItems = isAdmin ? getAdminNav(isSystem, t) : getTenantNav(t);
-  return navItems.filter((item) => role !== null && item.roles.includes(role));
+  return navItems.filter((item) => item.shows(access));
 }
 
 function getTenantNav(t: (key: string) => string): NavItem[] {
@@ -89,26 +92,26 @@ function getTenantNav(t: (key: string) => string): NavItem[] {
       href: "/dashboard",
       label: t("nav_dashboard"),
       icon: <HomeIcon />,
-      roles: EVERYONE,
+      shows: EVERYONE,
     },
     {
       href: "/new-post",
       label: t("footer_new_post"),
       icon: <PlusIcon />,
-      roles: TENANT_SIDE,
+      shows: WHO_POSTS,
     },
     // What the building's admins did. A management rep is shown none of it.
     {
       href: "/audit-log",
       label: t("footer_log"),
       icon: <LogIcon />,
-      roles: TENANT_SIDE,
+      shows: TENANT_SIDE,
     },
     {
       href: "/settings",
       label: t("footer_settings"),
       icon: <SettingsIcon />,
-      roles: EVERYONE,
+      shows: EVERYONE,
     },
   ];
 }
@@ -116,17 +119,17 @@ function getTenantNav(t: (key: string) => string): NavItem[] {
 function getAdminNav(isSystem: boolean, t: (key: string) => string): NavItem[] {
   if (isSystem) {
     return [
-      { href: "/admin/system", label: t("nav_dashboard"), icon: <HomeIcon />, roles: ["system_admin"] },
-      { href: "/admin/system/buildings", label: t("breadcrumb_buildings"), icon: <BuildingIcon />, roles: ["system_admin"] },
-      { href: "/admin/system/signups", label: t("breadcrumb_signups"), icon: <InboxIcon />, roles: ["system_admin"] },
-      { href: "/settings", label: t("footer_settings"), icon: <SettingsIcon />, roles: EVERYONE },
+      { href: "/admin/system", label: t("nav_dashboard"), icon: <HomeIcon />, shows: SYSTEM_ADMINS },
+      { href: "/admin/system/buildings", label: t("breadcrumb_buildings"), icon: <BuildingIcon />, shows: SYSTEM_ADMINS },
+      { href: "/admin/system/signups", label: t("breadcrumb_signups"), icon: <InboxIcon />, shows: SYSTEM_ADMINS },
+      { href: "/settings", label: t("footer_settings"), icon: <SettingsIcon />, shows: EVERYONE },
     ];
   }
   return [
-    { href: "/admin", label: t("nav_dashboard"), icon: <HomeIcon />, roles: ["tenant_rep", "mgmt_rep", "system_admin"] },
-    { href: "/admin/moderation", label: t("breadcrumb_moderation"), icon: <ShieldIcon />, roles: BUILDING_ADMINS },
-    { href: "/admin/units", label: t("breadcrumb_units"), icon: <GridIcon />, roles: BUILDING_ADMINS },
-    { href: "/settings", label: t("footer_settings"), icon: <SettingsIcon />, roles: EVERYONE },
+    { href: "/admin", label: t("nav_dashboard"), icon: <HomeIcon />, shows: ADMINS },
+    { href: "/admin/moderation", label: t("breadcrumb_moderation"), icon: <ShieldIcon />, shows: (access) => can(access, "moderate") },
+    { href: "/admin/units", label: t("breadcrumb_units"), icon: <GridIcon />, shows: (access) => can(access, "door_codes") },
+    { href: "/settings", label: t("footer_settings"), icon: <SettingsIcon />, shows: EVERYONE },
   ];
 }
 

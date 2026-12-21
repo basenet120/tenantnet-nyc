@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 
 const BOROUGH_CODES: Record<string, string> = {
   manhattan: "MN",
@@ -15,7 +16,7 @@ const BOROUGH_CODES: Record<string, string> = {
  */
 export async function POST(req: NextRequest) {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

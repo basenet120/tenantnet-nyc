@@ -4,6 +4,7 @@ import { POST as adminLogin } from "@/app/api/auth/admin/route";
 import { prisma } from "@/lib/db";
 import { cheapPasswordHashing } from "./helpers/accounts";
 import { createAdmin, createBuilding, createSection, createUnit } from "./helpers/factories";
+import { adminsAsBefore } from "./helpers/admins";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signOut } from "./helpers/session";
 
@@ -46,7 +47,7 @@ describe("onboarding", () => {
 
     expect(response.status).toBe(200);
     const { buildingId } = await response.json();
-    expect(await prisma.admin.findFirst({ where: { buildingId } })).toMatchObject({
+    expect((await adminsAsBefore()).find((admin) => admin.buildingId === buildingId)).toMatchObject({
       email: "new.rep@example.test",
       name: "Robin Rep",
       role: "tenant_rep",
@@ -58,18 +59,37 @@ describe("onboarding", () => {
     expect(await login.json()).toEqual({ success: true, role: "tenant_rep" });
   });
 
+  // Before phase B7 an address that had an admin account was refused (409) and nothing was
+  // created. One account can now have a role in several buildings: the account becomes the
+  // new building's tenant rep as well. tests/b7-buildings.test.ts has the rest.
   it.each([
     ["the same address", "taken@example.test"],
     ["the same address in other letter case", "Taken@Example.Test"],
-  ])("creates nothing when the tenant rep is given %s as an admin already has", async (_case, email) => {
+  ])("makes no second account when the tenant rep is given %s as an admin already has", async (_case, email) => {
     const existing = await createBuilding();
-    await createAdmin("mgmt_rep", existing.id, { email: "taken@example.test" });
+    const taken = await createAdmin("mgmt_rep", existing.id, { email: "taken@example.test" });
     await signInAsAdmin(await createAdmin("system_admin", null));
 
     const response = await onboard(onboardRequest("5 Fifth Street", email));
 
+    expect(response.status).toBe(200);
+    expect(await prisma.building.count()).toBe(2);
+    expect(await prisma.admin.count()).toBe(2);
+    const { buildingId } = await response.json();
+    expect(await prisma.adminMembership.findMany({ where: { adminId: taken.id }, orderBy: { createdAt: "asc" }, select: { buildingId: true, builtIn: true } })).toEqual([
+      { buildingId: existing.id, builtIn: "mgmt_rep" },
+      { buildingId, builtIn: "tenant_rep" },
+    ]);
+  });
+
+  it("creates nothing when the tenant rep is given the address of a system admin", async () => {
+    await createAdmin("system_admin", null, { email: "taken@example.test" });
+    await signInAsAdmin(await createAdmin("system_admin", null));
+
+    const response = await onboard(onboardRequest("5 Fifth Street", "Taken@example.test"));
+
     expect(response.status).toBe(409);
-    expect(await prisma.building.count()).toBe(1);
+    expect(await prisma.building.count()).toBe(0);
   });
 
   it.each([

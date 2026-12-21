@@ -4,8 +4,12 @@ import { audited } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { notifyStatusChange } from "@/lib/notifications";
+import { can } from "@/lib/permissions";
 import { canViewPost } from "@/lib/post-filters";
 import { PostStatus } from "@/generated/prisma/client";
+
+// What a post is signed with is for the pages that name its author: the answer here is the post itself.
+const SIGNATURE = { authorRole: true, authorSide: true } as const;
 
 export async function PATCH(
   request: Request,
@@ -16,8 +20,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // mgmt_rep cannot moderate
-  if (session.role === "mgmt_rep") {
+  // Only a role that holds "moderate" does any of this.
+  if (!can(session, "moderate")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -44,7 +48,7 @@ export async function PATCH(
         if (before && before.isPinned !== isPinned) {
           await record({ kind: isPinned ? "post_pinned" : "post_unpinned", postId: id });
         }
-        return tx.post.update({ where: { id }, data: { isPinned } });
+        return tx.post.update({ where: { id }, data: { isPinned }, omit: SIGNATURE });
       });
       return NextResponse.json(post);
     }
@@ -69,7 +73,7 @@ export async function PATCH(
         if (before && before.status !== newStatus) {
           await record({ kind: "post_status_changed", postId: id, details: { from: { code: before.status ?? "none" }, to: { code: newStatus } } });
         }
-        return { post: await tx.post.update({ where: { id }, data: { status: newStatus } }), before };
+        return { post: await tx.post.update({ where: { id }, data: { status: newStatus }, omit: SIGNATURE }), before };
       });
       if (before && before.status !== newStatus) {
         await afterResponse(() => notifyStatusChange(id, before.status, newStatus, session.email));

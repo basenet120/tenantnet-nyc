@@ -3,6 +3,7 @@ import { put } from "@vercel/blob";
 import sharp from "sharp";
 import { getSession } from "@/lib/auth";
 import { IMAGE_LIMITS } from "@/lib/constants";
+import { can } from "@/lib/permissions";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 import { UPLOAD_PREFIX } from "@/lib/uploads";
 
@@ -13,6 +14,11 @@ export async function POST(request: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // A photo goes on a post or a comment: an admin whose role writes neither stores none.
+  if (session.type === "admin" && !can(session, "comment") && !can(session, "post")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const limited = enforceRateLimitFor(callerKey(session), "upload", UPLOAD_RATE_LIMIT);

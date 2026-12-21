@@ -1,0 +1,1984 @@
+# What a system admin who has entered no building is answered
+
+## Who the server takes this visitor for
+{
+ "type": "admin",
+ "adminId": "<systemOutside>",
+ "email": "system-2@example.test",
+ "role": "system_admin",
+ "buildingId": null,
+ "name": "Sam System 2"
+}
+
+## The navigation of the building's admin pages
+/admin
+/admin/units
+/admin/moderation
+/audit-log
+/reports
+/vault
+
+## /
+sent to /admin/system
+
+## /dashboard
+sent to /admin/system
+
+## /section/issues
+sent to /admin/system
+
+## /section/community
+sent to /admin/system
+
+## /section/organizing
+sent to /admin/system
+
+## /section/mutual-aid
+sent to /admin/system
+
+## /section/no-such-section
+sent to /admin/system
+
+## /section/issues?status=reported
+sent to /admin/system
+
+## /post/<post.open>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Home issues</h1>
+<h2>Home hallway light</h2>
+Unit 1A
+|
+<time>Dec 12, 2026</time>
+reported
+Body of post.open
+Tenant Manager
+<button>Pin</button>
+<button type="button" role="combobox">
+reported
+</button>
+<input value="reported">
+<button>Delete</button>
+<h3>4 comments</h3>
+Unit 2B
+|
+<time>Dec 13, 2026</time>
+Home comment from 2B
+Rita Rep (Tenant Rep)
+|
+<time>Dec 13, 2026</time>
+Home comment from the rep
+Max Manager (Mgmt Rep)
+|
+<time>Dec 13, 2026</time>
+Home comment from management
+Sam System 1 (System Admin)
+|
+<time>Dec 13, 2026</time>
+Home comment from the system admin
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.bulletin>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/community"></a>
+<h1>Home community</h1>
+<h2>Home meeting Thursday</h2>
+Rita Rep (Tenant Rep)
+|
+<time>Dec 13, 2026</time>
+Pinned
+Body of post.bulletin
+Tenant Manager
+<button>Unpin</button>
+<button>Delete</button>
+<h3>0 comments</h3>
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.organizing>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/organizing"></a>
+<h1>Home organizing</h1>
+<h2>Home rent strike plan</h2>
+Unit 2B
+|
+<time>Dec 13, 2026</time>
+Body of post.organizing
+Tenant Manager
+<button>Pin</button>
+<button>Delete</button>
+<h3>1 Comment</h3>
+Unit 1A
+|
+<time>Dec 15, 2026</time>
+Home count me in
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.mutualAid>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/mutual-aid"></a>
+<h1>Home mutual aid</h1>
+<h2>Home soup to share</h2>
+Unit 2B
+|
+<time>Dec 13, 2026</time>
+Body of post.mutualAid
+Tenant Manager
+<button>Pin</button>
+<button>Delete</button>
+<h3>0 comments</h3>
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.adminOnly>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Home issues</h1>
+<h2>Home leak, for the rep only</h2>
+Unit 1A
+|
+<time>Dec 14, 2026</time>
+reported
+Tenant rep only
+Body of post.adminOnly
+Tenant Manager
+<button>Pin</button>
+<button type="button" role="combobox">
+reported
+</button>
+<input value="reported">
+<button>Delete</button>
+<h3>1 Comment</h3>
+Rita Rep (Tenant Rep)
+|
+<time>Dec 15, 2026</time>
+Home reply for 1A only
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.repAdminOnly>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/community"></a>
+<h1>Home community</h1>
+<h2>Home note among reps</h2>
+Rita Rep (Tenant Rep)
+|
+<time>Dec 14, 2026</time>
+Tenant rep only
+Body of post.repAdminOnly
+Tenant Manager
+<button>Pin</button>
+<button>Delete</button>
+<h3>0 comments</h3>
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.toUnits>
+not found
+
+## /post/<post.draft>
+not found
+
+## /post/<post.old>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Home issues</h1>
+<h2>Home old boiler</h2>
+Unit 2B
+|
+<time>Nov 25, 2026</time>
+fixed
+Body of post.old
+Tenant Manager
+<button>Pin</button>
+<button type="button" role="combobox">
+fixed
+</button>
+<input value="fixed">
+<button>Delete</button>
+<h3>0 comments</h3>
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.spanish>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/community"></a>
+<h1>Home community</h1>
+<h2>Home party</h2>
+Unit 2B
+|
+<time>Dec 11, 2026</time>
+Everyone is invited
+Tenant Manager
+<button>Pin</button>
+<button>Delete</button>
+<h3>0 comments</h3>
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<other.post.open>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Otherside issues</h1>
+<h2>Otherside lobby door</h2>
+Unit 1A
+|
+<time>Dec 12, 2026</time>
+Pinned
+reported
+Body of other.post.open
+Tenant Manager
+<button>Unpin</button>
+<button type="button" role="combobox">
+reported
+</button>
+<input value="reported">
+<button>Delete</button>
+<h3>1 Comment</h3>
+Unit 1A
+|
+<time>Dec 14, 2026</time>
+Otherside comment
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<other.post.adminOnly>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/issues"></a>
+<h1>Otherside issues</h1>
+<h2>Otherside rent strike</h2>
+Unit 1A
+|
+<time>Dec 13, 2026</time>
+Tenant rep only
+Body of other.post.adminOnly
+Tenant Manager
+<button>Pin</button>
+<button type="button" role="combobox">
+Set status
+</button>
+<input value>
+<button>Delete</button>
+<h3>0 comments</h3>
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<other.post.organizing>
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Post
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/section/organizing"></a>
+<h1>Otherside organizing</h1>
+<h2>Otherside meeting</h2>
+Unit 1A
+|
+<time>Dec 14, 2026</time>
+Body of other.post.organizing
+Tenant Manager
+<button>Pin</button>
+<button>Delete</button>
+<h3>0 comments</h3>
+Tenant-only
+This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+<form>
+<textarea placeholder="Write a comment..."></textarea>
+<label>Add Photos
+<input type="file"></label>
+<button type="submit" disabled>Post Comment</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /post/<post.open>/print
+not found
+
+## /post/<post.organizing>/print
+not found
+
+## /post/<post.adminOnly>/print
+not found
+
+## /post/<post.toUnits>/print
+not found
+
+## /post/<post.draft>/print
+not found
+
+## /post/<other.post.open>/print
+not found
+
+## /new-post
+sent to /admin/system
+
+## /new-post?section=organizing
+sent to /admin/system
+
+## /new-post?draft=<post.draft>
+sent to /admin/system
+
+## /reports
+sent to /admin/system
+
+## /reports/<report.unitA>
+not found
+
+## /reports/<report.unitB>
+not found
+
+## /reports/<report.rep>
+not found
+
+## /reports/<report.system>
+not found
+
+## /reports/<other.report>
+not found
+
+## /reports/<report.unitA>/print
+not found
+
+## /reports/<report.rep>/print
+not found
+
+## /reports/<other.report>/print
+not found
+
+## /vault
+sent to /admin/system
+
+## /audit-log
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Admin Log
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Admin Log</h1>
+System
+Admin actions that belong to no building. An entry cannot be changed or removed, by anyone.
+Times are New York time.
+<li>
+System admin
+<time>Dec 3, 2026, 12:00 PM EST</time>
+Changed the status of a building signup request
+From Pending to Approved
+</li>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /audit-log?page=2
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Admin Log
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Admin Log</h1>
+System
+Admin actions that belong to no building. An entry cannot be changed or removed, by anyone.
+Times are New York time.
+Nothing has been recorded yet.
+<a href="/audit-log">Newer</a>
+Page 2
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /mutual-aid/skills
+sent to /admin/system
+
+## /mutual-aid/resources
+sent to /admin/system
+
+## /admin
+sent to /admin/system
+
+## /admin/notifications
+<!DOCTYPE html>
+Building
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>NOTIFICATIONS</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+<a href="/admin/system">System</a>
+Forwarded posts and the weekly digest cover the building an account belongs to. This account belongs to none, so there is nothing to send it.
+<a href="/admin">
+Dashboard
+</a>
+<a href="/admin/moderation">
+Moderation
+</a>
+<a href="/admin/units">
+Units
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/system
+<!DOCTYPE html>
+System
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>TENANTNET.NYC</h1>
+<a href="/admin/system">Dashboard</a>
+<a href="/admin/system/buildings">Buildings</a>
+<a href="/admin/system/signups">Signups
+1
+</a>
+<a href="/audit-log">Admin Log</a>
+<button>
+Jump to building...
+</button>
+<a href="/admin/onboard">+ Onboard Building</a>
+Buildings
+2
+Total Posts
+11
+Pending Signups
+1
+<a href="/admin/system/signups">Review signups</a>
+<h2>Recent Buildings</h2>
+<li>
+<a href="/admin/system/buildings/<other>">
+Otherside Towers
+1 units · 3 posts · 2 admins
+<time>11/5/2026</time>
+</a>
+</li>
+<li>
+<a href="/admin/system/buildings/<home>">
+Home House
+3 units · 8 posts · 2 admins
+<time>10/16/2026</time>
+</a>
+</li>
+<a href="/admin/system/buildings">View all buildings →</a>
+<a href="/admin/system">
+Dashboard
+</a>
+<a href="/admin/system/buildings">
+Buildings
+</a>
+<a href="/admin/system/signups">
+Signups
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/system/buildings
+<!DOCTYPE html>
+<a href="/admin/system">System</a>
+/
+Buildings
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>Buildings</h1>
+<a href="/admin/system">Dashboard</a>
+<a href="/admin/system/buildings">Buildings</a>
+<a href="/admin/system/signups">Signups
+1
+</a>
+<a href="/audit-log">Admin Log</a>
+<button>
+Jump to building...
+</button>
+<a href="/admin/onboard">+ Onboard Building</a>
+<a href="/admin/system/buildings/<other>">
+Otherside Towers
+9 Otherside Avenue · manhattan · 10027
+1 units
+3 posts
+2 admins
+11/5/2026
+</a>
+<a href="/admin/system/buildings/<home>">
+Home House
+1 Home Street · manhattan · 10027
+3 units
+8 posts
+2 admins
+10/16/2026
+</a>
+<a href="/admin/system">
+Dashboard
+</a>
+<a href="/admin/system/buildings">
+Buildings
+</a>
+<a href="/admin/system/signups">
+Signups
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/system/buildings/<home>
+<!DOCTYPE html>
+<a href="/admin/system">System</a>
+/
+<a href="/admin/system/buildings">Buildings</a>
+/
+Building
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>Home House</h1>
+<a href="/admin/system">Dashboard</a>
+<a href="/admin/system/buildings">Buildings</a>
+<a href="/admin/system/signups">Signups
+1
+</a>
+<a href="/audit-log">Admin Log</a>
+<button>
+Jump to building...
+</button>
+<a href="/admin/onboard">+ Onboard Building</a>
+<button>Enter Building</button>
+<button>View Forum</button>
+<h3>Building Info</h3>
+Address
+1 Home Street
+Borough
+manhattan
+ZIP
+10027
+Floors / Units
+5 / 10
+Type
+rent stabilized
+<h3>Stats</h3>
+3
+Units
+8
+Posts
+2
+Admins
+4
+Sections
+<h2>Admins</h2>
+<li>
+Rita Rep
+rep@example.test ·
+tenant rep
+<time>10/17/2026</time>
+</li>
+<li>
+Max Manager
+mgmt@example.test ·
+mgmt rep
+<time>11/16/2026</time>
+</li>
+<h2>NYC Public Records</h2>
+<button>HPD Violations</button>
+<button>HPD Complaints</button>
+<button>Rent Stabilization</button>
+Housing code violations from the NYC Department of Housing Preservation &amp; Development.
+<button>Load Records from NYC Open Data</button>
+<a href="https://example.test/home-hpd">Or view on NYC website </a>
+<h2>Recent Posts</h2>
+<li>
+<a href="/post/<post.repAdminOnly>">
+Home note among reps
+Rita Rep in
+Home community
+<time>12/14/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<post.adminOnly>">
+Home leak, for the rep only
+1A in
+Home issues
+<time>12/14/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<post.mutualAid>">
+Home soup to share
+2B in
+Home mutual aid
+<time>12/13/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<post.organizing>">
+Home rent strike plan
+2B in
+Home organizing
+<time>12/13/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<post.bulletin>">
+Home meeting Thursday
+Rita Rep in
+Home community
+<time>12/13/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<post.open>">
+Home hallway light
+1A in
+Home issues
+<time>12/12/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<post.spanish>">
+Fiesta en casa
+2B in
+Home community
+<time>12/11/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<post.old>">
+Home old boiler
+2B in
+Home issues
+<time>11/25/2026</time>
+</a>
+</li>
+<a href="/admin/system">
+Dashboard
+</a>
+<a href="/admin/system/buildings">
+Buildings
+</a>
+<a href="/admin/system/signups">
+Signups
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/system/buildings/<other>
+<!DOCTYPE html>
+<a href="/admin/system">System</a>
+/
+<a href="/admin/system/buildings">Buildings</a>
+/
+Building
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>Otherside Towers</h1>
+<a href="/admin/system">Dashboard</a>
+<a href="/admin/system/buildings">Buildings</a>
+<a href="/admin/system/signups">Signups
+1
+</a>
+<a href="/audit-log">Admin Log</a>
+<button>
+Jump to building...
+</button>
+<a href="/admin/onboard">+ Onboard Building</a>
+<button>Enter Building</button>
+<button>View Forum</button>
+<h3>Building Info</h3>
+Address
+9 Otherside Avenue
+Borough
+manhattan
+ZIP
+10027
+Floors / Units
+5 / 10
+Type
+rent stabilized
+<h3>Stats</h3>
+1
+Units
+3
+Posts
+2
+Admins
+2
+Sections
+<h2>Admins</h2>
+<li>
+Otherside rep
+otherside-rep@example.test ·
+tenant rep
+<time>11/6/2026</time>
+</li>
+<li>
+Otherside management
+otherside-mgmt@example.test ·
+mgmt rep
+<time>11/7/2026</time>
+</li>
+<h2>NYC Public Records</h2>
+<button>HPD Violations</button>
+<button>HPD Complaints</button>
+<button>Rent Stabilization</button>
+Housing code violations from the NYC Department of Housing Preservation &amp; Development.
+<button>Load Records from NYC Open Data</button>
+<a href="https://example.test/otherside-hpd">Or view on NYC website </a>
+<h2>Recent Posts</h2>
+<li>
+<a href="/post/<other.post.organizing>">
+Otherside meeting
+1A in
+Otherside organizing
+<time>12/14/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<other.post.adminOnly>">
+Otherside rent strike
+1A in
+Otherside issues
+<time>12/13/2026</time>
+</a>
+</li>
+<li>
+<a href="/post/<other.post.open>">
+Otherside lobby door
+1A in
+Otherside issues
+<time>12/12/2026</time>
+</a>
+</li>
+<a href="/admin/system">
+Dashboard
+</a>
+<a href="/admin/system/buildings">
+Buildings
+</a>
+<a href="/admin/system/signups">
+Signups
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /settings
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Settings
+<button type="button" aria-label="Change language">
+EN
+</button>
+Loading...
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /send-report
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Send Report
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Send Report</h1>
+<a href="/reports">Sent Reports</a>
+Send a report to your landlord, management company, HPD, 311, or any email address. Replies go to you and your building&#x27;s tenant rep.
+<form>
+<label>Send To</label>
+<button type="button">
+Building Management
+</button>
+<button type="button">
+HPD Complaints
+complaints@hpd.nyc.gov
+</button>
+<button type="button">
+NYC 311
+311@nyc.gov
+</button>
+<button type="button">
+Custom Email
+</button>
+<label>Subject</label>
+<input type="text" placeholder="e.g. Heat complaint — Unit 3B, 449 W 125th St" value>
+<label>Message</label>
+<textarea placeholder="Describe the issue in detail. Include dates, unit number, and any prior communication..."></textarea>
+<label>
+<input type="checkbox" checked>
+Also send a copy to my building&#x27;s tenant representative
+Keep your tenant rep in the loop so they can follow up if needed.
+</label>
+How it works:
+This email is sent from your building&#x27;s TENANTNET.NYC address. You get your own copy by email, and the report is kept under Sent Reports. When the recipient replies, the reply goes to you and the tenant representative.
+This report is tracked
+The recipient&#x27;s copy carries an invisible image, and the links in your message pass through TENANTNET.NYC. When the image is loaded or a link is followed, we record the time, the approximate region (a state or a country) and the kind of program that did it. No IP address is kept. You, your tenant rep and the system admin see this on the report&#x27;s page. The recipient is not told. The copies sent to you and to your tenant rep are not tracked.
+<button type="submit" disabled>Send Report</button>
+</form>
+<a href="/dashboard">
+Dashboard
+</a>
+<a href="/new-post">
+New Post
+</a>
+<a href="/audit-log">
+Log
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/units
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Units
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>UNIT MANAGEMENT</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Density
+<button>Compact</button>
+<button>Comfortable</button>
+<button>Expanded</button>
+Loading units...
+<a href="/admin">
+Dashboard
+</a>
+<a href="/admin/moderation">
+Moderation
+</a>
+<a href="/admin/units">
+Units
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/moderation
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Moderation
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>MODERATION</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Loading...
+<a href="/admin">
+Dashboard
+</a>
+<a href="/admin/moderation">
+Moderation
+</a>
+<a href="/admin/units">
+Units
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/sections
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Sections
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>SECTIONS</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Tenant-only
+A tenant-only section is hidden from the management rep: the section itself, every post and comment in it, and every count and email about them. Units, the tenant rep and a system admin use it like any other section.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+Mutual aid
+A mutual-aid section is for offers, requests and invitations between neighbors. Its posts have no status, it is shown in its own colors, and it is always tenant-only: the management rep never sees it. A section cannot track issues and be a mutual-aid section.
+The building&#x27;s list of local resources, which tenants read next to the mutual-aid section, is kept on its own page.
+<a href="/mutual-aid/resources">Local Resources List</a>
+Loading sections...
+<h2>Add Section</h2>
+<form>
+<label>Name</label>
+<input type="text" placeholder="Section name" value>
+<label>
+<input type="checkbox">Issue Tracking</label>
+<label>
+<input type="checkbox">Tenant-only</label>
+<label>
+<input type="checkbox">Mutual aid</label>
+<button type="submit">Add Section</button>
+</form>
+<a href="/admin">
+Dashboard
+</a>
+<a href="/admin/moderation">
+Moderation
+</a>
+<a href="/admin/units">
+Units
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/system/signups
+<!DOCTYPE html>
+<a href="/admin/system">System</a>
+/
+Signups
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>BUILDING SIGNUPS</h1>
+<a href="/admin/system">Dashboard</a>
+<a href="/admin/system/buildings">Buildings</a>
+<a href="/admin/system/signups">Signups</a>
+<a href="/audit-log">Admin Log</a>
+<button>
+Jump to building...
+</button>
+<a href="/admin/onboard">+ Onboard Building</a>
+Loading...
+<a href="/admin/system">
+Dashboard
+</a>
+<a href="/admin/system/buildings">
+Buildings
+</a>
+<a href="/admin/system/signups">
+Signups
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/onboard
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Onboard
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>ONBOARD BUILDING</h1>
+<button aria-label="Step 1: Address"></button>
+<button aria-label="Step 2: Building Details"></button>
+<button aria-label="Step 3: NYC Identifiers"></button>
+<button aria-label="Step 4: Amenities"></button>
+<button aria-label="Step 5: Management"></button>
+<button aria-label="Step 6: Tenant Rep"></button>
+<button aria-label="Step 7: Review"></button>
+Step 1 of 7: Address
+<label>Building Name (optional)</label>
+<input type="text" placeholder="e.g. 449 West 125th Street" value>
+<label>Street Address *</label>
+<input type="text" placeholder="449 West 125th Street" value>
+<label>Borough *</label>
+<select>
+<option value="manhattan" selected>Manhattan</option>
+<option value="bronx">Bronx</option>
+<option value="brooklyn">Brooklyn</option>
+<option value="queens">Queens</option>
+<option value="staten_island">Staten Island</option>
+</select>
+<label>ZIP Code *</label>
+<input type="text" placeholder="10027" value>
+<button disabled>Back</button>
+<button disabled>Next</button>
+<a href="/admin">
+Dashboard
+</a>
+<a href="/admin/moderation">
+Moderation
+</a>
+<a href="/admin/units">
+Units
+</a>
+<a href="/settings">
+Settings
+</a>
+
+## /admin/login
+<!DOCTYPE html>
+<button type="button" aria-label="Change language">
+EN
+</button>
+TENANTNET.NYC
+<h1>MANAGER SIGN IN</h1>
+<form>
+<label>Email</label>
+<input type="email" placeholder="admin@tenantnet.nyc" value>
+<label>Password</label>
+<input type="password" placeholder="Enter password" value>
+<button type="submit">Sign In</button>
+</form>
+<a href="/auth/forgot-password?from=admin">Forgot your password?</a>
+Authorized personnel only
+
+## /login
+<!DOCTYPE html>
+<button type="button" aria-label="Change language">
+EN
+</button>
+<h1>Tenant
+Net
+.NYC
+</h1>
+Sign in to your building forum
+<form>
+<label>Username or Email</label>
+<input type="text" placeholder="your_username or email@example.com" value>
+<label>Password</label>
+<input type="password" placeholder="Your password" value>
+<button type="submit">Sign In</button>
+</form>
+<a href="/auth/forgot-password">Forgot your password?</a>
+First time?
+<a href="/">Scan the QR code on your apartment door</a>
+
+## GET /api/settings
+200
+{"type":"admin","firstName":"Sam System 2","lastName":null,"email":"system-2@example.test","username":null,"phone":null,"label":"system_admin","role":"system_admin","notifyNewPosts":false,"notifyComments":false,"notifyStatusChange":false,"notifyBulletins":false}
+
+## GET /api/sections
+200
+[]
+
+## GET /api/building-records?type=hpd_violations
+400
+{"error":"No building context"}
+
+## GET /api/building-records?type=rent_stabilization&buildingId=<other>
+200
+{"buildingType":"rent_stabilized","unitCounts":null,"message":"Building missing BBL identifiers — cannot look up stabilization counts."}
+
+## GET /api/admin/posts
+200
+[{"id":"<post.repAdminOnly>","buildingId":"<home>","sectionId":"<home.community>","unitId":null,"adminId":"<tenantRep>","title":"Home note among reps","body":"Body of post.repAdminOnly","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":null,"visibility":"admin_only","createdAt":"2026-12-14T17:10:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<home.community>","name":"Home community","slug":"community","hasIssueTracking":false,"tenantOnly":false},"unit":null,"admin":{"id":"<tenantRep>","email":"rep@example.test","name":"Rita Rep","role":"tenant_rep"}},{"id":"<other.post.organizing>","buildingId":"<other>","sectionId":"<other.organizing>","unitId":"<other.unit>","adminId":null,"title":"Otherside meeting","body":"Body of other.post.organizing","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":null,"visibility":"building","createdAt":"2026-12-14T17:03:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<other.organizing>","name":"Otherside organizing","slug":"organizing","hasIssueTracking":false,"tenantOnly":true},"unit":{"id":"<other.unit>","label":"1A","firstName":"Otherside-first"},"admin":null},{"id":"<post.adminOnly>","buildingId":"<home>","sectionId":"<home.issues>","unitId":"<unitA>","adminId":null,"title":"Home leak, for the rep only","body":"Body of post.adminOnly","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":"reported","visibility":"admin_only","createdAt":"2026-12-14T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<home.issues>","name":"Home issues","slug":"issues","hasIssueTracking":true,"tenantOnly":false},"unit":{"id":"<unitA>","label":"1A","firstName":"Ana"},"admin":null},{"id":"<post.mutualAid>","buildingId":"<home>","sectionId":"<home.mutualAid>","unitId":"<unitB>","adminId":null,"title":"Home soup to share","body":"Body of post.mutualAid","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":null,"visibility":"building","createdAt":"2026-12-13T17:20:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<home.mutualAid>","name":"Home mutual aid","slug":"mutual-aid","hasIssueTracking":false,"tenantOnly":true},"unit":{"id":"<unitB>","label":"2B","firstName":"Ben"},"admin":null},{"id":"<post.organizing>","buildingId":"<home>","sectionId":"<home.organizing>","unitId":"<unitB>","adminId":null,"title":"Home rent strike plan","body":"Body of post.organizing","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":null,"visibility":"building","createdAt":"2026-12-13T17:10:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<home.organizing>","name":"Home organizing","slug":"organizing","hasIssueTracking":false,"tenantOnly":true},"unit":{"id":"<unitB>","label":"2B","firstName":"Ben"},"admin":null},{"id":"<other.post.adminOnly>","buildingId":"<other>","sectionId":"<other.issues>","unitId":"<other.unit>","adminId":null,"title":"Otherside rent strike","body":"Body of other.post.adminOnly","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":null,"visibility":"admin_only","createdAt":"2026-12-13T17:03:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<other.issues>","name":"Otherside issues","slug":"issues","hasIssueTracking":true,"tenantOnly":false},"unit":{"id":"<other.unit>","label":"1A","firstName":"Otherside-first"},"admin":null},{"id":"<post.bulletin>","buildingId":"<home>","sectionId":"<home.community>","unitId":null,"adminId":"<tenantRep>","title":"Home meeting Thursday","body":"Body of post.bulletin","bodyEn":null,"titleEn":null,"language":"en","isPinned":true,"status":null,"visibility":"building","createdAt":"2026-12-13T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<home.community>","name":"Home community","slug":"community","hasIssueTracking":false,"tenantOnly":false},"unit":null,"admin":{"id":"<tenantRep>","email":"rep@example.test","name":"Rita Rep","role":"tenant_rep"}},{"id":"<other.post.open>","buildingId":"<other>","sectionId":"<other.issues>","unitId":"<other.unit>","adminId":null,"title":"Otherside lobby door","body":"Body of other.post.open","bodyEn":null,"titleEn":null,"language":"en","isPinned":true,"status":"reported","visibility":"building","createdAt":"2026-12-12T17:03:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<other.issues>","name":"Otherside issues","slug":"issues","hasIssueTracking":true,"tenantOnly":false},"unit":{"id":"<other.unit>","label":"1A","firstName":"Otherside-first"},"admin":null},{"id":"<post.open>","buildingId":"<home>","sectionId":"<home.issues>","unitId":"<unitA>","adminId":null,"title":"Home hallway light","body":"Body of post.open","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":"reported","visibility":"building","createdAt":"2026-12-12T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<home.issues>","name":"Home issues","slug":"issues","hasIssueTracking":true,"tenantOnly":false},"unit":{"id":"<unitA>","label":"1A","firstName":"Ana"},"admin":null},{"id":"<post.spanish>","buildingId":"<home>","sectionId":"<home.community>","unitId":"<unitB>","adminId":null,"title":"Fiesta en casa","body":"Todos invitados","bodyEn":"Everyone is invited","titleEn":"Home party","language":"es","isPinned":false,"status":null,"visibility":"building","createdAt":"2026-12-11T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<home.community>","name":"Home community","slug":"community","hasIssueTracking":false,"tenantOnly":false},"unit":{"id":"<unitB>","label":"2B","firstName":"Ben"},"admin":null},{"id":"<post.old>","buildingId":"<home>","sectionId":"<home.issues>","unitId":"<unitB>","adminId":null,"title":"Home old boiler","body":"Body of post.old","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":"fixed","visibility":"building","createdAt":"2026-11-25T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z","section":{"id":"<home.issues>","name":"Home issues","slug":"issues","hasIssueTracking":true,"tenantOnly":false},"unit":{"id":"<unitB>","label":"2B","firstName":"Ben"},"admin":null}]
+
+## GET /api/admin/units
+200
+[{"id":"<unitA>","floor":1,"letter":"A","label":"1A","isRegistered":true,"qrToken":"home-door-code-1a","_count":{"posts":2,"comments":1}},{"id":"<other.unit>","floor":1,"letter":"A","label":"1A","isRegistered":true,"qrToken":"otherside-door-code-1a","_count":{"posts":3,"comments":1}},{"id":"<unitB>","floor":2,"letter":"B","label":"2B","isRegistered":true,"qrToken":"home-door-code-2b","_count":{"posts":4,"comments":1}},{"id":"<unitC>","floor":3,"letter":"C","label":"3C","isRegistered":false,"qrToken":"home-door-code-3c","_count":{"posts":0,"comments":0}}]
+
+## GET /api/admin/system/buildings-list
+200
+[{"id":"<home>","name":"Home House","address":"1 Home Street","borough":"manhattan"},{"id":"<other>","name":"Otherside Towers","address":"9 Otherside Avenue","borough":"manhattan"}]
+
+## GET /api/admin/system/stats
+200
+{"buildings":2,"posts":11,"pendingSignups":1}
+
+## GET /api/admin/system/signups
+200
+[{"id":"<signup.pending>","address":"7 Signup Street","borough":null,"zip":null,"contactName":"Pending Applicant","contactEmail":"pending@example.test","contactPhone":null,"unitCount":null,"message":null,"status":"pending","createdAt":"2026-12-12T17:00:00.000Z"},{"id":"<signup.approved>","address":"8 Signup Street","borough":null,"zip":null,"contactName":"Approved Applicant","contactEmail":"approved@example.test","contactPhone":null,"unitCount":null,"message":null,"status":"approved","createdAt":"2026-12-02T17:00:00.000Z"}]
+
+## GET /api/vault/<doc.unitA>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<doc.unitB>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<doc.reps>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<doc.tenants>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<doc.everyone>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<doc.pendingRep>
+404
+{"error":"Document not found"}
+
+## GET /api/vault/<other.doc.everyone>
+404
+{"error":"Document not found"}
+
+## POST /api/posts in an open section
+400
+{"error":"No building context"}
+
+## POST /api/posts for the tenant rep only
+400
+{"error":"No building context"}
+
+## POST /api/posts in a tenant-only section
+400
+{"error":"No building context"}
+
+## POST /api/posts in a mutual-aid section
+400
+{"error":"No building context"}
+
+## POST /api/posts for unit 3C
+400
+{"error":"No building context"}
+
+## POST /api/posts as a draft
+400
+{"error":"No building context"}
+
+## POST /api/posts in the building next door
+400
+{"error":"No building context"}
+
+## PUT /api/posts/<post.draft> to post it
+404
+{"error":"Post not found"}
+
+## DELETE /api/posts/<post.draft>
+404
+{"error":"Post not found"}
+
+## DELETE /api/posts/<post.open>
+404
+{"error":"Post not found"}
+
+## POST /api/comments on <post.open>
+200
+{"id":"<new id>"}
++ comments {"id":"<new id>","post_id":"<post.open>","unit_id":null,"body":"A comment of the walk","created_at":"2026-12-15T17:00:00.000Z","admin_id":"<systemOutside>","body_en":null,"language":"en"}
+email to unit-1a@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: System Admin commented on "Home hallway light"
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Comment
+</h2>
+System Admin
+commented on your post
+Home hallway light
+<a href="https://tenants.example.test/post/<post.open>">
+View Post
+</a>
+You receive this because comment emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/comments on <post.organizing>
+200
+{"id":"<new id>"}
++ comments {"id":"<new id>","post_id":"<post.organizing>","unit_id":null,"body":"A comment of the walk","created_at":"2026-12-15T17:00:00.000Z","admin_id":"<systemOutside>","body_en":null,"language":"en"}
+email to unit-2b@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: System Admin commented on "Home rent strike plan"
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Comment
+</h2>
+System Admin
+commented on your post
+Home rent strike plan
+<a href="https://tenants.example.test/post/<post.organizing>">
+View Post
+</a>
+You receive this because comment emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/comments on <post.adminOnly>
+200
+{"id":"<new id>"}
++ comments {"id":"<new id>","post_id":"<post.adminOnly>","unit_id":null,"body":"A comment of the walk","created_at":"2026-12-15T17:00:00.000Z","admin_id":"<systemOutside>","body_en":null,"language":"en"}
+email to unit-1a@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: System Admin commented on "Home leak, for the rep only"
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Comment
+</h2>
+System Admin
+commented on your post
+Home leak, for the rep only
+<a href="https://tenants.example.test/post/<post.adminOnly>">
+View Post
+</a>
+You receive this because comment emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/comments on <post.toUnits>
+404
+{"error":"Post not found"}
+
+## POST /api/comments on <post.draft>
+404
+{"error":"Post not found"}
+
+## POST /api/comments on <other.post.open>
+200
+{"id":"<new id>"}
++ comments {"id":"<new id>","post_id":"<other.post.open>","unit_id":null,"body":"A comment of the walk","created_at":"2026-12-15T17:00:00.000Z","admin_id":"<systemOutside>","body_en":null,"language":"en"}
+email to otherside-tenant@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: System Admin commented on "Otherside lobby door"
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+New Comment
+</h2>
+System Admin
+commented on your post
+Otherside lobby door
+<a href="https://tenants.example.test/post/<other.post.open>">
+View Post
+</a>
+You receive this because comment emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/translate post_title of <post.adminOnly> to en
+200
+{"translated":"Home leak, for the rep only"}
+
+## POST /api/translate post_title of <post.organizing> to en
+200
+{"translated":"Home rent strike plan"}
+
+## POST /api/translate post_body of <post.spanish> to fr
+200
+{"translated":"Everyone is invited"}
+
+## POST /api/translate comment_body of <comment.mgmt> to en
+200
+{"translated":"Home comment from management"}
+
+## POST /api/translate comment_body of <comment.onAdminOnly> to en
+200
+{"translated":"Home reply for 1A only"}
+
+## POST /api/translate post_title of <other.post.open> to en
+200
+{"translated":"Otherside lobby door"}
+
+## POST /api/upload without a file
+400
+{"error":"No file provided"}
+
+## POST /api/send-report
+400
+{"error":"No building context"}
+
+## PATCH /api/reports/<report.unitA> unresolved
+404
+{"error":"Report not found"}
+
+## PATCH /api/reports/<report.rep> replied
+404
+{"error":"Report not found"}
+
+## PATCH /api/reports/<other.report> replied
+404
+{"error":"Report not found"}
+
+## PUT /api/skills
+403
+{"error":"Only a unit has an entry in the skills directory."}
+
+## DELETE /api/skills
+403
+{"error":"Only a unit has an entry in the skills directory."}
+
+## POST /api/vault/uploads
+400
+{"error":"Enter a building first"}
+
+## POST /api/vault/<doc.pendingRep>/complete
+400
+{"error":"Enter a building first"}
+
+## POST /api/vault/<doc.pendingUnitA>/complete
+400
+{"error":"Enter a building first"}
+
+## PATCH /api/vault/<doc.reps> for everyone
+400
+{"error":"Enter a building first"}
+
+## PATCH /api/vault/<doc.unitA> for everyone
+400
+{"error":"Enter a building first"}
+
+## DELETE /api/vault/<doc.tenants>
+400
+{"error":"Enter a building first"}
+
+## DELETE /api/vault/<doc.reps>
+400
+{"error":"Enter a building first"}
+
+## DELETE /api/vault/<doc.unitA>
+400
+{"error":"Enter a building first"}
+
+## DELETE /api/vault/<other.doc.everyone>
+400
+{"error":"Enter a building first"}
+
+## PATCH /api/settings a phone number
+400
+{"error":"No changes provided"}
+
+## PATCH /api/settings a new password
+200
+{"success":true}
+~ admin accounts "<systemOutside>" passwordHash: "<password hash>" -> "<password hash>"
+
+## PATCH /api/admin/posts/<post.open> {"isPinned":true}
+200
+{"id":"<post.open>","buildingId":"<home>","sectionId":"<home.issues>","unitId":"<unitA>","adminId":null,"title":"Home hallway light","body":"Body of post.open","bodyEn":null,"titleEn":null,"language":"en","isPinned":true,"status":"reported","visibility":"building","createdAt":"2026-12-12T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"post_pinned","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.open>","unit_id":"<unitA>","subject_id":null,"restricted":false,"details":{"author":{"unit":"1A"}}}
+~ posts "<post.open>" is_pinned: false -> true
+
+## PATCH /api/admin/posts/<post.open> {"status":"acknowledged"}
+200
+{"id":"<post.open>","buildingId":"<home>","sectionId":"<home.issues>","unitId":"<unitA>","adminId":null,"title":"Home hallway light","body":"Body of post.open","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":"acknowledged","visibility":"building","createdAt":"2026-12-12T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"post_status_changed","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.open>","unit_id":"<unitA>","subject_id":null,"restricted":false,"details":{"to":{"code":"acknowledged"},"from":{"code":"reported"},"author":{"unit":"1A"}}}
+~ posts "<post.open>" status: "reported" -> "acknowledged"
+email to unit-1a@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Status updated: "Home hallway light" is now acknowledged
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Status Update
+</h2>
+Your post status has changed
+Home hallway light
+reported
+&rarr;
+acknowledged
+<a href="https://tenants.example.test/post/<post.open>">
+View Post
+</a>
+You receive this because status emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## PATCH /api/admin/posts/<post.adminOnly> {"status":"fixed"}
+200
+{"id":"<post.adminOnly>","buildingId":"<home>","sectionId":"<home.issues>","unitId":"<unitA>","adminId":null,"title":"Home leak, for the rep only","body":"Body of post.adminOnly","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":"fixed","visibility":"admin_only","createdAt":"2026-12-14T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"post_status_changed","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.adminOnly>","unit_id":"<unitA>","subject_id":null,"restricted":true,"details":{"to":{"code":"fixed"},"from":{"code":"reported"},"author":{"unit":"1A"}}}
+~ posts "<post.adminOnly>" status: "reported" -> "fixed"
+email to unit-1a@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Status updated: "Home leak, for the rep only" is now fixed
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Status Update
+</h2>
+Your post status has changed
+Home leak, for the rep only
+reported
+&rarr;
+fixed
+<a href="https://tenants.example.test/post/<post.adminOnly>">
+View Post
+</a>
+You receive this because status emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## PATCH /api/admin/posts/<post.mutualAid> {"status":"fixed"}
+409
+{"error":"Posts in a mutual-aid section have no status"}
+
+## PATCH /api/admin/posts/<post.toUnits> {"isPinned":true}
+404
+{"error":"Post not found"}
+
+## PATCH /api/admin/posts/<other.post.open> {"isPinned":false}
+200
+{"id":"<other.post.open>","buildingId":"<other>","sectionId":"<other.issues>","unitId":"<other.unit>","adminId":null,"title":"Otherside lobby door","body":"Body of other.post.open","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":"reported","visibility":"building","createdAt":"2026-12-12T17:03:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<other>","kind":"post_unpinned","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<other.post.open>","unit_id":"<other.unit>","subject_id":null,"restricted":false,"details":{"author":{"unit":"1A"}}}
+~ posts "<other.post.open>" is_pinned: true -> false
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"pin"}
+200
+{"id":"<post.old>","buildingId":"<home>","sectionId":"<home.issues>","unitId":"<unitB>","adminId":null,"title":"Home old boiler","body":"Body of post.old","bodyEn":null,"titleEn":null,"language":"en","isPinned":true,"status":"fixed","visibility":"building","createdAt":"2026-11-25T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"post_pinned","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.old>","unit_id":"<unitB>","subject_id":null,"restricted":false,"details":{"author":{"unit":"2B"}}}
+~ posts "<post.old>" is_pinned: false -> true
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"status","value":"unresolved"}
+200
+{"id":"<post.old>","buildingId":"<home>","sectionId":"<home.issues>","unitId":"<unitB>","adminId":null,"title":"Home old boiler","body":"Body of post.old","bodyEn":null,"titleEn":null,"language":"en","isPinned":false,"status":"unresolved","visibility":"building","createdAt":"2026-11-25T17:00:00.000Z","updatedAt":"2026-12-15T17:00:00.000Z"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"post_status_changed","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.old>","unit_id":"<unitB>","subject_id":null,"restricted":false,"details":{"to":{"code":"unresolved"},"from":{"code":"fixed"},"author":{"unit":"2B"}}}
+~ posts "<post.old>" status: "fixed" -> "unresolved"
+email to unit-2b@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Status updated: "Home old boiler" is now unresolved
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Status Update
+</h2>
+Your post status has changed
+Home old boiler
+fixed
+&rarr;
+unresolved
+<a href="https://tenants.example.test/post/<post.old>">
+View Post
+</a>
+You receive this because status emails are on for your unit.
+<a href="https://tenants.example.test/settings">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"delete"}
+200
+{"success":true}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"post_deleted","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.old>","unit_id":"<unitB>","subject_id":null,"restricted":false,"details":{"author":{"unit":"2B"}}}
+- posts {"id":"<post.old>","section_id":"<home.issues>","unit_id":"<unitB>","admin_id":null,"title":"Home old boiler","body":"Body of post.old","is_pinned":false,"status":"fixed","created_at":"2026-11-25T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"building","body_en":null,"title_en":null,"language":"en"}
+
+## DELETE /api/admin/posts/<post.organizing>
+200
+{"success":true}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"post_deleted","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.organizing>","unit_id":"<unitB>","subject_id":null,"restricted":false,"details":{"author":{"unit":"2B"}}}
+- comments {"id":"<comment.onOrganizing>","post_id":"<post.organizing>","unit_id":"<unitA>","body":"Home count me in","created_at":"2026-12-15T15:50:00.000Z","admin_id":null,"body_en":null,"language":"en"}
+- posts {"id":"<post.organizing>","section_id":"<home.organizing>","unit_id":"<unitB>","admin_id":null,"title":"Home rent strike plan","body":"Body of post.organizing","is_pinned":false,"status":null,"created_at":"2026-12-13T17:10:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"building","body_en":null,"title_en":null,"language":"en"}
+
+## DELETE /api/admin/comments/<comment.mgmt>
+200
+{"success":true}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"comment_deleted","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.open>","unit_id":"<unitA>","subject_id":"<comment.mgmt>","restricted":false,"details":{"author":{"unit":"1A"},"commenter":{"code":"mgmt_rep"}}}
+- comments {"id":"<comment.mgmt>","post_id":"<post.open>","unit_id":null,"body":"Home comment from management","created_at":"2026-12-13T17:42:00.000Z","admin_id":"<mgmtRep>","body_en":null,"language":"en"}
+
+## DELETE /api/admin/comments/<comment.onAdminOnly>
+200
+{"success":true}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"comment_deleted","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<post.adminOnly>","unit_id":"<unitA>","subject_id":"<comment.onAdminOnly>","restricted":true,"details":{"author":{"unit":"1A"},"commenter":{"code":"tenant_rep"}}}
+- comments {"id":"<comment.onAdminOnly>","post_id":"<post.adminOnly>","unit_id":null,"body":"Home reply for 1A only","created_at":"2026-12-15T15:30:00.000Z","admin_id":"<tenantRep>","body_en":null,"language":"en"}
+
+## DELETE /api/admin/comments/<comment.onToUnits>
+404
+{"error":"Comment not found"}
+
+## DELETE /api/admin/comments/<other.comment>
+200
+{"success":true}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<other>","kind":"comment_deleted","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":"<other.post.open>","unit_id":"<other.unit>","subject_id":"<other.comment>","restricted":false,"details":{"author":{"unit":"1A"},"commenter":{"unit":"1A"}}}
+- comments {"id":"<other.comment>","post_id":"<other.post.open>","unit_id":"<other.unit>","body":"Otherside comment","created_at":"2026-12-14T17:04:00.000Z","admin_id":null,"body_en":null,"language":"en"}
+
+## POST /api/admin/bulletin
+400
+{"error":"No building context"}
+
+## POST /api/admin/bulletin in a tenant-only section
+400
+{"error":"No building context"}
+
+## PUT /api/admin/sections {"id":"<home.community>","name":"Home community hall"}
+200
+{"id":"<home.community>","buildingId":"<home>","name":"Home community hall","slug":"community","description":"","hasIssueTracking":false,"sortOrder":2,"tenantOnly":false,"mutualAid":false}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"section_renamed","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":null,"subject_id":"<home.community>","restricted":false,"details":{"to":"Home community hall","from":"Home community"}}
+~ sections "<home.community>" name: "Home community" -> "Home community hall"
+
+## PUT /api/admin/sections {"id":"<home.issues>","tenantOnly":true}
+200
+{"id":"<home.issues>","buildingId":"<home>","name":"Home issues","slug":"issues","description":"Repairs","hasIssueTracking":true,"sortOrder":1,"tenantOnly":true,"mutualAid":false}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"section_closed_to_management","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":null,"subject_id":"<home.issues>","restricted":false,"details":{"section":"Home issues"}}
+~ sections "<home.issues>" tenant_only: false -> true
+
+## PUT /api/admin/sections {"id":"<home.organizing>","tenantOnly":false}
+409
+{"error":"This section holds posts that were written for tenants only, so it cannot be opened to management. Add a new section instead."}
+
+## PUT /api/admin/sections {"id":"<other.issues>","name":"Taken over"}
+200
+{"id":"<other.issues>","buildingId":"<other>","name":"Taken over","slug":"issues","description":"","hasIssueTracking":true,"sortOrder":1,"tenantOnly":false,"mutualAid":false}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<other>","kind":"section_renamed","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":null,"subject_id":"<other.issues>","restricted":false,"details":{"to":"Taken over","from":"Otherside issues"}}
+~ sections "<other.issues>" name: "Otherside issues" -> "Taken over"
+
+## POST /api/admin/sections {"name":"Parking","slug":"parking"}
+400
+{"error":"No building context"}
+
+## POST /api/admin/sections {"name":"Legal fund","slug":"legal-fund","tenantOnly":true}
+400
+{"error":"No building context"}
+
+## POST /api/admin/sections {"name":"Swap shelf","slug":"swap-shelf","mutualAid":true}
+400
+{"error":"No building context"}
+
+## POST /api/admin/units/<unitA>/rotate
+200
+{"qrToken":"<token>"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"unit_qr_rotated","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":"<unitA>","subject_id":"<unitA>","restricted":true,"details":{"unit":{"unit":"1A"}}}
+- posts {"id":"<post.draft>","section_id":"<home.issues>","unit_id":"<unitA>","admin_id":null,"title":"Home draft about heat","body":"Body of post.draft","is_pinned":false,"status":null,"created_at":"2026-12-14T17:30:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","visibility":"draft","body_en":null,"title_en":null,"language":"en"}
+- skill_listings {"id":"<skill.unitA>","building_id":"<home>","unit_id":"<unitA>","owner_since":"2026-10-26T17:00:00.000Z","skills":["repairs","translation"],"note":"Home: I fix bikes","updated_at":"2026-12-11T17:00:00.000Z"}
+- vault_documents {"id":"<doc.pendingUnitA>","building_id":"<home>","unit_id":"<unitA>","owner_since":"2026-10-26T17:00:00.000Z","audience":null,"title":"doc.pendingUnitA lease.pdf","content_type":"application/pdf","size_bytes":1000,"pathname":"vault/<home>/<unitA>/<doc.pendingUnitA>.pdf","created_at":"2026-12-15T17:00:00.000Z","stored_at":null,"removed_at":null}
+- vault_documents {"id":"<doc.unitA>","building_id":"<home>","unit_id":"<unitA>","owner_since":"2026-10-26T17:00:00.000Z","audience":null,"title":"doc.unitA lease.pdf","content_type":"application/pdf","size_bytes":1000,"pathname":"vault/<home>/<unitA>/<doc.unitA>.pdf","created_at":"2026-12-06T17:00:00.000Z","stored_at":"2026-12-06T17:00:00.000Z","removed_at":null}
+~ units "<unitA>" qr_token: "home-door-code-1a" -> "<token>"; qr_token_created_at: "2026-10-26T17:00:00.000Z" -> "2026-12-15T17:00:00.000Z"; email: "unit-1a@example.test" -> null; first_name: "Ana" -> null; is_registered: true -> false; last_name: "Alvarez" -> null; phone: "212-555-0101" -> null; username: "home_1a" -> null; password_hash: "<password hash>" -> null
+
+## POST /api/admin/units/<other.unit>/rotate
+200
+{"qrToken":"<token>"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<other>","kind":"unit_qr_rotated","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":"<other.unit>","subject_id":"<other.unit>","restricted":true,"details":{"unit":{"unit":"1A"}}}
+- skill_listings {"id":"<other.skill>","building_id":"<other>","unit_id":"<other.unit>","owner_since":"2026-10-26T17:00:00.000Z","skills":["tech"],"note":"Otherside: computers","updated_at":"2026-12-12T17:00:00.000Z"}
+~ units "<other.unit>" qr_token: "otherside-door-code-1a" -> "<token>"; qr_token_created_at: "2026-10-26T17:00:00.000Z" -> "2026-12-15T17:00:00.000Z"; email: "otherside-tenant@example.test" -> null; first_name: "Otherside-first" -> null; is_registered: true -> false; username: "otherside_1a" -> null; password_hash: "<password hash>" -> null
+
+## POST /api/admin/invite-mgmt a new address
+400
+{"error":"No building context"}
+
+## POST /api/admin/invite-mgmt the address of the building's management rep
+400
+{"error":"No building context"}
+
+## POST /api/admin/invite-mgmt the address of a system admin
+400
+{"error":"No building context"}
+
+## PATCH /api/admin/notification-settings {"autoForwardPosts":false}
+400
+{"error":"This account belongs to no building, so there is nothing to send it"}
+
+## PATCH /api/admin/notification-settings {"autoForwardSections":["<home.issues>"]}
+400
+{"error":"This account belongs to no building, so there is nothing to send it"}
+
+## PATCH /api/admin/notification-settings {"autoForwardSections":["<home.organizing>"]}
+400
+{"error":"This account belongs to no building, so there is nothing to send it"}
+
+## PATCH /api/admin/notification-settings {"notifyDigest":false}
+400
+{"error":"This account belongs to no building, so there is nothing to send it"}
+
+## PATCH /api/admin/reports/<report.unitB>/thread {"title":"Mold"}
+404
+{"error":"Report or thread not found"}
+
+## PATCH /api/admin/reports/<report.unitB>/thread {"threadId":"<thread.heat>"}
+404
+{"error":"Report or thread not found"}
+
+## PATCH /api/admin/reports/<report.unitA>/thread {"threadId":null}
+404
+{"error":"Report or thread not found"}
+
+## PATCH /api/admin/reports/<other.report>/thread {"title":"Taken over"}
+404
+{"error":"Report or thread not found"}
+
+## DELETE /api/admin/skills/<skill.unitA>
+400
+{"error":"Enter a building first"}
+
+## DELETE /api/admin/skills/<other.skill>
+400
+{"error":"Enter a building first"}
+
+## POST /api/admin/resources
+400
+{"error":"Enter a building first"}
+
+## PUT /api/admin/resources/<resource.hardware>
+400
+{"error":"Enter a building first"}
+
+## DELETE /api/admin/resources/<resource.hardware>
+400
+{"error":"Enter a building first"}
+
+## DELETE /api/admin/resources/<other.resource>
+400
+{"error":"Enter a building first"}
+
+## PATCH /api/admin/system/signups
+200
+{"id":"<signup.pending>","address":"7 Signup Street","borough":null,"zip":null,"contactName":"Pending Applicant","contactEmail":"pending@example.test","contactPhone":null,"unitCount":null,"message":null,"status":"approved","createdAt":"2026-12-12T17:00:00.000Z"}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":null,"kind":"signup_status_changed","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":null,"subject_id":"<signup.pending>","restricted":false,"details":{"to":{"code":"approved"},"from":{"code":"pending"}}}
+~ building_signups "<signup.pending>" status: "pending" -> "approved"
+
+## POST /api/admin/system/lookup-bbl
+502
+{"error":"Failed to look up address"}
+
+## POST /api/admin/system/onboard
+200
+{"buildingId":"<new id>","buildingName":"Walk Court","unitCount":3,"recordCount":1}
++ admin accounts {"id":"<new id>","email":"walk-rep@example.test","name":"Wanda Walker","invitedBy":"<systemOutside>","passwordHash":"<password hash>","createdAt":"2026-12-15T17:00:00.000Z","systemAdmin":false,"roles":[{"buildingId":"<new id>","role":"tenant_rep","autoForwardPosts":false,"autoForwardSections":[],"notifyDigest":false}]}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<new id>","kind":"role_granted","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":null,"subject_id":"<new id>","restricted":false,"details":{"role":{"code":"tenant_rep"}}}
++ building_records {"id":"<new id>","building_id":"<new id>","record_type":"nyc_311","url":"https://portal.311.nyc.gov/article/?kanession=search&q=12%20Walk%20Court","label":"NYC 311 Complaints","description":"311 service requests and complaints for this address","auto_generated":true,"created_at":"2026-12-15T17:00:00.000Z"}
++ buildings {"id":"<new id>","name":"Walk Court","address":"12 Walk Court","borough":"manhattan","zip":"10027","block":null,"lot":null,"bin":null,"floors":2,"total_units":3,"year_built":null,"building_type":"rent_stabilized","amenities":[],"management_company":null,"management_phone":null,"management_email":null,"created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","reply_email":"12walk10027rep@tenantnet.nyc"}
++ sections {"id":"<new id>","name":"Building Bulletins","slug":"bulletins","description":"Announcements, water shutoffs, events","has_issue_tracking":false,"sort_order":3,"building_id":"<new id>","tenant_only":false,"mutual_aid":false}
++ sections {"id":"<new id>","name":"Community","slug":"community","description":"General discussion, selling, lending, recommendations","has_issue_tracking":false,"sort_order":4,"building_id":"<new id>","tenant_only":false,"mutual_aid":false}
++ sections {"id":"<new id>","name":"Landlord Issues","slug":"landlord-issues","description":"Document landlord disputes and complaints","has_issue_tracking":true,"sort_order":2,"building_id":"<new id>","tenant_only":false,"mutual_aid":false}
++ sections {"id":"<new id>","name":"Maintenance","slug":"maintenance","description":"Report and track maintenance issues","has_issue_tracking":true,"sort_order":1,"building_id":"<new id>","tenant_only":false,"mutual_aid":false}
++ sections {"id":"<new id>","name":"Mutual Aid","slug":"mutual-aid","description":"Offers, requests and invitations between neighbors","has_issue_tracking":false,"sort_order":6,"building_id":"<new id>","tenant_only":true,"mutual_aid":true}
++ sections {"id":"<new id>","name":"Safety & Security","slug":"safety","description":"Door locks, suspicious activity, fire safety","has_issue_tracking":true,"sort_order":5,"building_id":"<new id>","tenant_only":false,"mutual_aid":false}
++ units {"id":"<new id>","floor":1,"letter":"A","label":"1A","qr_token":"<token>","qr_token_created_at":"2026-12-15T17:00:00.000Z","created_at":"2026-12-15T17:00:00.000Z","email":null,"first_name":null,"is_registered":false,"last_name":null,"phone":null,"username":null,"password_hash":null,"notify_bulletins":true,"notify_comments":true,"notify_new_posts":true,"notify_status_change":true,"building_id":"<new id>","language":"en"}
++ units {"id":"<new id>","floor":1,"letter":"B","label":"1B","qr_token":"<token>","qr_token_created_at":"2026-12-15T17:00:00.000Z","created_at":"2026-12-15T17:00:00.000Z","email":null,"first_name":null,"is_registered":false,"last_name":null,"phone":null,"username":null,"password_hash":null,"notify_bulletins":true,"notify_comments":true,"notify_new_posts":true,"notify_status_change":true,"building_id":"<new id>","language":"en"}
++ units {"id":"<new id>","floor":2,"letter":"A","label":"2A","qr_token":"<token>","qr_token_created_at":"2026-12-15T17:00:00.000Z","created_at":"2026-12-15T17:00:00.000Z","email":null,"first_name":null,"is_registered":false,"last_name":null,"phone":null,"username":null,"password_hash":null,"notify_bulletins":true,"notify_comments":true,"notify_new_posts":true,"notify_status_change":true,"building_id":"<new id>","language":"en"}
+email to walk-rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Your building is on TENANTNET.NYC — Walk Court
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Tenant Rep Account
+</h2>
+Walk Court
+has been set up on TENANTNET.NYC. You are the building's Tenant Representative.
+Your Login Credentials
+Email:
+walk-rep@example.test
+Password:
+the-password-of-the-walk
+Please change your password after first login.
+As Tenant Rep, you can manage units, sections, moderate posts, and invite management representatives.
+<a href="https://tenants.example.test/admin/login">
+Sign In
+</a>
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/admin/system/switch-building the building next door
+200
+{"ok":true}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<other>","kind":"building_entered","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":null,"subject_id":null,"restricted":false,"details":{}}
+~ sessions "<new id>" building_id: null -> "<other>"
+
+## POST /api/admin/system/switch-building the building
+200
+{"ok":true}
++ audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>","kind":"building_entered","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":null,"subject_id":null,"restricted":false,"details":{}}
+~ sessions "<new id>" building_id: null -> "<home>"
+
+## POST /api/admin/system/switch-building no building
+200
+{"ok":true}
+
+## POST /api/auth/logout
+200
+{"success":true}
+- sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemOutside>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":null}
+

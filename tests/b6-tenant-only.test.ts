@@ -29,6 +29,7 @@ import { createAdmin, createBuilding, createComment, createPost, createSection, 
 import { elementsNamed, NOT_FOUND, pageText, rowsReadBy } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
+import { adminViewer } from "./helpers/viewers";
 
 // Phase B6: a section can be tenant-only. A management rep is then shown neither the
 // section nor anything in it, and is not told that it exists: not by a list, a count, a
@@ -144,7 +145,7 @@ describe("the rule for a tenant-only section", () => {
   it("hides the section and every post in it from a management rep, and from nobody on the tenant side", async () => {
     const w = await buildingWithTenantOnlySection();
     const buildingId = w.building.id;
-    const mgmtRep: PostViewer = { type: "admin", role: "mgmt_rep", buildingId };
+    const mgmtRep: PostViewer = adminViewer("mgmt_rep", buildingId);
 
     expect(await titles(mgmtRep)).toEqual([OPEN_TITLE]);
     expect(await sections(mgmtRep)).toEqual(["issues"]);
@@ -153,9 +154,9 @@ describe("the rule for a tenant-only section", () => {
 
     for (const viewer of [
       { type: "unit", unitId: w.other.id, buildingId, since: w.other.qrTokenCreatedAt },
-      { type: "admin", role: "tenant_rep", buildingId },
-      { type: "admin", role: "system_admin", buildingId },
-      { type: "admin", role: "system_admin", buildingId: null },
+      adminViewer("tenant_rep", buildingId),
+      adminViewer("system_admin", buildingId),
+      adminViewer("system_admin", null),
     ] as PostViewer[]) {
       // Another unit is not shown the admin-only post: the level of a post still counts.
       expect(await titles(viewer)).toEqual(viewer.type === "unit" ? [OPEN_TITLE, CLOSED_TITLE] : [OPEN_TITLE, CLOSED_TITLE, CLOSED_ADMIN_ONLY_TITLE]);
@@ -175,10 +176,10 @@ describe("the rule for a tenant-only section", () => {
     const w = await buildingWithTenantOnlySection();
     const elsewhere = await createBuilding();
 
-    expect(await sections({ type: "admin", role: "tenant_rep", buildingId: null })).toEqual([]);
-    expect(await sections({ type: "admin", role: "mgmt_rep", buildingId: null })).toEqual([]);
+    expect(await sections(adminViewer("tenant_rep", null))).toEqual([]);
+    expect(await sections(adminViewer("mgmt_rep", null))).toEqual([]);
     expect(await sections({ type: "unit", unitId: w.author.id, buildingId: elsewhere.id, since: w.author.qrTokenCreatedAt })).toEqual([]);
-    expect(await sections({ type: "admin", role: "mgmt_rep", buildingId: elsewhere.id })).toEqual([]);
+    expect(await sections(adminViewer("mgmt_rep", elsewhere.id))).toEqual([]);
   });
 });
 
@@ -421,7 +422,7 @@ describe.each(TENANT_SIDE)("a tenant-only section, for $who", ({ viewer }) => {
 
     expect(response.status).toBe(200);
     const { id } = await response.json();
-    expect(await canViewPost({ type: "admin", role: "mgmt_rep", buildingId: w.building.id }, id)).toBe(false);
+    expect(await canViewPost(adminViewer("mgmt_rep", w.building.id), id)).toBe(false);
     expect(await canViewPost({ type: "unit", unitId: w.other.id, buildingId: w.building.id, since: w.other.qrTokenCreatedAt }, id)).toBe(true);
   });
 });
@@ -451,7 +452,7 @@ describe("PUT /api/admin/sections, making a section tenant-only", () => {
     await w.signInAs[viewer]();
     const session = await getSession();
     if (session?.type !== "admin") throw new Error("Expected an admin's session");
-    const mgmtRep: PostViewer = { type: "admin", role: "mgmt_rep", buildingId: w.building.id };
+    const mgmtRep: PostViewer = adminViewer("mgmt_rep", w.building.id);
     expect(await canViewPost(mgmtRep, w.openPost.id)).toBe(true);
 
     const response = await putSection({ id: w.open.id, tenantOnly: true });
@@ -538,7 +539,7 @@ describe("PUT /api/admin/sections, making a section tenant-only", () => {
     await expect(putSection({ id: w.open.id, tenantOnly: true })).rejects.toThrow();
 
     expect(rowsChanged(before, await everyRow())).toEqual([]);
-    expect(await canViewPost({ type: "admin", role: "mgmt_rep", buildingId: w.building.id }, w.openPost.id)).toBe(true);
+    expect(await canViewPost(adminViewer("mgmt_rep", w.building.id), w.openPost.id)).toBe(true);
   });
 });
 
@@ -554,7 +555,7 @@ describe("PUT /api/admin/sections, opening a tenant-only section to management",
     expect(response.status).toBe(409);
     // Nothing of the request is done: not the new name either.
     expect(changes).toEqual([]);
-    expect(await canViewPost({ type: "admin", role: "mgmt_rep", buildingId: w.building.id }, w.closedPost.id)).toBe(false);
+    expect(await canViewPost(adminViewer("mgmt_rep", w.building.id), w.closedPost.id)).toBe(false);
   });
 
   it("is refused for a system admin as well, inside the building or outside it", async () => {
@@ -591,7 +592,7 @@ describe("PUT /api/admin/sections, opening a tenant-only section to management",
         details: { section: CLOSED_NAME },
       }),
     ]);
-    const mgmtRep: PostViewer = { type: "admin", role: "mgmt_rep", buildingId: w.building.id };
+    const mgmtRep: PostViewer = adminViewer("mgmt_rep", w.building.id);
     expect(await prisma.post.findMany({ where: postVisibilityWhere(mgmtRep), select: { title: true } })).toEqual([{ title: OPEN_TITLE }]);
   });
 

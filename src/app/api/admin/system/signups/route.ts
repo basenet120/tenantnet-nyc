@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { audited } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 
 export async function GET() {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -18,7 +19,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

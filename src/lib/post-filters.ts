@@ -1,5 +1,6 @@
-import type { AdminRole, Prisma } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
+import { can, onTenantSide, type AdminViewer } from "./permissions";
 
 /**
  * Whoever is looking at posts. A session fits as it is; code that acts for someone without a
@@ -10,10 +11,12 @@ import { prisma } from "./db";
  * one household's: rotating the door code ends it, and what that account alone could read
  * is not the next household's. The type has no unit without `since`, so that nothing can
  * ask a rule about a unit and forget which of its accounts is asking.
+ *
+ * An admin says which building it is in, which side of that building its role is on and
+ * what the role holds (AdminViewer in permissions.ts): for an admin who is not signed in,
+ * viewerFor(role, buildingId) makes one. No rule here asks what a role is called.
  */
-export type PostViewer =
-  | { type: "unit"; unitId: string; buildingId: string; since: Date }
-  | { type: "admin"; role: AdminRole; buildingId: string | null };
+export type PostViewer = { type: "unit"; unitId: string; buildingId: string; since: Date } | AdminViewer;
 
 /**
  * When a unit viewer's account began, or null for a viewer that does not say. A rule then
@@ -28,9 +31,11 @@ export function accountStart(viewer: { since: Date }): Date | null {
 const NO_POSTS: Prisma.PostWhereInput = { id: { in: [] } };
 const NO_SECTIONS: Prisma.SectionWhereInput = { id: { in: [] } };
 
-// What the tenant side's admins are shown. A post to named units and a draft are for the
+// What the tenant side's admins are shown, with and without the permission to read what
+// tenants write for the tenant rep only. A post to named units and a draft are for the
 // units they name and for nobody else: no admin account opens either.
-const FOR_TENANT_SIDE_ADMINS: Prisma.PostWhereInput = { visibility: { in: ["building", "admin_only"] } };
+const FOR_THE_REPS: Prisma.PostWhereInput = { visibility: { in: ["building", "admin_only"] } };
+const FOR_THE_BUILDING: Prisma.PostWhereInput = { visibility: "building" };
 
 /**
  * THE rule for which posts a viewer may see. Every page, route, email and lookup that reads
@@ -51,11 +56,15 @@ const FOR_TENANT_SIDE_ADMINS: Prisma.PostWhereInput = { visibility: { in: ["buil
  *   household before it wrote for the tenant rep, for chosen units or as a draft, and what
  *   other units shared with that household, is not shown to it. The readers those posts
  *   had besides that household keep them.
- * - A tenant rep sees the "building" and "admin_only" posts of its building.
- * - A management rep is the party tenants organize against: "building" posts of its building
- *   only, and none of those in a tenant-only section (sectionVisibilityWhere, below).
+ * - An admin on the tenant side sees the "building" posts of its building, in every
+ *   section, as any unit of the building does; and the "admin_only" posts with the
+ *   permission "read_rep_posts", which the tenant rep's role holds.
+ * - An admin on the management side is the party tenants organize against: "building" posts
+ *   of its building only, and none of those in a tenant-only section
+ *   (sectionVisibilityWhere, below). No permission widens that: the side is asked first.
+ *   A viewer whose side is missing or unknown is given the same.
  * - A system admin sees what a tenant rep sees, in the building it has entered or, with
- *   none, in all.
+ *   none, in all ("manage_buildings").
  *
  * Combine it with other conditions through AND, never by spreading: both sides may use OR.
  *   where: { AND: [postVisibilityWhere(session), { sectionId }] }
@@ -80,25 +89,26 @@ export function postVisibilityWhere(viewer: PostViewer): Prisma.PostWhereInput {
       ],
     };
   }
-  if (viewer.role === "system_admin") {
-    return viewer.buildingId ? { buildingId: viewer.buildingId, ...FOR_TENANT_SIDE_ADMINS } : FOR_TENANT_SIDE_ADMINS;
-  }
-  // Building admins never see outside their building. Without one (getSession() gives such
-  // an admin no session, but a viewer can also be built by hand) they see nothing.
-  if (!viewer.buildingId) return NO_POSTS;
-  if (viewer.role === "tenant_rep") return { buildingId: viewer.buildingId, ...FOR_TENANT_SIDE_ADMINS };
-  // mgmt_rep, and any role added later until it is given a rule of its own. A post is
-  // never shown to someone its section is hidden from.
+  // The side first: only the tenant side is ever asked what it holds.
+  const levels = onTenantSide(viewer) && can(viewer, "read_rep_posts") ? FOR_THE_REPS : FOR_THE_BUILDING;
+  // An admin never sees outside the building it is in. With none, only a system admin sees
+  // anything: every building's posts. (getSession() gives any other admin no session
+  // without a building, but a viewer can also be built by hand.)
+  if (typeof viewer.buildingId !== "string" || !viewer.buildingId) return can(viewer, "manage_buildings") ? levels : NO_POSTS;
+  if (onTenantSide(viewer)) return { buildingId: viewer.buildingId, ...levels };
+  // The management side, and any viewer whose side is not known. A post is never shown to
+  // someone its section is hidden from.
   return { buildingId: viewer.buildingId, visibility: "building", section: sectionVisibilityWhere(viewer) };
 }
 
 /**
  * THE rule for which sections a viewer is shown, and may be told exist. A section marked
  * tenant-only (sections.tenant_only) is for the tenant side of its building: its units, its
- * tenant rep, and a system admin. A management rep is given no sign of it: not the section,
- * not a post or a comment in it, not a count, not an email, and no answer that differs from
- * the answer for a section that is not there. The same goes for a role added later, until
- * it is given a rule of its own.
+ * admins on the tenant side, and a system admin. An admin on the management side is given no
+ * sign of it: not the section, not a post or a comment in it, not a count, not an email,
+ * and no answer that differs from the answer for a section that is not there. The same
+ * goes for a viewer whose side is missing or unknown. No permission opens such a section:
+ * the side alone decides.
  *
  * Every list of sections and every lookup of one by id or slug goes through this, combined
  * with other conditions through AND:
@@ -107,9 +117,9 @@ export function postVisibilityWhere(viewer: PostViewer): Prisma.PostWhereInput {
  */
 export function sectionVisibilityWhere(viewer: PostViewer): Prisma.SectionWhereInput {
   if (viewer.type === "unit") return { buildingId: viewer.buildingId };
-  if (viewer.role === "system_admin") return viewer.buildingId ? { buildingId: viewer.buildingId } : {};
-  if (!viewer.buildingId) return NO_SECTIONS;
-  if (viewer.role === "tenant_rep") return { buildingId: viewer.buildingId };
+  // With no building, only a system admin is shown any: those of every building.
+  if (typeof viewer.buildingId !== "string" || !viewer.buildingId) return can(viewer, "manage_buildings") ? {} : NO_SECTIONS;
+  if (onTenantSide(viewer)) return { buildingId: viewer.buildingId };
   return { buildingId: viewer.buildingId, tenantOnly: false };
 }
 
@@ -122,9 +132,10 @@ export async function canViewPost(viewer: PostViewer, postId: string): Promise<b
 }
 
 /**
- * Posts are attributed to units, not people. Only the tenant side of a building is told who
- * lives where: tenant names, and which units have registered, never reach a management rep.
+ * Posts are attributed to units, not people. Who lives where is told to an admin whose role
+ * holds "tenant_names", which only a role on the tenant side can: tenant names, and which
+ * units have registered, never reach the management side.
  */
 export function canSeeTenantNames(viewer: PostViewer): boolean {
-  return viewer.type === "admin" && (viewer.role === "tenant_rep" || viewer.role === "system_admin");
+  return can(viewer, "tenant_names");
 }

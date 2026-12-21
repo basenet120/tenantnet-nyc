@@ -13,6 +13,7 @@ import { POST as adminLogin } from "@/app/api/auth/admin/route";
 import { prisma } from "@/lib/db";
 import { cheapPasswordHashing } from "./helpers/accounts";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
+import { adminsAsBefore } from "./helpers/admins";
 import { elementsNamed, redirectTo } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
@@ -32,7 +33,7 @@ async function signInAs(role: Role) {
   return building;
 }
 
-const invited = () => prisma.admin.findMany({ where: { role: "mgmt_rep", invitedBy: { not: null } } });
+const invited = async () => (await adminsAsBefore({ invitedBy: { not: null } })).filter((admin) => admin.role === "mgmt_rep");
 
 beforeEach(() => {
   sendMgmtRepInvite.mockResolvedValue(undefined);
@@ -105,15 +106,33 @@ describe("POST /api/admin/invite-mgmt", () => {
     expect(await invited()).toEqual([]);
   });
 
+  // Before phase B7 an address that had an admin account anywhere was refused (409). One
+  // account can now have a role in several buildings: tests/b7-assign.test.ts has the rest.
   it.each([
     ["the same address", "taken@example.test"],
     ["the same address in other letter case", "Taken@Example.Test"],
-  ])("refuses %s as an admin already has", async (_case, email) => {
+  ])("gives %s as an admin of another building already has a role here as well, and makes no second account", async (_case, email) => {
     const elsewhere = await createBuilding();
-    await createAdmin("tenant_rep", elsewhere.id, { email: "taken@example.test" });
-    await signInAs("tenant_rep");
+    const taken = await createAdmin("tenant_rep", elsewhere.id, { email: "taken@example.test" });
+    const building = await signInAs("tenant_rep");
 
     const response = await invite({ email });
+
+    expect(response.status).toBe(200);
+    expect(await adminsAsBefore({ email: "taken@example.test" })).toMatchObject([{ id: taken.id, role: "tenant_rep", buildingId: elsewhere.id }]);
+    expect(await prisma.adminMembership.findMany({ where: { adminId: taken.id, buildingId: building.id }, select: { builtIn: true } })).toEqual([{ builtIn: "mgmt_rep" }]);
+    // No temporary password for an account that has a password.
+    expect(sendMgmtRepInvite).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the address of an admin of this building", "mgmt_rep"],
+    ["the address of a system admin", "system_admin"],
+  ] as const)("refuses %s", async (_case, role) => {
+    const building = await signInAs("tenant_rep");
+    await createAdmin(role, role === "system_admin" ? null : building.id, { email: "taken@example.test" });
+
+    const response = await invite({ email: "Taken@example.test" });
 
     expect(response.status).toBe(409);
     expect(await invited()).toEqual([]);

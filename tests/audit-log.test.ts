@@ -25,6 +25,7 @@ import { createAdmin, createBuilding, createComment, createPost, createSection, 
 import { NOT_FOUND, pageText, redirectTo } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
+import { adminViewer } from "./helpers/viewers";
 
 cheapPasswordHashing();
 
@@ -645,11 +646,11 @@ describe("who may read the log", () => {
 
     expect(await logFor(f, "mgmt_rep")).toBeNull();
     await expect(logPage()).rejects.toMatchObject(NOT_FOUND);
-    expect(canReadAuditLog({ type: "admin", role: "mgmt_rep", buildingId: f.building.id, adminId: "", email: "", name: null })).toBe(false);
+    expect(canReadAuditLog({ ...adminViewer("mgmt_rep", f.building.id), role: "mgmt_rep", adminId: "", email: "", name: null })).toBe(false);
   });
 
   it("a role the log does not know reads none of it", () => {
-    expect(canReadAuditLog({ type: "admin", role: "board_member" as never, buildingId: "any", adminId: "", email: "", name: null })).toBe(false);
+    expect(canReadAuditLog({ type: "admin", role: "board_member", buildingId: "any", adminId: "", email: "", name: null } as never)).toBe(false);
   });
 
   it("a visitor with no session is sent away", async () => {

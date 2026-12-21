@@ -20,6 +20,7 @@ import { NOT_FOUND, pageText, redirectTo, rowsReadBy } from "./helpers/page";
 import { createReport, createReportThread } from "./helpers/reports";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
+import { adminViewer } from "./helpers/viewers";
 
 // Who may see a sent report, and who may mark it or put it in a thread: the unit that sent
 // it, the tenant rep, and a system admin who has entered the building. Nobody else is told
@@ -134,11 +135,11 @@ describe("reportVisibilityWhere", () => {
     const f = await oneBuilding();
     const count = (viewer: Parameters<typeof reportVisibilityWhere>[0]) => prisma.report.count({ where: reportVisibilityWhere(viewer) });
 
-    expect(await count({ type: "admin", role: "tenant_rep", buildingId: f.building.id })).toBe(3);
-    expect(await count({ type: "admin", role: "tenant_rep", buildingId: null })).toBe(0);
-    expect(await count({ type: "admin", role: "system_admin", buildingId: null })).toBe(0);
-    expect(await count({ type: "admin", role: "mgmt_rep", buildingId: f.building.id })).toBe(0);
-    expect(await count({ type: "admin", role: "board_member" as never, buildingId: f.building.id })).toBe(0);
+    expect(await count(adminViewer("tenant_rep", f.building.id))).toBe(3);
+    expect(await count(adminViewer("tenant_rep", null))).toBe(0);
+    expect(await count(adminViewer("system_admin", null))).toBe(0);
+    expect(await count(adminViewer("mgmt_rep", f.building.id))).toBe(0);
+    expect(await count({ type: "admin", role: "board_member", buildingId: f.building.id } as never)).toBe(0);
     expect(await count({ type: "unit", unitId: f.unitA.id, buildingId: f.building.id, since: f.unitA.qrTokenCreatedAt })).toBe(1);
     // A unit id from one building and a building id from another match nothing.
     expect(await count({ type: "unit", unitId: f.unitA.id, buildingId: f.elsewhere.id, since: f.unitA.qrTokenCreatedAt })).toBe(0);
