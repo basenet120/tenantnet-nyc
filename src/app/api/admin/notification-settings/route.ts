@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { sectionVisibilityWhere } from "@/lib/post-filters";
+import { ownMembership } from "@/lib/roles";
 
 /**
- * An admin's own email settings: whether new posts are forwarded, from which sections
- * (none chosen means all of them), and whether the weekly digest is sent.
+ * An admin's own email settings in the building it is in: whether new posts are forwarded,
+ * from which sections (none chosen means all of them), and whether the weekly digest is
+ * sent. They are the membership's: an account with a role in two buildings has them twice.
  *
  * The caller is the only admin this can change: nothing in the body says whose settings
  * these are. Any role may turn them on. What is then sent is decided when it is sent, by
@@ -17,11 +19,11 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Forwarding and the digest cover the building an admin belongs to, which is not the one
-  // a system admin happens to have entered. An account with no building is sent nothing,
+  // Forwarding and the digest cover a building an admin has a role in: the one it is in
+  // now. A system admin has a role in none, whichever it has entered, and is sent nothing,
   // so it is not offered a switch that would do nothing.
-  const admin = await prisma.admin.findUnique({ where: { id: session.adminId }, select: { buildingId: true } });
-  if (!admin?.buildingId) {
+  const membership = await ownMembership(session);
+  if (!membership) {
     return NextResponse.json({ error: "This account belongs to no building, so there is nothing to send it" }, { status: 400 });
   }
 
@@ -51,8 +53,7 @@ export async function PATCH(request: Request) {
     const ids = [...new Set(autoForwardSections as string[])];
     // Through the rule for sections: a section this admin is not shown is answered like one
     // that does not exist.
-    const visible = sectionVisibilityWhere({ type: "admin", role: session.role, buildingId: admin.buildingId });
-    const found = await prisma.section.count({ where: { AND: [{ id: { in: ids } }, visible] } });
+    const found = await prisma.section.count({ where: { AND: [{ id: { in: ids } }, sectionVisibilityWhere(session)] } });
     if (found !== ids.length) {
       return NextResponse.json({ error: "Section not found" }, { status: 400 });
     }
@@ -63,8 +64,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
   }
 
-  const saved = await prisma.admin.update({
-    where: { id: session.adminId },
+  const saved = await prisma.adminMembership.update({
+    where: { id: membership.id },
     data,
     select: { autoForwardPosts: true, autoForwardSections: true, notifyDigest: true },
   });

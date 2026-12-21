@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendWeeklyDigest } from "@/lib/email";
 import { postUrl } from "@/lib/notifications";
+import { resolveRole, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { MEMBERSHIP_ROLE } from "@/lib/roles";
 
 /**
  * Called once a week by the "weekly-digest" schedule in vercel.json. Vercel sends
@@ -29,20 +31,24 @@ export async function GET(request: NextRequest) {
   const oneWeekAgo = new Date();
   oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
 
-  // Get all admins who want digest
-  const admins = await prisma.admin.findMany({
-    where: { notifyDigest: true, buildingId: { not: null } },
-    select: { email: true, role: true, buildingId: true, building: { select: { name: true } } },
+  // Everyone who asked for the digest of a building they have a role in: one digest for each
+  // such building. A system admin belongs to none and gets none.
+  const memberships = await prisma.adminMembership.findMany({
+    where: { notifyDigest: true, admin: { isSystemAdmin: false } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { ...MEMBERSHIP_ROLE, admin: { select: { email: true } }, building: { select: { name: true } } },
   });
 
   let sentCount = 0;
 
-  for (const admin of admins) {
-    // Each digest holds what its reader may see on the site: no private posts for a management rep.
+  for (const membership of memberships) {
+    const admin = { email: membership.admin.email, building: membership.building };
+    // Each digest holds what its reader may see on the site with the role it has in that
+    // building: no private posts for a management rep.
     const posts = await prisma.post.findMany({
       where: {
         AND: [
-          postVisibilityWhere({ type: "admin", role: admin.role, buildingId: admin.buildingId }),
+          postVisibilityWhere(viewerFor(resolveRole(membership), membership.buildingId)),
           { createdAt: { gte: oneWeekAgo } },
         ],
       },

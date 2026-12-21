@@ -1,16 +1,19 @@
-import type { AdminRole, Prisma, ReportStatus } from "@/generated/prisma/client";
-import { audited, type AuditValue, type RecordAuditEntry } from "./audit-log";
+import type { Prisma, ReportStatus } from "@/generated/prisma/client";
+import { audited, roleValue, type AuditValue, type RecordAuditEntry } from "./audit-log";
 import type { SessionData } from "./auth";
 import { prisma } from "./db";
+import { can, type AdminViewer } from "./permissions";
 import { accountStart } from "./post-filters";
 
 // Sent reports: the emails tenants and the tenant rep send to management or a city agency
 // from /send-report, kept from the moment they go out.
 //
 // 1. Who may see a report is one function, reportVisibilityWhere(): the unit that sent it,
-//    the tenant rep, and a system admin who has entered the building. Whoever may see a
-//    report may mark it. A management rep is the party the reports are about: it is given
-//    no report, no count of reports and no sign that one was sent. "The unit that sent it"
+//    and an admin whose role in the building holds "reports": the tenant rep, and a system
+//    admin who has entered the building. Whoever may see a report may mark it. The
+//    management side is the party the reports are about: no role on it can hold that
+//    permission, and it is given no report, no count of reports and no sign that one was
+//    sent. "The unit that sent it"
 //    is the account that did: a household that registers the unit after its door code was
 //    rotated is not shown what the household before it sent.
 // 2. A report is evidence. Nothing here edits its text or deletes it, and the database
@@ -23,9 +26,7 @@ type AdminSession = Extract<Session, { type: "admin" }>;
  * Whoever is asking about reports. A session fits as it is. A unit says since when it has
  * had its door code (`since`, as in PostViewer): its reports are its account's.
  */
-export type ReportViewer =
-  | { type: "unit"; unitId: string; buildingId: string; since: Date }
-  | { type: "admin"; role: AdminRole; buildingId: string | null };
+export type ReportViewer = { type: "unit"; unitId: string; buildingId: string; since: Date } | AdminViewer;
 
 const NO_REPORTS: Prisma.ReportWhereInput = { id: { in: [] } };
 
@@ -33,14 +34,14 @@ const NO_REPORTS: Prisma.ReportWhereInput = { id: { in: [] } };
 // are kept and shown, and never counted as someone opening the email.
 const AUTOMATED = "automated";
 
-/** The tenant side's admins. Any other role, and one added later until it is added here, is not. */
-function onTenantSide(viewer: ReportViewer): boolean {
-  return viewer.type === "admin" && (viewer.role === "tenant_rep" || viewer.role === "system_admin");
+/** An admin who reads the building's reports: one whose role holds "reports", which only the tenant side can. */
+function keepsTheInbox(viewer: ReportViewer): boolean {
+  return can(viewer, "reports");
 }
 
-/** Whether reports exist at all for this kind of viewer: a unit, the tenant rep, a system admin. */
+/** Whether reports exist at all for this kind of viewer: a unit, and an admin whose role holds "reports". */
 export function canSeeReports(viewer: ReportViewer): boolean {
-  return viewer.type === "unit" || onTenantSide(viewer);
+  return viewer.type === "unit" || keepsTheInbox(viewer);
 }
 
 /**
@@ -50,24 +51,28 @@ export function canSeeReports(viewer: ReportViewer): boolean {
  *
  * - A unit sees the reports it sent since its door code was issued: the sender is the
  *   household, and a rotated door code is a new household's. The tenant rep keeps them all.
- * - The tenant rep sees every report of its building.
+ * - An admin whose role holds "reports" (the tenant rep) sees every report of its building.
  * - A system admin sees those of the building it has entered, and with none entered, none:
  *   entering a building is recorded, reading every building's reports at once would not be.
- * - A management rep sees none, and neither does a role this function does not know.
+ * - An admin on the management side sees none, whatever its role is said to hold, and
+ *   neither does an admin on the tenant side without the permission.
  */
 export function reportVisibilityWhere(viewer: ReportViewer): Prisma.ReportWhereInput {
   if (viewer.type === "unit") {
     const since = accountStart(viewer);
     return since ? { buildingId: viewer.buildingId, unitId: viewer.unitId, createdAt: { gte: since } } : NO_REPORTS;
   }
-  if (!viewer.buildingId || !onTenantSide(viewer)) return NO_REPORTS;
+  if (typeof viewer.buildingId !== "string" || !viewer.buildingId || !keepsTheInbox(viewer)) return NO_REPORTS;
   return { buildingId: viewer.buildingId };
 }
 
 // ─── Reading ─────────────────────────────────────────────
 
-/** Who sent a report: a unit by its label, an admin by the role it had. Null: nothing is left to say. */
-export type ReportSender = { unit: string } | { role: AdminRole } | null;
+/**
+ * Who sent a report: a unit by its label, an admin by the role it had, as roleStamp() in
+ * permissions.ts wrote it then. Null: nothing is left to say.
+ */
+export type ReportSender = { unit: string } | { role: string } | null;
 
 export type ReportThreadName = { id: string; title: string };
 
@@ -118,7 +123,7 @@ const SUMMARY = {
   unit: { select: { label: true } },
 } satisfies Prisma.ReportSelect;
 
-function senderOf(report: { unit: { label: string } | null; senderRole: AdminRole | null }): ReportSender {
+function senderOf(report: { unit: { label: string } | null; senderRole: string | null }): ReportSender {
   if (report.unit) return { unit: report.unit.label };
   return report.senderRole ? { role: report.senderRole } : null;
 }
@@ -151,7 +156,7 @@ export async function listReports(viewer: ReportViewer): Promise<ReportSummary[]
 
 /** The threads of the viewer's building, by name, for the tenant side. Nobody else is given one. */
 export async function listReportThreads(viewer: ReportViewer): Promise<ReportThreadName[]> {
-  if (!onTenantSide(viewer) || !viewer.buildingId) return [];
+  if (!keepsTheInbox(viewer) || !viewer.buildingId) return [];
   return prisma.reportThread.findMany({
     where: { buildingId: viewer.buildingId },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -235,8 +240,8 @@ export function isMarkableStatus(value: unknown): value is MarkableStatus {
 }
 
 /** How the admin log names a report's sender: the unit's label or a role. Never a person. */
-function senderValue(report: { unit: { label: string } | null; senderRole: AdminRole | null }): AuditValue {
-  return report.unit ? { unit: report.unit.label } : { code: report.senderRole ?? "unknown" };
+function senderValue(report: { unit: { label: string } | null; senderRole: string | null }): AuditValue {
+  return report.unit ? { unit: report.unit.label } : roleValue(report.senderRole);
 }
 
 // What an entry in the admin log about a report needs of it.

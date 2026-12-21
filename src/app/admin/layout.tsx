@@ -1,6 +1,7 @@
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { accessOf } from "@/lib/permissions";
 import { AdminI18nProvider } from "@/components/admin-i18n-provider";
 
 export default async function AdminLayout({
@@ -35,7 +36,7 @@ export default async function AdminLayout({
   return (
     <AdminI18nProvider strings={strings} lang={lang}>
       <div
-        data-admin-role={session.role}
+        data-admin-access={JSON.stringify(accessOf(session))}
         data-admin-building={buildingName ?? ""}
       >
         {children}

@@ -4,17 +4,18 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { can, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 
 export default async function SystemDashboardPage() {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     redirect("/admin/login");
   }
 
   // The counts cover every building, whichever one the session has entered, and go through
   // the same rule as a list: a number would say that drafts and posts to named units exist.
-  const visiblePosts = postVisibilityWhere({ type: "admin", role: session.role, buildingId: null });
+  const visiblePosts = postVisibilityWhere(viewerFor(session, null));
 
   const [buildingCount, totalPosts, pendingSignups, recentBuildings] = await Promise.all([
     prisma.building.count(),
@@ -23,7 +24,7 @@ export default async function SystemDashboardPage() {
     prisma.building.findMany({
       take: 5,
       orderBy: { createdAt: "desc" },
-      include: { _count: { select: { units: true, posts: { where: visiblePosts }, admins: true } } },
+      include: { _count: { select: { units: true, posts: { where: visiblePosts }, memberships: true } } },
     }),
   ]);
 
@@ -75,7 +76,7 @@ export default async function SystemDashboardPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-offwhite truncate">{b.name}</p>
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      {b._count.units} units &middot; {b._count.posts} posts &middot; {b._count.admins} admins
+                      {b._count.units} units &middot; {b._count.posts} posts &middot; {b._count.memberships} admins
                     </p>
                   </div>
                   <time className="ms-4 shrink-0 text-xs text-[var(--color-text-secondary)]">

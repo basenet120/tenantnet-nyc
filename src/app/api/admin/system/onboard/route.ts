@@ -2,17 +2,18 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { afterResponse } from "@/lib/after-response";
-import { audited } from "@/lib/audit-log";
+import { audited, roleValue } from "@/lib/audit-log";
 import { randomBytes } from "crypto";
 import { ACCOUNT_LIMITS, boundedText, normalizeEmail, passwordProblem } from "@/lib/account-input";
 import { generateBuildingRecordUrls, lookupHpdBuildingId } from "@/lib/nyc-records";
 import { generateBuildingEmail } from "@/lib/building-email";
 import { sendTenantRepInvite } from "@/lib/email";
 import { hashPassword } from "@/lib/passwords";
+import { TENANT_REP, can } from "@/lib/permissions";
 
 export async function POST(request: Request) {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -134,14 +135,13 @@ export async function POST(request: Request) {
       data: {
         email: repEmail,
         passwordHash,
-        role: "tenant_rep",
-        buildingId: building.id,
         name: repName || null,
         invitedBy: session.adminId,
+        memberships: { create: { buildingId: building.id, builtIn: TENANT_REP } },
       },
     });
     // The first entry of the new building's log.
-    await record({ kind: "role_granted", buildingId: building.id, subjectId: admin.id, details: { role: { code: "tenant_rep" } } });
+    await record({ kind: "role_granted", buildingId: building.id, subjectId: admin.id, details: { role: roleValue(TENANT_REP) } });
 
     return { building, admin, unitCount: units.length };
   });

@@ -4,6 +4,7 @@ import { afterResponse } from "@/lib/after-response";
 import { audited } from "@/lib/audit-log";
 import { getSession, nextAccountStart, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { can } from "@/lib/permissions";
 import { clearAbandonedDocuments } from "@/lib/vault";
 
 // The texts of a post that /api/translate keeps translations of.
@@ -28,8 +29,8 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // mgmt_rep cannot rotate QR codes
-  if (session.role === "mgmt_rep") {
+  // Only a role that holds "door_codes" replaces one: never the management side.
+  if (!can(session, "door_codes")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

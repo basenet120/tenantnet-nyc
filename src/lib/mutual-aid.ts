@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { SessionData } from "./auth";
 import { prisma } from "./db";
 import { MUTUAL_AID_LIMITS, PHONE_PATTERN, SKILLS, isSkill, type Skill } from "./mutual-aid-limits";
+import { can } from "./permissions";
 
 // Mutual aid, besides the sections of that kind: the skills directory (what a household
 // says it can help its neighbours with) and a building's list of local resources.
@@ -20,14 +21,14 @@ type Session = NonNullable<SessionData>;
 
 /**
  * How `session` stands to the directory and the list of the building it is in: a "unit"
- * reads both and keeps its own entry in the directory; a "keeper" (the tenant rep, or a
- * system admin) reads both, removes entries from the directory and keeps the list; null
- * reads nothing. A management rep gets null, and so does a role added later until it is
- * added here.
+ * reads both and keeps its own entry in the directory; a "keeper" (an admin whose role
+ * holds "mutual_aid": the tenant rep, or a system admin) reads both, removes entries from
+ * the directory and keeps the list; null reads nothing. No role on the management side can
+ * hold that permission, and an admin on the tenant side without it gets null as well.
  */
 export function mutualAidReader(session: Session): "unit" | "keeper" | null {
   if (session.type === "unit") return "unit";
-  return session.role === "tenant_rep" || session.role === "system_admin" ? "keeper" : null;
+  return can(session, "mutual_aid") ? "keeper" : null;
 }
 
 /** One entry of the directory as it is shown: a unit's label and what the unit wrote. */

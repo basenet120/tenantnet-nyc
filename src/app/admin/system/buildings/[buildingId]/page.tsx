@@ -6,7 +6,9 @@ import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { EnterBuildingButton } from "@/components/enter-building-button";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { can, roleStamp, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { membersOf } from "@/lib/roles";
 
 export default async function BuildingDetailPage({
   params,
@@ -14,7 +16,7 @@ export default async function BuildingDetailPage({
   params: Promise<{ buildingId: string }>;
 }) {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     redirect("/admin/login");
   }
 
@@ -22,18 +24,20 @@ export default async function BuildingDetailPage({
 
   // The system admin's view of this building, whichever building the session has entered.
   // The count of posts goes through it like the list: both leave out what no admin opens.
-  const visiblePosts = postVisibilityWhere({ type: "admin", role: session.role, buildingId });
+  const visiblePosts = postVisibilityWhere(viewerFor(session, buildingId));
 
   const building = await prisma.building.findUnique({
     where: { id: buildingId },
     include: {
-      _count: { select: { units: true, posts: { where: visiblePosts }, admins: true, sections: true } },
-      admins: { select: { id: true, email: true, name: true, role: true, createdAt: true } },
+      _count: { select: { units: true, posts: { where: visiblePosts }, memberships: true, sections: true } },
       records: { orderBy: { createdAt: "asc" } },
     },
   });
 
   if (!building) notFound();
+
+  // The building's admins: every account that has a role in it, the longest first.
+  const admins = await membersOf(buildingId);
 
   const [recentPosts, pendingSignups] = await Promise.all([
     prisma.post.findMany({
@@ -108,7 +112,7 @@ export default async function BuildingDetailPage({
               <p className="text-xs text-[var(--color-text-secondary)] uppercase">Posts</p>
             </div>
             <div>
-              <p className="text-2xl font-display text-offwhite">{building._count.admins}</p>
+              <p className="text-2xl font-display text-offwhite">{building._count.memberships}</p>
               <p className="text-xs text-[var(--color-text-secondary)] uppercase">Admins</p>
             </div>
             <div>
@@ -123,14 +127,14 @@ export default async function BuildingDetailPage({
       <div className="mt-8">
         <h2 className="section-label">{t("building_admins")}</h2>
         <ul className="divide-y divide-[var(--color-border)]">
-          {building.admins.map((admin) => (
+          {admins.map((admin) => (
             <li key={admin.id} className="flex items-baseline justify-between py-3">
               <div>
                 <p className="text-sm font-semibold text-offwhite">
                   {admin.name || admin.email}
                 </p>
                 <p className="text-xs text-[var(--color-text-secondary)]">
-                  {admin.email} &middot; <span className="text-terracotta-light capitalize">{admin.role.replace("_", " ")}</span>
+                  {admin.email} &middot; <span className="text-terracotta-light capitalize">{roleStamp(admin.role).replace("_", " ")}</span>
                 </p>
               </div>
               <time className="text-xs text-[var(--color-text-secondary)]">

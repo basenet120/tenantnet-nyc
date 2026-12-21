@@ -4,7 +4,9 @@ import { afterResponse } from "@/lib/after-response";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { CONTENT_LIMITS } from "@/lib/constants";
 import { notifyNewPost } from "@/lib/notifications";
+import { can } from "@/lib/permissions";
 import { sectionVisibilityWhere } from "@/lib/post-filters";
+import { signature } from "@/lib/roles";
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -12,8 +14,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // mgmt_rep cannot create bulletins
-  if (session.role === "mgmt_rep") {
+  // A bulletin is a post: only a role that holds "post" writes one.
+  if (!can(session, "post")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -65,6 +67,8 @@ export async function POST(request: Request) {
       sectionId,
       buildingId,
       adminId: session.adminId,
+      // Signed with the role it is written in.
+      ...signature(session),
       isPinned: false,
     },
   });

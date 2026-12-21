@@ -3,6 +3,7 @@ import { appStrings as englishStrings } from "@/i18n/strings";
 import { sessionBuildingId, type SessionData } from "./auth";
 import { prisma } from "./db";
 import type { AppStrings } from "./get-app-strings";
+import { can, onTenantSide, stampedRole } from "./permissions";
 import { accountStart, postVisibilityWhere, type PostViewer } from "./post-filters";
 
 // The audit log: what an admin did, when, and in which role. Tenants read it to check what
@@ -38,6 +39,16 @@ export type AuditKind = KindOf<keyof AppStrings>;
 export type AuditValue = string | { code: string } | { unit: string };
 
 export type AuditDetails = Record<string, AuditValue>;
+
+/**
+ * A role as a value of a detail line, from how it is written in a record (roleStamp() in
+ * permissions.ts): a built-in role is a code, worded by "audit_value_<key>"; a defined role
+ * is the name it had, as text. No role at all is the code "unknown".
+ */
+export function roleValue(stamp: string | null | undefined): AuditValue {
+  const { key, name } = stampedRole(stamp ?? "");
+  return key ? { code: key } : name || { code: stamp || "unknown" };
+}
 
 type EntryAboutPost = {
   kind: AuditKind;
@@ -82,7 +93,9 @@ export type RecordAuditEntry = (entry: AuditEntry) => Promise<void>;
  *   });
  *
  * Make every change through `tx`. Call `record` once for each thing that changed, and not
- * at all when nothing did. The actor and their role are taken from the session.
+ * at all when nothing did. The actor and their role are taken from the session: the role
+ * as roleStamp() writes it, the key of a built-in role or the name a defined role has now.
+ * An entry is never changed, so it goes on saying that after the role is renamed or removed.
  */
 export function audited<Result>(
   session: AdminSession,
@@ -117,7 +130,7 @@ async function postSubject(tx: Prisma.TransactionClient, session: AdminSession, 
   // Through the visibility rule: an admin cannot record anything about a post it may not see.
   const post = await tx.post.findFirst({
     where: { AND: [{ id: entry.postId }, postVisibilityWhere(session)] },
-    select: { buildingId: true, unitId: true, unit: { select: { label: true, qrTokenCreatedAt: true } }, admin: { select: { role: true } } },
+    select: { buildingId: true, unitId: true, unit: { select: { label: true, qrTokenCreatedAt: true } }, authorRole: true },
   });
   if (!post) {
     throw new Error(`[audit] "${entry.kind}": the post is not there for this admin. Record the entry before deleting the post.`);
@@ -139,7 +152,8 @@ async function postSubject(tx: Prisma.TransactionClient, session: AdminSession, 
   const authorNow = post.unitId && post.unit ? ({ type: "unit", unitId: post.unitId, buildingId: post.buildingId, since: post.unit.qrTokenCreatedAt } as const) : null;
   const stillTheAuthors = authorNow !== null && (await opens(authorNow)) > 0;
 
-  const author: AuditValue = post.unit ? { unit: post.unit.label } : { code: post.admin?.role ?? "unknown" };
+  // An admin's post is signed with the role its author had when it was written.
+  const author: AuditValue = post.unit ? { unit: post.unit.label } : roleValue(post.authorRole);
 
   return {
     buildingId: post.buildingId,
@@ -151,9 +165,9 @@ async function postSubject(tx: Prisma.TransactionClient, session: AdminSession, 
 }
 
 function buildingSubject(session: AdminSession, entry: EntryAboutBuilding) {
-  // A tenant rep or a management rep acts in its own building and nowhere else. A system
-  // admin's routes name the building themselves (the one entered, the one just onboarded).
-  if (session.role !== "system_admin" && entry.buildingId !== session.buildingId) {
+  // An admin acts in the building it has a role in and nowhere else. A system admin's
+  // routes name the building themselves (the one entered, the one just onboarded).
+  if (!can(session, "manage_buildings") && entry.buildingId !== session.buildingId) {
     throw new Error(`[audit] "${entry.kind}": the entry names a building other than this admin's own.`);
   }
   return {
@@ -167,12 +181,13 @@ function buildingSubject(session: AdminSession, entry: EntryAboutBuilding) {
 // ─── Reading ─────────────────────────────────────────────
 
 /**
- * Who may read the log: the tenant side of a building. A management rep represents the
- * landlord and is shown none of it, and neither is a role added later until it is added here.
+ * Who may read the log: the tenant side of a building, its units and its admins on that
+ * side. The management side represents the landlord and is shown none of it, whatever a
+ * role there is said to hold, and neither is a viewer whose side is missing or unknown.
  */
 export function canReadAuditLog(viewer: Session): boolean {
   if (viewer.type === "unit") return true;
-  return viewer.role === "tenant_rep" || viewer.role === "system_admin";
+  return onTenantSide(viewer);
 }
 
 export const AUDIT_PAGE_SIZE = 50;
@@ -197,8 +212,11 @@ export type AuditLine = {
 export async function readAuditLog(viewer: Session, page = 1): Promise<{ lines: AuditLine[]; hasMore: boolean } | null> {
   if (!canReadAuditLog(viewer)) return null;
   const buildingId = sessionBuildingId(viewer) ?? null;
-  const tenantSideAdmin = viewer.type === "admin" && (viewer.role === "tenant_rep" || viewer.role === "system_admin");
-  if (buildingId === null && !(viewer.type === "admin" && viewer.role === "system_admin")) return null;
+  // The details of a restricted entry are for an admin whose role holds "audit_details":
+  // the tenant rep, a system admin. An admin on the tenant side without it reads the log as
+  // a unit that the entry does not concern does.
+  const tenantSideAdmin = can(viewer, "audit_details");
+  if (buildingId === null && !can(viewer, "manage_buildings")) return null;
   // A unit is "the unit concerned" by what was recorded since its door code was issued:
   // the entries before that concern the household that had the unit then.
   const since = viewer.type === "unit" ? accountStart(viewer) : null;

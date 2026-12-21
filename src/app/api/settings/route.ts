@@ -40,9 +40,9 @@ export async function GET() {
       select: {
         email: true,
         name: true,
-        role: true,
       },
     });
+    // The role the account has in the building it is in, as a session names one.
     return NextResponse.json({
       type: "admin",
       firstName: admin?.name || null,
@@ -50,8 +50,8 @@ export async function GET() {
       email: admin?.email || null,
       username: null,
       phone: null,
-      label: admin?.role || "admin",
-      role: admin?.role,
+      label: session.role || "admin",
+      role: session.role,
       notifyNewPosts: false,
       notifyComments: false,
       notifyStatusChange: false,
@@ -115,7 +115,7 @@ async function currentSessionToken() {
   return (await cookies()).get(COOKIE_NAME)?.value ?? "";
 }
 
-// An admin's address, name and role are set by whoever invited them. The password is theirs.
+// An admin's address and name are set by whoever invited them, and its role by whoever assigns roles. The password is theirs.
 async function changeAdminPassword(session: Extract<Session, { type: "admin" }>, body: Body) {
   if (!body.newPassword) {
     return badRequest("No changes provided");

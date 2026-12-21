@@ -10,17 +10,17 @@ import { ModerationToolbar } from "@/components/moderation-toolbar";
 import { TenantOnlyNotice } from "@/components/tenant-only-notice";
 import { TranslatedText } from "@/components/translated-text";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
+import { can, type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { roleText } from "@/lib/role-wording";
 import { uploadedImageUrl } from "@/lib/uploads";
 
 type Translate = (key: keyof AppStrings) => string;
 
-function roleLabel(admin: { role: string; name: string | null }, t: Translate) {
-  const tag = admin.role === "system_admin" ? t("role_system_admin")
-    : admin.role === "tenant_rep" ? t("role_tenant_rep")
-    : admin.role === "mgmt_rep" ? t("role_mgmt_rep")
-    : t("role_admin");
-  return admin.name ? `${admin.name} (${tag})` : tag;
+/** An admin who wrote a post or a comment, by the role it was signed with, and by name before it when the account has one. */
+function roleLabel(written: { admin: { name: string | null } | null; authorRole: string | null; authorSide: RoleSide | null }, t: Translate) {
+  const tag = roleText(written.authorRole ?? "", t, written.authorSide ?? undefined);
+  return written.admin?.name ? `${written.admin.name} (${tag})` : tag;
 }
 
 export default async function PostPage({
@@ -33,7 +33,9 @@ export default async function PostPage({
     redirect(await signedOutPath());
   }
   const isAdmin = session.type === "admin";
-  const canModerate = isAdmin && session.role !== "mgmt_rep";
+  const canModerate = can(session, "moderate");
+  // A unit comments on what it can open; an admin with a role that holds "comment".
+  const canComment = !isAdmin || can(session, "comment");
 
   const { t, lang } = await getAppStrings();
   const { id } = await params;
@@ -44,7 +46,7 @@ export default async function PostPage({
     include: {
       section: true,
       unit: { select: { label: true } },
-      admin: { select: { email: true, role: true, name: true } },
+      admin: { select: { email: true, name: true } },
       images: { orderBy: { createdAt: "asc" } },
       // The units a post is addressed to, by label: whoever may open the post is shown who
       // else can read it, and what they write under it.
@@ -52,7 +54,7 @@ export default async function PostPage({
       comments: {
         include: {
           unit: { select: { label: true } },
-          admin: { select: { email: true, role: true, name: true } },
+          admin: { select: { email: true, name: true } },
           images: { orderBy: { createdAt: "asc" } },
         },
         orderBy: { createdAt: "asc" },
@@ -75,7 +77,7 @@ export default async function PostPage({
   const sharedWith = post.visibility === "units" ? post.recipients.map(({ unit }) => `${t("common_unit")} ${unit.label}`).join(", ") : "";
 
   const authorLabelText = post.admin
-    ? roleLabel(post.admin, t)
+    ? roleLabel(post, t)
     : post.unit
       ? `${t("common_unit")} ${post.unit.label}`
       : t("post_unknown_author");
@@ -205,7 +207,7 @@ export default async function PostPage({
           )}
         </article>
 
-        {/* Moderation Toolbar (tenant_rep and system_admin only) */}
+        {/* Moderation Toolbar (for a role that moderates: the tenant rep, a system admin) */}
         {canModerate && (
           <ModerationToolbar
             postId={post.id}
@@ -231,7 +233,7 @@ export default async function PostPage({
                 >
                   <div className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)] mb-2">
                     <span className="font-display uppercase tracking-wide text-offwhite">
-                      {comment.admin ? roleLabel(comment.admin, t) : comment.unit ? `${t("common_unit")} ${comment.unit.label}` : t("post_unknown_author")}
+                      {comment.admin ? roleLabel(comment, t) : comment.unit ? `${t("common_unit")} ${comment.unit.label}` : t("post_unknown_author")}
                     </span>
                     <span aria-hidden="true">|</span>
                     <time dateTime={comment.createdAt.toISOString()}>
@@ -279,8 +281,8 @@ export default async function PostPage({
             <TenantOnlyNotice className="mb-6" badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
           )}
 
-          {/* A draft takes no comments: POST /api/comments refuses one. */}
-          {!isDraft && <CommentForm postId={post.id} />}
+          {/* A draft takes no comments: POST /api/comments refuses one, as it refuses a role that does not comment. */}
+          {!isDraft && canComment && <CommentForm postId={post.id} />}
         </section>
       </main>
     </div>

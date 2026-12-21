@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
 import { COOKIE_NAME, SESSION_DURATION_DAYS } from "./constants";
+import { SYSTEM_ADMIN, can, resolveRole, roleStamp, type Permission, type Role, type RoleSide } from "./permissions";
+import { MEMBERSHIP_ROLE } from "./roles";
 import { randomBytes } from "crypto";
 
 export type SessionData =
@@ -14,8 +16,17 @@ export type SessionData =
    * vault.ts read it from here.
    */
   | { type: "unit"; unitId: string; unitLabel: string; buildingId: string; isRegistered: boolean; since: Date }
-  | { type: "admin"; adminId: string; email: string; role: "system_admin"; buildingId: string | null; name: string | null }
-  | { type: "admin"; adminId: string; email: string; role: "tenant_rep" | "mgmt_rep"; buildingId: string; name: string | null }
+  /**
+   * An admin account, in the building it is acting in. What it may do there is the role it
+   * has in that building, read from the database for this request: a role that was changed
+   * or taken away a moment ago is already not this one. `side` and `permissions` are what
+   * the rules ask about (can() and onTenantSide() in permissions.ts), so a session is a
+   * viewer as it is. `role` says which role it is, for a page or a record to name, as
+   * roleStamp() writes one: the key of a built-in role, or the name of a defined one.
+   * Nothing is decided by it. `buildingId` is null only for a system admin that has
+   * entered no building: every other admin has a session only in a building it has a role in.
+   */
+  | { type: "admin"; adminId: string; email: string; role: string; buildingId: string | null; name: string | null; side: RoleSide; permissions: readonly Permission[] }
   | null;
 
 /** The session row that the request's cookie names, unless it has expired. */
@@ -28,7 +39,7 @@ async function currentSessionRow() {
     where: { token: sessionToken },
     include: {
       unit: { select: { id: true, label: true, buildingId: true, isRegistered: true, qrTokenCreatedAt: true } },
-      admin: { select: { id: true, email: true, role: true, buildingId: true, name: true } },
+      admin: { select: { id: true, email: true, name: true, isSystemAdmin: true, memberships: { select: MEMBERSHIP_ROLE } } },
     },
   });
 
@@ -55,30 +66,45 @@ export async function getSession(): Promise<SessionData> {
     };
   }
   if (session.admin) {
-    if (session.admin.role === "system_admin") {
-      return {
-        type: "admin",
-        adminId: session.admin.id,
-        email: session.admin.email,
-        role: "system_admin",
-        buildingId: session.buildingId ?? null,
-        name: session.admin.name,
-      };
-    }
-    // A tenant rep or management rep belongs to one building. admins.building_id becomes
-    // null if that building is deleted: there is nothing left for them to administer, and
-    // code that scopes by building must never read their missing building as "every building".
-    if (!session.admin.buildingId) return null;
-    return {
-      type: "admin",
-      adminId: session.admin.id,
-      email: session.admin.email,
-      role: session.admin.role as "tenant_rep" | "mgmt_rep",
-      buildingId: session.admin.buildingId,
-      name: session.admin.name,
-    };
+    const { admin } = session;
+    const as = (role: Role, buildingId: string | null) => ({
+      type: "admin" as const,
+      adminId: admin.id,
+      email: admin.email,
+      role: roleStamp(role),
+      buildingId,
+      name: admin.name,
+      side: role.side,
+      permissions: role.permissions,
+    });
+    // A system admin belongs to no building and holds the built-in role, which is in the
+    // code and not in a row that could be edited away. The building is the one it entered.
+    if (admin.isSystemAdmin) return as(SYSTEM_ADMIN, session.buildingId ?? null);
+    // Any other admin acts in the building its session is in, with the role it has there
+    // now. Without a role there it has no session: the role was taken away, the building
+    // was deleted, or the session names no building. Code that scopes by building must
+    // never read a missing building as "every building", so there is no session to read.
+    const membership = session.buildingId ? admin.memberships.find((held) => held.buildingId === session.buildingId) : undefined;
+    if (!membership) return null;
+    return as(resolveRole(membership), membership.buildingId);
   }
   return null;
+}
+
+/**
+ * Where an admin account's new session starts, and as what: the building it has had a role
+ * in the longest, with the role it has there. A system admin starts in no building, with
+ * its own role. Null for an account that has a role nowhere: it gets no session at all.
+ */
+export async function adminHome(adminId: string): Promise<{ buildingId: string | null; role: Role } | null> {
+  const admin = await prisma.admin.findUnique({
+    where: { id: adminId },
+    select: { isSystemAdmin: true, memberships: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 1, select: MEMBERSHIP_ROLE } },
+  });
+  if (!admin) return null;
+  if (admin.isSystemAdmin) return { buildingId: null, role: SYSTEM_ADMIN };
+  const [first] = admin.memberships;
+  return first ? { buildingId: first.buildingId, role: resolveRole(first) } : null;
 }
 
 /**
@@ -146,7 +172,7 @@ export async function requireAdmin() {
 
 export async function requireSystemAdmin() {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     throw new Error("Unauthorized");
   }
   return session;
@@ -154,7 +180,7 @@ export async function requireSystemAdmin() {
 
 export async function requireTenantRep() {
   const session = await getSession();
-  if (!session || session.type !== "admin" || (session.role !== "tenant_rep" && session.role !== "system_admin")) {
+  if (!session || session.type !== "admin" || !can(session, "assign_roles")) {
     throw new Error("Unauthorized");
   }
   return session;
@@ -165,8 +191,8 @@ export async function requireBuildingAdmin(buildingId: string) {
   if (!session || session.type !== "admin") {
     throw new Error("Unauthorized");
   }
-  if (session.role === "system_admin") return session;
-  if (session.role === "tenant_rep" && session.buildingId === buildingId) return session;
+  if (can(session, "manage_buildings")) return session;
+  if (can(session, "assign_roles") && session.buildingId === buildingId) return session;
   throw new Error("Unauthorized");
 }
 
@@ -178,7 +204,7 @@ export async function requireAnyAdmin() {
   return session;
 }
 
-/** Get the buildingId from any session type. Returns null for system_admin with no building context. */
+/** Get the buildingId from any session type. Returns null for a system admin with no building context. */
 export function sessionBuildingId(session: NonNullable<SessionData>): string | null {
   if (session.type === "unit") return session.buildingId;
   return session.buildingId;

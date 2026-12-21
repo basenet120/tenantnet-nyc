@@ -7,7 +7,11 @@ import { PostCard } from "@/components/post-card";
 import { SectionNav } from "@/components/section-nav";
 import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { RentStabilizedNotice } from "@/components/rent-stabilized-notice";
+import { mutualAidReader } from "@/lib/mutual-aid";
+import { can, type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
+import { postLevelsFor } from "@/lib/post-input";
+import { roleText } from "@/lib/role-wording";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 
 type PostWithRelations = {
@@ -22,22 +26,18 @@ type PostWithRelations = {
   createdAt: Date;
   section: { name: string; tenantOnly: boolean; mutualAid: boolean };
   unit: { label: string } | null;
-  admin: { email: string; role: string; name: string | null } | null;
+  admin: { email: string; name: string | null } | null;
+  // The role an admin's post was signed with when it was written.
+  authorRole: string | null;
+  authorSide: RoleSide | null;
   _count: { comments: number; images: number };
 };
 
 type Translate = (key: keyof AppStrings) => string;
 
-function roleText(role: string, t: Translate) {
-  if (role === "system_admin") return t("role_system_admin");
-  if (role === "tenant_rep") return t("role_tenant_rep");
-  if (role === "mgmt_rep") return t("role_mgmt_rep");
-  return t("role_admin");
-}
-
-function authorLabel(post: { admin: { email: string; role: string; name: string | null } | null; unit: { label: string } | null }, t: Translate) {
+function authorLabel(post: Pick<PostWithRelations, "admin" | "unit" | "authorRole" | "authorSide">, t: Translate) {
   if (post.admin) {
-    const role = roleText(post.admin.role, t);
+    const role = roleText(post.authorRole ?? "", t, post.authorSide ?? undefined);
     return post.admin.name ? `${post.admin.name} (${role})` : role;
   }
   if (post.unit) return `${t("common_unit")} ${post.unit.label}`;
@@ -46,7 +46,7 @@ function authorLabel(post: { admin: { email: string; role: string; name: string 
 
 function roleBadgeLabel(session: NonNullable<Awaited<ReturnType<typeof getSession>>>, t: Translate) {
   if (session.type === "unit") return `${t("common_unit")} ${session.unitLabel}`;
-  return roleText(session.role, t);
+  return roleText(session.role, t, session.side);
 }
 
 export default async function DashboardPage() {
@@ -71,19 +71,19 @@ export default async function DashboardPage() {
       ? (Promise.resolve([]) as Promise<PostWithRelations[]>)
       : (prisma.post.findMany({
           where: { AND: [visiblePosts, { unitId: session.unitId, status: { not: null } }] },
-          include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
+          include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } }, _count: { select: { comments: true, images: true } } },
           orderBy: { createdAt: "desc" },
           take: 5,
         }) as Promise<PostWithRelations[]>),
     prisma.post.findMany({
       where: visiblePosts,
-      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
+      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } }, _count: { select: { comments: true, images: true } } },
       orderBy: { createdAt: "desc" },
       take: 20,
     }) as Promise<PostWithRelations[]>,
     prisma.post.findMany({
       where: { AND: [visiblePosts, { isPinned: true }] },
-      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, role: true, name: true } }, _count: { select: { comments: true, images: true } } },
+      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } }, _count: { select: { comments: true, images: true } } },
       orderBy: { createdAt: "desc" },
     }) as Promise<PostWithRelations[]>,
     // Through the rule for sections: a management rep is not shown a tenant-only one.
@@ -91,7 +91,12 @@ export default async function DashboardPage() {
     prisma.buildingRecord.findMany({ where: { buildingId }, orderBy: { createdAt: "asc" } }),
   ]);
 
-  const isMgmtRep = isAdmin && session.role === "mgmt_rep";
+  // What this visitor is offered: a link it could not use is not shown. A unit sends
+  // reports and reads its own; an admin with a role that holds "reports". A management rep
+  // has none of the three, and is not told that the pages exist.
+  const sendsReports = !isAdmin || can(session, "reports");
+  const posts = postLevelsFor(session).length > 0;
+  const readsMutualAid = mutualAidReader(session) !== null;
 
   return (
     <div className="min-h-dvh" dir={dir}>
@@ -120,13 +125,13 @@ export default async function DashboardPage() {
             ) : (
               <span className="badge badge-terracotta">{t("common_unit")} {session.unitLabel}</span>
             )}
-            {!isMgmtRep && (
+            {sendsReports && (
               <Link href="/send-report" className="btn btn-outline btn-sm no-underline">
                 {t("dashboard_send_report")}
               </Link>
             )}
             {/* The reports a unit sent, or the building's inbox. A management rep has neither, and is not told the page exists. */}
-            {!isMgmtRep && (
+            {sendsReports && (
               <Link href="/reports" className="btn btn-outline btn-sm no-underline">
                 {t("dashboard_reports")}
               </Link>
@@ -135,7 +140,7 @@ export default async function DashboardPage() {
             <Link href="/vault" className="btn btn-outline btn-sm no-underline">
               {t("dashboard_vault")}
             </Link>
-            {!isMgmtRep && (
+            {posts && (
               <Link href="/new-post" className="btn btn-primary btn-sm no-underline">
                 {t("dashboard_new_post")}
               </Link>
@@ -223,7 +228,7 @@ export default async function DashboardPage() {
 
         {/* The skills directory and the list of local resources: for the tenant side only.
             A management rep is not told that either exists. */}
-        {!isMgmtRep && (
+        {readsMutualAid && (
           <MutualAidLinks
             label={t("mutual_aid_more_label")}
             ways={[

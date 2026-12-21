@@ -4,7 +4,7 @@ import { getSession, type SessionData } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { notifyNewPost } from "@/lib/notifications";
 import { postVisibilityWhere } from "@/lib/post-filters";
-import { postColumns, readPostInput } from "@/lib/post-input";
+import { postColumns, postLevelsFor, readPostInput } from "@/lib/post-input";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 
 // A draft belongs to the unit that wrote it: that unit changes it, posts it or deletes it
@@ -27,9 +27,10 @@ async function callingUnit(): Promise<UnitSession | NextResponse> {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (session.type === "unit") return session;
-  // A management rep does not post. The other admins post, but never have a draft: only a
-  // unit does, and no admin is told that the id names one.
-  return session.role === "mgmt_rep" ? NextResponse.json({ error: "Forbidden" }, { status: 403 }) : notFound();
+  // An admin whose role does not post (a management rep) is refused as by POST /api/posts.
+  // The other admins post, but never have a draft: only a unit does, and no admin is told
+  // that the id names one.
+  return postLevelsFor(session).length === 0 ? NextResponse.json({ error: "Forbidden" }, { status: 403 }) : notFound();
 }
 
 /** The level of the unit's own post `id`, or null: a post it did not write is not found. */

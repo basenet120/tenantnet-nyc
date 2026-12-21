@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { ACCOUNT_LIMITS, boundedText, normalizeEmail } from "@/lib/account-input";
 import { afterResponse } from "@/lib/after-response";
-import { audited } from "@/lib/audit-log";
+import { audited, roleValue } from "@/lib/audit-log";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { sendMgmtRepInvite } from "@/lib/email";
 import { hashPassword } from "@/lib/passwords";
+import { MANAGEMENT_REP, can } from "@/lib/permissions";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 
 // Every invite creates an account and sends an email to an address the caller chooses.
@@ -18,8 +19,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Only tenant_rep or system_admin can invite
-  if (session.role === "mgmt_rep") {
+  // Only a role that holds "assign_roles" gives anyone a role: the tenant rep, a system admin.
+  if (!can(session, "assign_roles")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -70,14 +71,13 @@ export async function POST(request: Request) {
         data: {
           email,
           passwordHash,
-          role: "mgmt_rep",
-          buildingId,
           name: name || null,
           invitedBy: session.adminId,
+          memberships: { create: { buildingId, builtIn: MANAGEMENT_REP } },
         },
       });
       // The role, not the person: the log names nobody.
-      await record({ kind: "role_granted", buildingId, subjectId: invited.id, details: { role: { code: "mgmt_rep" } } });
+      await record({ kind: "role_granted", buildingId, subjectId: invited.id, details: { role: roleValue(MANAGEMENT_REP) } });
     });
   } catch (error) {
     // Someone else was given the address between the check above and this write.

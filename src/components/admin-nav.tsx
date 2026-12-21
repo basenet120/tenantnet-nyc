@@ -1,40 +1,45 @@
 "use client";
 
 import Link from "next/link";
+import { can, onTenantSide, type Access } from "@/lib/permissions";
 import { ExitBuildingButton } from "./exit-building-button";
 import { useAdminI18n } from "./admin-i18n-provider";
 
+const isAdmin = (access: Access) => access?.type === "admin";
+
+// `shows`: who can use the page. The page and the routes behind it refuse anyone else.
 const allNavItems = [
-  { key: "building_dashboard" as const, href: "/admin", roles: ["system_admin", "tenant_rep", "mgmt_rep"] },
-  { key: "building_units" as const, href: "/admin/units", roles: ["system_admin", "tenant_rep"] },
-  { key: "building_moderation" as const, href: "/admin/moderation", roles: ["system_admin", "tenant_rep"] },
-  // An admin's own email settings. A system admin belongs to no building and is sent nothing.
-  { key: "building_notifications" as const, href: "/admin/notifications", roles: ["tenant_rep", "mgmt_rep"] },
+  { key: "building_dashboard" as const, href: "/admin", shows: isAdmin },
+  { key: "building_units" as const, href: "/admin/units", shows: (access: Access) => can(access, "door_codes") },
+  { key: "building_moderation" as const, href: "/admin/moderation", shows: (access: Access) => can(access, "moderate") },
+  // An admin's own email settings in this building. A system admin belongs to no building and is sent nothing.
+  { key: "building_notifications" as const, href: "/admin/notifications", shows: (access: Access) => isAdmin(access) && !can(access, "manage_buildings") },
   // The audit log is a tenant page: the same one the building's tenants read.
-  { key: "building_log" as const, href: "/audit-log", roles: ["system_admin", "tenant_rep"] },
+  { key: "building_log" as const, href: "/audit-log", shows: onTenantSide },
   // The building's inbox of sent reports is a tenant-side page, like the log. A management rep has none.
-  { key: "building_reports" as const, href: "/reports", roles: ["system_admin", "tenant_rep"] },
+  { key: "building_reports" as const, href: "/reports", shows: (access: Access) => can(access, "reports") },
   // One page for every role: a management rep reads there the documents shared with it.
-  { key: "building_vault" as const, href: "/vault", roles: ["system_admin", "tenant_rep", "mgmt_rep"] },
+  { key: "building_vault" as const, href: "/vault", shows: isAdmin },
 ];
 
-/** The links of a building's admin pages that `role` can use. */
-export function adminNavItems(role: string) {
-  return allNavItems.filter((item) => item.roles.includes(role));
+/** The links of a building's admin pages that an admin with this access can use. */
+export function adminNavItems(access: Access) {
+  return allNavItems.filter((item) => item.shows(access));
 }
 
 export default function AdminNav({
   current,
-  role,
+  access,
   buildingName,
 }: {
   current: string;
-  role: string;
+  access: Access;
   buildingName?: string;
 }) {
   const { t } = useAdminI18n();
-  const navItems = adminNavItems(role);
-  const isSystemAdminInBuilding = role === "system_admin" && buildingName;
+  const navItems = adminNavItems(access);
+  const isSystemAdmin = can(access, "manage_buildings");
+  const isSystemAdminInBuilding = isSystemAdmin && buildingName;
 
   return (
     <div>
@@ -66,7 +71,7 @@ export default function AdminNav({
               {t(item.key)}
             </Link>
           ))}
-          {role === "system_admin" && !isSystemAdminInBuilding && (
+          {isSystemAdmin && !isSystemAdminInBuilding && (
             <Link
               href="/admin/system"
               className="ms-auto shrink-0 whitespace-nowrap px-5 py-3 font-display text-[0.8125rem] tracking-[0.08em] uppercase no-underline transition-colors duration-150 text-offwhite-dim hover:text-offwhite border-b-[3px] border-b-transparent"

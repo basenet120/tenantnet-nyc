@@ -4,7 +4,9 @@ import { AdminNotificationSettings } from "@/components/admin-notification-setti
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { accessOf, can } from "@/lib/permissions";
 import { sectionVisibilityWhere } from "@/lib/post-filters";
+import { ownMembership } from "@/lib/roles";
 
 export default async function AdminNotificationsPage() {
   const session = await getSession();
@@ -12,16 +14,14 @@ export default async function AdminNotificationsPage() {
     redirect("/admin/login");
   }
 
-  // The settings are the signed-in admin's own, and cover the building that admin belongs to.
-  const admin = await prisma.admin.findUnique({
-    where: { id: session.adminId },
-    select: { buildingId: true, autoForwardPosts: true, autoForwardSections: true, notifyDigest: true },
-  });
+  // The settings are the signed-in admin's own, in the building it is in: they are kept
+  // with its role there. A system admin has a role in no building, whichever it has entered.
+  const admin = await ownMembership(session);
   // Through the rule for sections: a management rep is not offered a tenant-only section,
   // or told by this list that one exists.
   const sections = admin?.buildingId
     ? await prisma.section.findMany({
-        where: sectionVisibilityWhere({ type: "admin", role: session.role, buildingId: admin.buildingId }),
+        where: sectionVisibilityWhere(session),
         orderBy: { sortOrder: "asc" },
         select: { id: true, name: true },
       })
@@ -29,7 +29,7 @@ export default async function AdminNotificationsPage() {
   const chosen = Array.isArray(admin?.autoForwardSections) ? admin.autoForwardSections : [];
 
   // A system admin sees the name of the building it has entered, as on the other admin pages.
-  const viewingId = session.role === "system_admin" ? sessionBuildingId(session) : null;
+  const viewingId = can(session, "manage_buildings") ? sessionBuildingId(session) : null;
   const viewing = viewingId ? await prisma.building.findUnique({ where: { id: viewingId }, select: { name: true } }) : null;
 
   const { t } = await getAdminStrings();
@@ -41,7 +41,7 @@ export default async function AdminNotificationsPage() {
         <h1 className="text-3xl tracking-tight">{t("notif_title")}</h1>
       </div>
 
-      <AdminNav current="/admin/notifications" role={session.role} buildingName={viewing?.name} />
+      <AdminNav current="/admin/notifications" access={accessOf(session)} buildingName={viewing?.name} />
 
       <div className="mt-8 max-w-2xl">
         {admin?.buildingId ? (

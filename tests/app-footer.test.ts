@@ -4,14 +4,16 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/font/google", () => ({ DM_Sans: () => ({ variable: "" }), Archivo_Black: () => ({ variable: "" }) }));
 
 import RootLayout from "@/app/layout";
-import { footerLinks, type FooterRole } from "@/components/app-footer";
+import { footerLinks } from "@/components/app-footer";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
 import { elementsNamed } from "./helpers/page";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
+import { accessFor } from "./helpers/viewers";
 
 // The footer is a Client Component, which Vitest cannot render. Which links it lists is
 // decided by footerLinks(), which it can call.
-const links = (pathname: string, role: FooterRole | null) => footerLinks(pathname, role, (key) => key).map((link) => link.href);
+type FooterRole = "unit" | "tenant_rep" | "mgmt_rep" | "system_admin";
+const links = (pathname: string, role: FooterRole | null) => footerLinks(pathname, role && accessFor(role), (key) => key).map((link) => link.href);
 
 // What each role's requests are answered with is in the routes' own tests: a management rep
 // is refused by the APIs behind /admin/moderation and /admin/units, and by POST /api/posts.
@@ -57,9 +59,10 @@ describe("the footer for a visitor with no session", () => {
   });
 });
 
-// The role comes from the session, read by the root layout on the server.
+// Who is looking comes from the session, read by the root layout on the server: a unit, or
+// an admin with the side and the permissions of its role.
 describe("the root layout", () => {
-  const footerRole = async () => elementsNamed(await RootLayout({ children: null }), "AppFooter").map((props) => props.role);
+  const footerRole = async () => elementsNamed(await RootLayout({ children: null }), "AppFooter").map((props) => props.access);
 
   it("gives the footer no role for a visitor with no session, or a unit that has not registered", async () => {
     expect(await footerRole()).toEqual([null]);
@@ -73,12 +76,12 @@ describe("the root layout", () => {
     const building = await createBuilding();
 
     await signInAsUnit(await createUnit(building.id));
-    expect(await footerRole()).toEqual(["unit"]);
+    expect(await footerRole()).toEqual([accessFor("unit")]);
     for (const role of ["tenant_rep", "mgmt_rep"] as const) {
       await signInAsAdmin(await createAdmin(role, building.id));
-      expect(await footerRole()).toEqual([role]);
+      expect(await footerRole()).toEqual([accessFor(role)]);
     }
     await signInAsAdmin(await createAdmin("system_admin", null), building.id);
-    expect(await footerRole()).toEqual(["system_admin"]);
+    expect(await footerRole()).toEqual([accessFor("system_admin")]);
   });
 });

@@ -4,6 +4,7 @@ import { POST as adminLogin } from "@/app/api/auth/admin/route";
 import { prisma } from "@/lib/db";
 import { cheapPasswordHashing } from "./helpers/accounts";
 import { createAdmin, createBuilding, createSection, createUnit } from "./helpers/factories";
+import { adminsAsBefore } from "./helpers/admins";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signOut } from "./helpers/session";
 
@@ -46,7 +47,7 @@ describe("onboarding", () => {
 
     expect(response.status).toBe(200);
     const { buildingId } = await response.json();
-    expect(await prisma.admin.findFirst({ where: { buildingId } })).toMatchObject({
+    expect((await adminsAsBefore()).find((admin) => admin.buildingId === buildingId)).toMatchObject({
       email: "new.rep@example.test",
       name: "Robin Rep",
       role: "tenant_rep",

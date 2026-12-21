@@ -6,7 +6,9 @@ import { postVisibilityWhere } from "@/lib/post-filters";
 import { CONTENT_LIMITS, IMAGE_LIMITS } from "@/lib/constants";
 import { getEnglishContent, isSupportedLang } from "@/lib/i18n";
 import { notifyNewComment } from "@/lib/notifications";
+import { can } from "@/lib/permissions";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
+import { signature } from "@/lib/roles";
 import { checkImageUrls } from "@/lib/uploads";
 
 // A comment in another language is a call to the translation model, and a flood of
@@ -17,6 +19,12 @@ export async function POST(request: Request) {
   const session = await getSession();
   if (!session || (session.type !== "unit" && session.type !== "admin")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // An admin comments with a role that holds "comment": the tenant rep's and the management
+  // rep's both do. A role defined to read and nothing more does not.
+  if (session.type === "admin" && !can(session, "comment")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const body = await request.json().catch(() => null);
@@ -81,8 +89,9 @@ export async function POST(request: Request) {
   const comment = await prisma.comment.create({
     data: {
       postId,
+      // An admin's comment is signed with the role it is written in.
       ...(isAdmin
-        ? { adminId: session.adminId }
+        ? { adminId: session.adminId, ...signature(session) }
         : { unitId: session.unitId }),
       body: bodyContent.original,
       bodyEn: lang !== "en" ? bodyContent.english : null,

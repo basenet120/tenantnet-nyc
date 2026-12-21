@@ -4,6 +4,7 @@ import type { SessionData } from "./auth";
 import { CONTENT_LIMITS, IMAGE_LIMITS } from "./constants";
 import { prisma } from "./db";
 import { getEnglishContent, isSupportedLang } from "./i18n";
+import { can } from "./permissions";
 import { sectionVisibilityWhere } from "./post-filters";
 import { checkImageUrls } from "./uploads";
 
@@ -19,15 +20,17 @@ const POST_LEVELS = ["building", "admin_only", "units", "draft"] as const satisf
 const MAX_NAMED_UNITS = 500;
 
 /**
- * The levels `session` may post at. A unit: all four. A tenant rep or a system admin: the
- * whole building, or the tenant side's admins, as before there were four. An admin's post
- * is attributed to a role, so "its author alone" and "the units its author names" are levels
- * for units: postVisibilityWhere() shows no admin a draft or a post to named units. A
- * management rep, and a role added later until it is added here, posts nothing.
+ * The levels `session` may post at. A unit: all four. An admin whose role holds "post": the
+ * whole building, and with "read_rep_posts" as well, the tenant side's admins: nobody
+ * writes at a level it could not read. The tenant rep and a system admin hold both. An
+ * admin's post is attributed to a role, so "its author alone" and "the units its author
+ * names" are levels for units: postVisibilityWhere() shows no admin a draft or a post to
+ * named units. No role on the management side can hold "post": it posts nothing.
  */
 export function postLevelsFor(session: Session): PostVisibility[] {
   if (session.type === "unit") return [...POST_LEVELS];
-  return session.role === "tenant_rep" || session.role === "system_admin" ? ["building", "admin_only"] : [];
+  if (!can(session, "post")) return [];
+  return can(session, "read_rep_posts") ? ["building", "admin_only"] : ["building"];
 }
 
 export type PostInput = {

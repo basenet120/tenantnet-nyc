@@ -20,6 +20,7 @@ import { createAdmin, createBuilding, createPost, createSection, createUnit } fr
 import { elementsNamed, NOT_FOUND, pageText } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
+import { adminViewer } from "./helpers/viewers";
 
 // Phase B11: a section can be a mutual-aid section, where neighbours offer and ask for
 // help. Its posts never get a status, it is always tenant-only and never issue-tracking,
@@ -306,8 +307,8 @@ describe("a post in a mutual-aid section", () => {
     await w.signInAs.unit();
     const idOf = async (response: Response) => (await response.json()).id as string;
     const neighbor = { type: "unit", unitId: w.neighbor.id, buildingId: w.building.id, since: w.neighbor.qrTokenCreatedAt } as const;
-    const rep = { type: "admin", role: "tenant_rep", buildingId: w.building.id } as const;
-    const mgmt = { type: "admin", role: "mgmt_rep", buildingId: w.building.id } as const;
+    const rep = adminViewer("tenant_rep", w.building.id);
+    const mgmt = adminViewer("mgmt_rep", w.building.id);
 
     const building = await idOf(await write(w.aid.id));
     const repOnly = await idOf(await write(w.aid.id, { visibility: "admin_only" }));
@@ -410,7 +411,7 @@ describe("a mutual-aid section, for a management rep", () => {
   it("stays out of reach of a section made mutual aid through the route, and of every post in it", async () => {
     const w = await scene();
     const post = await createPost(w.plain, { unitId: w.unit.id, title: "Potluck in the hallway" });
-    const mgmt = { type: "admin", role: "mgmt_rep", buildingId: w.building.id } as const;
+    const mgmt = adminViewer("mgmt_rep", w.building.id);
     expect(await canViewPost(mgmt, post.id)).toBe(true);
     await w.signInAs.tenantRep();
 

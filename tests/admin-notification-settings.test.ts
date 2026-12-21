@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import AdminNotificationsPage from "@/app/admin/notifications/page";
 import { PATCH as saveSettings } from "@/app/api/admin/notification-settings/route";
-import { prisma } from "@/lib/db";
 import { createAdmin, createBuilding, createSection, createUnit } from "./helpers/factories";
+import { adminAsBefore } from "./helpers/admins";
 import { elementsNamed, redirectTo } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
 
 const save = (body: unknown) => saveSettings(apiRequest("/api/admin/notification-settings", { method: "PATCH", body }));
 
-const settingsOf = (admin: { id: string }) =>
-  prisma.admin.findUniqueOrThrow({
-    where: { id: admin.id },
-    select: { autoForwardPosts: true, autoForwardSections: true, notifyDigest: true },
-  });
+// The settings are kept with the role the admin has in its building.
+const settingsOf = async (admin: { id: string }) => {
+  const { autoForwardPosts, autoForwardSections, notifyDigest } = await adminAsBefore(admin.id);
+  return { autoForwardPosts, autoForwardSections, notifyDigest };
+};
 
 const OFF = { autoForwardPosts: false, autoForwardSections: [], notifyDigest: false };
 
@@ -44,7 +44,7 @@ describe("PATCH /api/admin/notification-settings", () => {
     expect(await settingsOf(mgmtRep)).toEqual({ ...OFF, notifyDigest: true });
     expect(await settingsOf(admin)).toEqual(OFF);
     expect(await settingsOf(colleague)).toEqual(OFF);
-    expect(await prisma.admin.findUniqueOrThrow({ where: { id: mgmtRep.id } })).toMatchObject({ email: mgmtRep.email, role: "mgmt_rep" });
+    expect(await adminAsBefore(mgmtRep.id)).toMatchObject({ email: mgmtRep.email, role: "mgmt_rep" });
   });
 
   it("changes only the settings it is given", async () => {

@@ -37,13 +37,9 @@ export default function AdminLoginPage() {
         return;
       }
 
-      const data = await res.json();
-      // Redirect based on role
-      if (data.role === "system_admin") {
-        router.push("/admin/system");
-      } else {
-        router.push("/admin");
-      }
+      // An admin that is in a building lands on its admin page. A system admin starts in no
+      // building, and that page sends it on to the system pages.
+      router.push("/admin");
       // The layouts were rendered before the sign-in. Render them again, for this session.
       router.refresh();
     } catch {

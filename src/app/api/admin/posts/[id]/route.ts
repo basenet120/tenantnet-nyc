@@ -4,8 +4,12 @@ import { audited } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { notifyStatusChange } from "@/lib/notifications";
+import { can } from "@/lib/permissions";
 import { canViewPost } from "@/lib/post-filters";
 import { PostStatus } from "@/generated/prisma/client";
+
+// What a post is signed with is for the pages that name its author: the answer here is the post itself.
+const SIGNATURE = { authorRole: true, authorSide: true } as const;
 
 export async function PATCH(
   request: Request,
@@ -16,8 +20,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // mgmt_rep cannot modify posts
-  if (session.role === "mgmt_rep") {
+  // Only a role that holds "moderate" pins a post or sets its status.
+  if (!can(session, "moderate")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -63,7 +67,7 @@ export async function PATCH(
     if (before && newStatus && before.status !== newStatus) {
       await record({ kind: "post_status_changed", postId: id, details: { from: { code: before.status ?? "none" }, to: { code: newStatus } } });
     }
-    return { post: await tx.post.update({ where: { id }, data }), before };
+    return { post: await tx.post.update({ where: { id }, data, omit: SIGNATURE }), before };
   });
 
   if (before && newStatus && before.status !== newStatus) {
@@ -82,8 +86,8 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // mgmt_rep cannot delete posts
-  if (session.role === "mgmt_rep") {
+  // Only a role that holds "moderate" deletes a post.
+  if (!can(session, "moderate")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

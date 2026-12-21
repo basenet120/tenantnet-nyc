@@ -142,7 +142,7 @@ describe("a new post", () => {
 
   it("is mentioned to nobody who cannot see it when it is private", async () => {
     const { building, section, author, tenantRep, mgmtRep } = await world();
-    await prisma.admin.updateMany({ where: { id: { in: [tenantRep.id, mgmtRep.id] } }, data: { autoForwardPosts: true } });
+    await prisma.adminMembership.updateMany({ where: { adminId: { in: [tenantRep.id, mgmtRep.id] } }, data: { autoForwardPosts: true } });
     await createAdmin("mgmt_rep", building.id, { autoForwardPosts: true, autoForwardSections: [section.id] });
     await signInAsUnit(author);
 
@@ -157,7 +157,7 @@ describe("a new post", () => {
     const { building, section, author, neighbor, tenantRep, mgmtRep } = await world();
     const otherSection = await createSection(building.id);
     await prisma.unit.update({ where: { id: neighbor.id }, data: { notifyNewPosts: false } });
-    await prisma.admin.updateMany({ where: { id: { in: [tenantRep.id, mgmtRep.id] } }, data: { autoForwardPosts: true } });
+    await prisma.adminMembership.updateMany({ where: { adminId: { in: [tenantRep.id, mgmtRep.id] } }, data: { autoForwardPosts: true } });
     await createAdmin("tenant_rep", building.id, { email: "this-section@example.test", autoForwardPosts: true, autoForwardSections: [section.id] });
     await createAdmin("tenant_rep", building.id, { email: "other-section@example.test", autoForwardPosts: true, autoForwardSections: [otherSection.id] });
     await createAdmin("tenant_rep", building.id, { email: "not-asked@example.test", autoForwardSections: [section.id] });
@@ -180,7 +180,7 @@ describe("a new post", () => {
     const { building, section, neighbor, tenantRep, mgmtRep } = await world();
     await prisma.unit.update({ where: { id: neighbor.id }, data: { notifyBulletins: false } });
     await createUnit(building.id, { email: "bulletins-only@example.test", notifyNewPosts: false });
-    await prisma.admin.updateMany({ where: { id: { in: [tenantRep.id, mgmtRep.id] } }, data: { autoForwardPosts: true } });
+    await prisma.adminMembership.updateMany({ where: { adminId: { in: [tenantRep.id, mgmtRep.id] } }, data: { autoForwardPosts: true } });
     await signInAsAdmin(tenantRep);
 
     await routes.createPost({ title: "Boiler inspection", content: "Tuesday at 10am.", sectionId: section.id });
@@ -217,7 +217,7 @@ describe("a bulletin", () => {
   it("is forwarded to the other admins who asked, a management rep included: a bulletin is public", async () => {
     const { section, tenantRep, mgmtRep } = await world();
     await prisma.unit.updateMany({ data: { notifyBulletins: false } });
-    await prisma.admin.updateMany({ where: { id: { in: [tenantRep.id, mgmtRep.id] } }, data: { autoForwardPosts: true } });
+    await prisma.adminMembership.updateMany({ where: { adminId: { in: [tenantRep.id, mgmtRep.id] } }, data: { autoForwardPosts: true } });
     await signInAsAdmin(tenantRep);
 
     await routes.createBulletin({ title: "Boiler inspection", content: "Tuesday at 10am.", sectionId: section.id });
@@ -277,7 +277,7 @@ describe("a comment", () => {
 
   it("by the tenant rep on a private post reaches the post's author, and only them", async () => {
     const { section, author, tenantRep, mgmtRep } = await world();
-    await prisma.admin.update({ where: { id: mgmtRep.id }, data: { autoForwardPosts: true } });
+    await prisma.adminMembership.updateMany({ where: { adminId: mgmtRep.id }, data: { autoForwardPosts: true } });
     const post = await createPost(section, { unitId: author.id, title: "Rent strike meeting", visibility: "admin_only" });
     await signInAsAdmin(tenantRep);
 
@@ -336,7 +336,7 @@ describe.each([
 
   it("of a private post still reaches its author, from a system admin who has entered the building", async () => {
     const { building, section, author, mgmtRep } = await world();
-    await prisma.admin.update({ where: { id: mgmtRep.id }, data: { autoForwardPosts: true } });
+    await prisma.adminMembership.updateMany({ where: { adminId: mgmtRep.id }, data: { autoForwardPosts: true } });
     const post = await createPost(section, { unitId: author.id, status: "reported", visibility: "admin_only" });
     await signInAsAdmin(await createAdmin("system_admin", null), building.id);
 
@@ -436,7 +436,7 @@ describe("a tenant rep whose unit has the same address", () => {
     const all = await world();
     // The same address as the rep's admin account. Stored emails are always lowercase.
     const repUnit = await createUnit(all.building.id, { label: "5D", email: "rep@example.test" });
-    await prisma.admin.update({ where: { id: all.tenantRep.id }, data: { autoForwardPosts: true } });
+    await prisma.adminMembership.updateMany({ where: { adminId: all.tenantRep.id }, data: { autoForwardPosts: true } });
     await prisma.unit.updateMany({ where: { id: { in: [all.author.id, all.neighbor.id] } }, data: { notifyNewPosts: false, notifyBulletins: false } });
     return { ...all, repUnit };
   }
@@ -499,7 +499,7 @@ describe("without RESEND_API_KEY", () => {
   it("nothing is sent for a post, a bulletin, a comment or a status change", async () => {
     const unconfigured = await loadRoutes("");
     const { section, author, neighbor, tenantRep } = await world();
-    await prisma.admin.update({ where: { id: tenantRep.id }, data: { autoForwardPosts: true } });
+    await prisma.adminMembership.updateMany({ where: { adminId: tenantRep.id }, data: { autoForwardPosts: true } });
 
     await signInAsUnit(author);
     const created = await unconfigured.createPost({ ...LEAK, sectionId: section.id });

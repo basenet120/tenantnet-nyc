@@ -3,11 +3,12 @@ import { audited } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { COOKIE_NAME } from "@/lib/constants";
+import { can } from "@/lib/permissions";
 import { cookies } from "next/headers";
 
 export async function POST(req: NextRequest) {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

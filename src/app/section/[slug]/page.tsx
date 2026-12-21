@@ -7,23 +7,20 @@ import styles from "@/components/mutual-aid.module.css";
 import { PostCard } from "@/components/post-card";
 import { TenantOnlyNotice } from "@/components/tenant-only-notice";
 import { PostStatus } from "@/generated/prisma/client";
+import { type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
+import { postLevelsFor } from "@/lib/post-input";
+import { roleText } from "@/lib/role-wording";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 
 const STATUS_OPTIONS = ["all", "reported", "acknowledged", "fixed", "unresolved"] as const;
 
 type Translate = (key: keyof AppStrings) => string;
 
-function roleText(role: string, t: Translate) {
-  if (role === "system_admin") return t("role_system_admin");
-  if (role === "tenant_rep") return t("role_tenant_rep");
-  if (role === "mgmt_rep") return t("role_mgmt_rep");
-  return t("role_admin");
-}
-
-function authorLabel(post: { admin: { email: string; role: string; name: string | null } | null; unit: { label: string } | null }, t: Translate) {
+// An admin's post is signed with the role it was written in (authorRole, authorSide).
+function authorLabel(post: { admin: { email: string; name: string | null } | null; unit: { label: string } | null; authorRole: string | null; authorSide: RoleSide | null }, t: Translate) {
   if (post.admin) {
-    const role = roleText(post.admin.role, t);
+    const role = roleText(post.authorRole ?? "", t, post.authorSide ?? undefined);
     return post.admin.name ? `${post.admin.name} (${role})` : role;
   }
   if (post.unit) return `${t("common_unit")} ${post.unit.label}`;
@@ -32,7 +29,7 @@ function authorLabel(post: { admin: { email: string; role: string; name: string 
 
 function roleBadgeLabel(session: NonNullable<Awaited<ReturnType<typeof getSession>>>, t: Translate) {
   if (session.type === "unit") return `${t("common_unit")} ${session.unitLabel}`;
-  return roleText(session.role, t);
+  return roleText(session.role, t, session.side);
 }
 
 export default async function SectionFeedPage({
@@ -81,7 +78,7 @@ export default async function SectionFeedPage({
     include: {
       section: true,
       unit: { select: { label: true } },
-      admin: { select: { email: true, role: true, name: true } },
+      admin: { select: { email: true, name: true } },
       _count: { select: { comments: true, images: true } },
     },
     orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
@@ -179,8 +176,8 @@ export default async function SectionFeedPage({
           </div>
         )}
 
-        {/* New Post button (a management rep reads and comments; POST /api/posts refuses it) */}
-        {!(isAdmin && session.role === "mgmt_rep") && (
+        {/* New Post button, for whoever may post (a management rep reads and comments; POST /api/posts refuses it) */}
+        {postLevelsFor(session).length > 0 && (
           <Link
             href={`/new-post?section=${slug}`}
             className={`btn w-full mb-8 no-underline ${section.mutualAid ? styles.button : "btn-primary"}`}

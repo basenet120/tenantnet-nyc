@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PrintRecord } from "@/components/print-record";
 import { TenantOnlyNotice } from "@/components/tenant-only-notice";
-import type { AdminRole, Prisma } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { auditWording, newYorkTime, readPostHistory } from "@/lib/audit-log";
 import { getSession, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
+import { stampedRole, type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 import { getSiteUrl } from "@/lib/site-url";
 import { uploadedImageUrl } from "@/lib/uploads";
@@ -18,9 +19,21 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("print_post_heading") };
 }
 
-/** Who wrote a post or a comment: a unit by its label, an admin by its role, worded as the admin log words it. Never a person. */
-function authorText(by: { unit: { label: string } | null; admin: { role: AdminRole } | null }, t: Translate): string {
-  if (by.admin) return t(`audit_value_${by.admin.role}`);
+/**
+ * A role on paper, from how it was written down (roleStamp() in permissions.ts): a built-in
+ * role as the admin log words it, a defined role by the name it had, with its side when
+ * that is management's.
+ */
+function roleOnPaper(stamp: string | null, side: RoleSide | null, t: Translate): string {
+  const { key, name } = stampedRole(stamp ?? "");
+  if (key) return t(`audit_value_${key}`);
+  if (!name) return t("audit_value_unknown");
+  return side === "management" ? t("role_on_management_side").replace("{role}", name) : name;
+}
+
+/** Who wrote a post or a comment: a unit by its label, an admin by the role it wrote in. Never a person. */
+function authorText(by: { unit: { label: string } | null; adminId: string | null; authorRole: string | null; authorSide: RoleSide | null }, t: Translate): string {
+  if (by.adminId) return roleOnPaper(by.authorRole, by.authorSide, t);
   return by.unit ? `${t("common_unit")} ${by.unit.label}` : t("post_unknown_author");
 }
 
@@ -35,7 +48,7 @@ function languageName(code: string, lang: string): string {
 
 const IMAGES = { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, url: true, createdAt: true } } satisfies Prisma.ImageFindManyArgs;
 // Never a whole unit or admin row: a record names an apartment or a role, and nothing else.
-const AUTHOR = { unit: { select: { label: true } }, admin: { select: { role: true } } } satisfies Prisma.PostSelect;
+const AUTHOR = { unit: { select: { label: true } }, adminId: true, authorRole: true, authorSide: true } satisfies Prisma.PostSelect;
 
 /**
  * A post as a record to print: everything the site holds about it, on one light page that
@@ -138,7 +151,7 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
       back={{ href: `/post/${post.id}`, label: t("print_back_post") }}
       address={{ label: t("print_address_post"), url: `${getSiteUrl()}/post/${post.id}` }}
       printed={newYorkTime(new Date(), lang)}
-      printedBy={session.type === "unit" ? t("print_by_unit") : t(`audit_value_${session.role}`)}
+      printedBy={session.type === "unit" ? t("print_by_unit") : roleOnPaper(session.role, session.side, t)}
       // Said wherever someone reads in a tenant-only section, and here on screen only.
       screenNote={
         post.section.tenantOnly && <TenantOnlyNotice badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />

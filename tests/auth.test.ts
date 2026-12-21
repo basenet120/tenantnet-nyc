@@ -17,6 +17,7 @@ import { prisma } from "@/lib/db";
 import { requestCookies } from "./helpers/cookies";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
+import { adminViewer } from "./helpers/viewers";
 
 describe("getSession", () => {
   it("is null without a session cookie", async () => {
@@ -75,6 +76,9 @@ describe("getSession", () => {
       role,
       buildingId: building.id,
       name: "Sam",
+      // What the rules read of a role: the side it is on and what it holds.
+      side: adminViewer(role, building.id).side,
+      permissions: adminViewer(role, building.id).permissions,
     });
   });
 

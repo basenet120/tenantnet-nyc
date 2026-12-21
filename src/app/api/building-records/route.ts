@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { can } from "@/lib/permissions";
 
 const BOROUGH_NAMES: Record<string, string> = {
   manhattan: "MANHATTAN",
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   const queryBuildingId = req.nextUrl.searchParams.get("buildingId");
   let buildingId = sessionBuildingId(session);
 
-  if (queryBuildingId && session.type === "admin" && session.role === "system_admin") {
+  if (queryBuildingId && can(session, "manage_buildings")) {
     buildingId = queryBuildingId;
   }
 

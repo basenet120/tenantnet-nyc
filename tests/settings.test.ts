@@ -7,6 +7,7 @@ import { createAdminSession, createUnitSession, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { passwordHashFor, cheapPasswordHashing } from "./helpers/accounts";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
+import { adminAsBefore } from "./helpers/admins";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
 
@@ -33,7 +34,7 @@ async function signedInUnit(overrides: Parameters<typeof createUnit>[1] = {}) {
 }
 
 const storedUnit = (unit: { id: string }) => prisma.unit.findUniqueOrThrow({ where: { id: unit.id } });
-const storedAdmin = (admin: { id: string }) => prisma.admin.findUniqueOrThrow({ where: { id: admin.id } });
+const storedAdmin = (admin: { id: string }) => adminAsBefore(admin.id);
 
 describe("PATCH /api/settings as a unit", () => {
   it("updates the profile and the notification choices", async () => {

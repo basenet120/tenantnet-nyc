@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { audited } from "@/lib/audit-log";
 import { getSession, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { can } from "@/lib/permissions";
 
 // A section is tenant-only when `tenantOnly` is true: sectionVisibilityWhere() in
-// src/lib/post-filters.ts then hides it, and everything in it, from a management rep. Only
-// the tenant side sets or clears the flag (a management rep is answered 403 here whatever
-// it sends), and both are recorded in the audit log.
+// src/lib/post-filters.ts then hides it, and everything in it, from the management side.
+// Only a role that holds "manage_sections" sets or clears the flag, which no role on the
+// management side can (a management rep is answered 403 here whatever it sends), and both
+// are recorded in the audit log.
 //
 // A section is a mutual-aid section when `mutualAid` is true: its posts never get a status
 // (postColumns() in src/lib/post-input.ts) and it is shown in its own colours. Such a
@@ -21,8 +23,8 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // mgmt_rep cannot modify sections
-  if (session.role === "mgmt_rep") {
+  // Only a role that holds "manage_sections" changes one.
+  if (!can(session, "manage_sections")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -142,8 +144,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // mgmt_rep cannot create sections
-  if (session.role === "mgmt_rep") {
+  // Only a role that holds "manage_sections" adds one.
+  if (!can(session, "manage_sections")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

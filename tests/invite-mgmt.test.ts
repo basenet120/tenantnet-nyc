@@ -10,9 +10,9 @@ vi.mock("@/lib/email", async (original) => ({
 import AdminDashboardPage from "@/app/admin/page";
 import { POST as inviteMgmtRep } from "@/app/api/admin/invite-mgmt/route";
 import { POST as adminLogin } from "@/app/api/auth/admin/route";
-import { prisma } from "@/lib/db";
 import { cheapPasswordHashing } from "./helpers/accounts";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
+import { adminsAsBefore } from "./helpers/admins";
 import { elementsNamed, redirectTo } from "./helpers/page";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
@@ -32,7 +32,7 @@ async function signInAs(role: Role) {
   return building;
 }
 
-const invited = () => prisma.admin.findMany({ where: { role: "mgmt_rep", invitedBy: { not: null } } });
+const invited = async () => (await adminsAsBefore({ invitedBy: { not: null } })).filter((admin) => admin.role === "mgmt_rep");
 
 beforeEach(() => {
   sendMgmtRepInvite.mockResolvedValue(undefined);
