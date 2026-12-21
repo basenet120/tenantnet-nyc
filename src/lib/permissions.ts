@@ -74,6 +74,8 @@ export const PERMISSIONS = {
   audit_details: { holds: "tenant side", builtIn: ["system_admin", "tenant_rep"] },
   /** Read the skills directory and the list of local resources, remove an entry, keep the list. */
   mutual_aid: { holds: "tenant side", builtIn: ["system_admin", "tenant_rep"] },
+  /** Open the building's public page, change what it shows, and close it. */
+  public_page: { holds: "tenant side", builtIn: ["system_admin", "tenant_rep"] },
   /** Give admin accounts a role in the building, change it or take it away. */
   assign_roles: { holds: "tenant side", builtIn: ["system_admin", "tenant_rep"] },
   /** Onboard buildings, review signup requests, enter any building. */

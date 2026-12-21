@@ -375,14 +375,15 @@ show.
 | `keep_vault` | every document of the building: reading, adding, deleting, choosing its audience | on the tenant side |
 | `audit_details` | the restricted details of the audit log | on the tenant side |
 | `mutual_aid` | the skills directory and the list of local resources: reading both, removing an entry, keeping the list | on the tenant side |
+| `public_page` | the building's public page: opening it, what it shows, closing it (phase B12) | on the tenant side |
 | `assign_roles` | giving admin accounts a role in the building, changing it, taking it away | on the tenant side |
 | `manage_buildings` | onboarding buildings, signup requests, entering any building | never: the system admin's alone |
 | `define_roles` | defining roles | never: the system admin's alone |
 
 **A role** is on one side and holds some of these.
 
-- Three are **built in**: `system_admin` (tenant side, all fourteen), `tenant_rep` (tenant
-  side, the twelve a building has to give) and `mgmt_rep` (management side, `comment`).
+- Three are **built in**: `system_admin` (tenant side, all fifteen), `tenant_rep` (tenant
+  side, the thirteen a building has to give) and `mgmt_rep` (management side, `comment`).
   They are in the code (`BUILT_IN_ROLES`, and `builtIn` in each permission's entry), not in
   a table, so nothing can change or remove them. Which account is a system admin is
   `admins.is_system_admin`; such an account has no role in any building and is given none.

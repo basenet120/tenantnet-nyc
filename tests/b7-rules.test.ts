@@ -197,6 +197,7 @@ describe("what each permission opens, and nothing else", () => {
     ["door_codes", {}, {}],
     ["manage_sections", {}, {}],
     ["audit_details", {}, {}],
+    ["public_page", {}, {}],
     ["assign_roles", {}, {}],
   ] as const)("%s", async (permission, opens, answers) => {
     const s = await scene();
@@ -208,7 +209,7 @@ describe("what each permission opens, and nothing else", () => {
 
   it("the list above names every permission a role of a building can hold", () => {
     // A permission added later is added to the table above, with what it opens.
-    expect(OF_A_BUILDING).toHaveLength(12);
+    expect(OF_A_BUILDING).toHaveLength(13);
   });
 
   it("no admin is ever shown a post to chosen units, a draft or a unit's own document, whatever it holds", async () => {
@@ -353,7 +354,8 @@ type Probe = { route: string; request: (s: Scene) => Promise<Response> };
 const withId = (id: string) => ({ params: Promise.resolve({ id }) });
 const json = (path: string, method: string, body?: unknown) => apiRequest(path, { method, body });
 
-const PROBES: Record<Exclude<Permission, "manage_buildings" | "define_roles" | "tenant_names" | "audit_details" | "read_rep_posts">, Probe[]> = {
+// "public_page" is asked for by phase B12, whose own tests ask its routes.
+const PROBES: Record<Exclude<Permission, "manage_buildings" | "define_roles" | "tenant_names" | "audit_details" | "read_rep_posts" | "public_page">, Probe[]> = {
   comment: [{ route: "POST /api/comments", request: (s) => createComment(json("/api/comments", "POST", { postId: s.posts.open.id, content: "A comment" })) }],
   post: [
     { route: "POST /api/posts", request: (s) => createPostRoute(json("/api/posts", "POST", { title: "A post", content: "Text", sectionId: s.sections.open.id })) },
