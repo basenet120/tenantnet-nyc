@@ -47,12 +47,12 @@ describe("the navigation of a building's admin pages", () => {
   const hrefs = (role: "tenant_rep" | "mgmt_rep" | "system_admin") => adminNavItems(accessFor(role)).map((item) => item.href);
 
   it("has the sent reports and the vault for the tenant rep", () => {
-    // Since phase B7 the row ends with the page where roles are given, for whoever gives them.
-    expect(hrefs("tenant_rep")).toEqual(["/admin", "/admin/units", "/admin/moderation", "/admin/notifications", "/audit-log", "/reports", "/vault", "/admin/admins"]);
+    // Since phases B7 and B12 the row ends with the page where roles are given and the public page, for whoever gives them.
+    expect(hrefs("tenant_rep")).toEqual(["/admin", "/admin/units", "/admin/moderation", "/admin/notifications", "/audit-log", "/reports", "/vault", "/admin/admins", "/admin/public-page"]);
   });
 
   it("has them for a system admin, who has no notification settings", () => {
-    expect(hrefs("system_admin")).toEqual(["/admin", "/admin/units", "/admin/moderation", "/audit-log", "/reports", "/vault", "/admin/admins"]);
+    expect(hrefs("system_admin")).toEqual(["/admin", "/admin/units", "/admin/moderation", "/audit-log", "/reports", "/vault", "/admin/admins", "/admin/public-page"]);
   });
 
   it("has the vault for a management rep, and neither the sent reports nor the audit log", () => {

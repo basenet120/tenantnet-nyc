@@ -1,1 +1,23 @@
-{}
+{
+  "building_public_page": "Public page",
+  "public_page_title": "Public page",
+  "public_page_intro": "A page about this building that anyone on the internet can read without signing in: a neighbor, a journalist, someone thinking of moving in, and also the landlord and the landlord's lawyer. It is closed unless you open it.",
+  "public_page_closed": "The page is closed. Nobody can read it.",
+  "public_page_open": "The page is open. Anyone can read it at this address:",
+  "public_page_too_small": "This building has fewer than {min} apartments. A number about so few households would point at one of them, so it cannot have a public page.",
+  "public_page_know_heading": "Before you open it",
+  "public_page_know_never": "It never shows a post, a comment, a photo, a unit, a name, or which households use TENANTNET.NYC. It counts only issues posted to the whole building, which the management rep can read already.",
+  "public_page_know_tenants": "The tenants are told: opening and closing the page is recorded in the admin log, which every unit can read. Talk to them before you open it.",
+  "public_page_know_copies": "Closing the page takes effect at once, but nobody can take back what was read, printed or copied while it was open.",
+  "public_page_know_company": "This building's management company is recorded as “{company}”. Buildings recorded with the same company are listed on each other's pages, as long as each has its own page open. The company's name is not shown.",
+  "public_page_know_no_company": "No management company is recorded for this building, so it is compared with no other.",
+  "public_page_preview_closed": "Exactly what will be public if you open it",
+  "public_page_preview_open": "What is public now",
+  "public_page_do_open": "Open the page to everyone",
+  "public_page_do_close": "Close the page",
+  "public_page_working": "Saving...",
+  "public_page_confirm": "Open this page to everyone on the internet?",
+  "public_page_opened": "The page is open",
+  "public_page_was_closed": "The page is closed",
+  "public_page_failed": "That could not be done"
+}

@@ -17,6 +17,7 @@
 /audit-log
 /reports
 /vault
+/admin/public-page
 
 ## /
 sent to /admin/system
@@ -673,6 +674,7 @@ Building Admin
 <a href="/audit-log">Admin Log</a>
 <a href="/reports">Reports</a>
 <a href="/vault">Documents</a>
+<a href="/admin/public-page">Public page</a>
 <a href="/admin/system">System</a>
 Forwarded posts and the weekly digest cover the building an account belongs to. This account belongs to none, so there is nothing to send it.
 <a href="/admin">
@@ -1929,7 +1931,7 @@ You received this because you are associated with TENANTNET.NYC.
 + admin accounts {"id":"<new id>","email":"walk-rep@example.test","name":"Wanda Walker","invitedBy":"<systemOutside>","passwordHash":"<password hash>","createdAt":"2026-12-15T17:00:00.000Z","systemAdmin":false,"roles":[{"buildingId":"<new id>","role":"tenant_rep","autoForwardPosts":false,"autoForwardSections":[],"notifyDigest":false}]}
 + audit_log {"id":"<new id>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<new id>","kind":"role_granted","actor_role":"system_admin","actor_id":"<systemOutside>","post_id":null,"unit_id":null,"subject_id":"<new id>","restricted":false,"details":{"role":{"code":"tenant_rep"}}}
 + building_records {"id":"<new id>","building_id":"<new id>","record_type":"nyc_311","url":"https://portal.311.nyc.gov/article/?kanession=search&q=12%20Walk%20Court","label":"NYC 311 Complaints","description":"311 service requests and complaints for this address","auto_generated":true,"created_at":"2026-12-15T17:00:00.000Z"}
-+ buildings {"id":"<new id>","name":"Walk Court","address":"12 Walk Court","borough":"manhattan","zip":"10027","block":null,"lot":null,"bin":null,"floors":2,"total_units":3,"year_built":null,"building_type":"rent_stabilized","amenities":[],"management_company":null,"management_phone":null,"management_email":null,"created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","reply_email":"12walk10027rep@tenantnet.nyc"}
++ buildings {"id":"<new id>","name":"Walk Court","address":"12 Walk Court","borough":"manhattan","zip":"10027","block":null,"lot":null,"bin":null,"floors":2,"total_units":3,"year_built":null,"building_type":"rent_stabilized","amenities":[],"management_company":null,"management_phone":null,"management_email":null,"created_at":"2026-12-15T17:00:00.000Z","updated_at":"2026-12-15T17:00:00.000Z","reply_email":"12walk10027rep@tenantnet.nyc","public_slug":null}
 + sections {"id":"<new id>","name":"Building Bulletins","slug":"bulletins","description":"Announcements, water shutoffs, events","has_issue_tracking":false,"sort_order":3,"building_id":"<new id>","tenant_only":false,"mutual_aid":false}
 + sections {"id":"<new id>","name":"Community","slug":"community","description":"General discussion, selling, lending, recommendations","has_issue_tracking":false,"sort_order":4,"building_id":"<new id>","tenant_only":false,"mutual_aid":false}
 + sections {"id":"<new id>","name":"Landlord Issues","slug":"landlord-issues","description":"Document landlord disputes and complaints","has_issue_tracking":true,"sort_order":2,"building_id":"<new id>","tenant_only":false,"mutual_aid":false}

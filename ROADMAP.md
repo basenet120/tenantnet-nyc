@@ -386,6 +386,8 @@ has the rules, and how a later feature records its own admin actions.
 
 ### Public Building Pages
 
+**Status:** Shipped in December 2026 (phase B12), without figures from city agencies.
+
 **What:** Each building gets an opt-in public page (no login required)
 showing aggregate stats: "12 active issues, 3 resolved this month, last
 HPD inspection 2026-02-14." No personal posts visible. Useful for
@@ -393,12 +395,28 @@ prospective tenants researching a building, journalists tracking landlord
 patterns, and the building's own organizing efforts ("our building has 47
 open complaints — sign the petition").
 
+**As built:** Closed until the tenant rep opens it at `/admin/public-page`, which shows
+beforehand exactly what will be public. The page has the building's name and address, how
+many issues tenants have open and how many were marked fixed this month, and links to the
+city's records. Only issues posted to the whole building are counted, a number below 5 is
+not given, and nothing a tenant wrote, no unit and no name is on it. Opening and closing it
+is in the admin log, and closing takes effect at once. The last inspection date and the
+number of violations are not shown: that needs an importer for NYC Open Data, which is a
+decision in `BLOCKERS.md`. Search engines are asked not to list the pages.
+
 ### Building Comparison & Pattern Detection
+
+**Status:** Shipped in December 2026 (phase B12), as a list on the public page.
 
 **What:** When the same landlord owns multiple buildings on the platform,
 surface cross-building patterns: "This landlord's buildings average 15%
 more open HPD violations than the borough median." Powerful for
 journalists, regulators, and tenant organizers.
+
+**As built:** A public page lists the other buildings recorded with the same management
+company that have opened a page of their own, with the open issues of each and the number for
+every 10 apartments. There is no average, because a number that is held back could be worked
+out from one, and no comparison with a borough median.
 
 ---
 

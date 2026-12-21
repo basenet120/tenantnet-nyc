@@ -67,6 +67,14 @@ export function buildBreadcrumb(pathname: string, t: (key: any) => string): Segm
     return buildAdminBreadcrumb(pathname, t);
   }
 
+  // A building's public page: most of its visitors have no account, and no dashboard.
+  if (pathname.startsWith("/building/")) {
+    return [
+      { href: "/", label: "TENANTNET.NYC" },
+      { href: pathname, label: t("breadcrumb_public_page") },
+    ];
+  }
+
   // Tenant routes
   const crumbs: Segment[] = [
     { href: "/dashboard", label: t("nav_dashboard") },
@@ -156,6 +164,7 @@ function buildAdminBreadcrumb(pathname: string, t: (key: any) => string): Segmen
     "/admin/moderation": t("breadcrumb_moderation"),
     "/admin/onboard": t("breadcrumb_onboard"),
     "/admin/admins": t("breadcrumb_admins"),
+    "/admin/public-page": t("breadcrumb_public_page"),
   };
 
   if (ADMIN_ROUTES[pathname]) {

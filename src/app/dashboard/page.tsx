@@ -4,11 +4,12 @@ import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { MutualAidLinks, RESOURCES_PATH, SKILLS_PATH } from "@/components/mutual-aid-links";
 import { PostCard } from "@/components/post-card";
+import { PublicPageNotice } from "@/components/public-building";
 import { SectionNav } from "@/components/section-nav";
 import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { RentStabilizedNotice } from "@/components/rent-stabilized-notice";
 import { mutualAidReader } from "@/lib/mutual-aid";
-import { can, type RoleSide } from "@/lib/permissions";
+import { can, onTenantSide, type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
 import { postLevelsFor } from "@/lib/post-input";
 import { roleText } from "@/lib/role-wording";
@@ -61,7 +62,7 @@ export default async function DashboardPage() {
 
   const building = await prisma.building.findUnique({
     where: { id: buildingId },
-    select: { name: true, address: true, buildingType: true },
+    select: { name: true, address: true, buildingType: true, publicSlug: true },
   });
 
   const visiblePosts = postVisibilityWhere(session);
@@ -150,6 +151,9 @@ export default async function DashboardPage() {
       </header>
 
       <main className="container-narrow py-8 space-y-10">
+        {/* The tenants are told that anyone can read about their building. */}
+        {building?.publicSlug && (!isAdmin || onTenantSide(session)) && <PublicPageNotice slug={building.publicSlug} t={t} />}
+
         {/* Pinned Bulletins */}
         {pinnedBulletins.length > 0 && (
           <section>

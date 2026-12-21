@@ -98,6 +98,10 @@ model Building {
   managementPhone   String?      @map("management_phone")
   managementEmail   String?      @map("management_email")
   replyEmail        String?      @unique @map("reply_email")
+  // Where the building's public page is: /building/<publicSlug>. Null, as for every building
+  // until its tenant rep opens the page: there is none. It is read and set in
+  // src/lib/public-page.ts and nowhere else.
+  publicSlug        String?      @unique @map("public_slug")
   createdAt         DateTime     @default(now()) @map("created_at")
   updatedAt         DateTime     @updatedAt @map("updated_at")
 

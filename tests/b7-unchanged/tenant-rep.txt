@@ -18,6 +18,7 @@
 /audit-log
 /reports
 /vault
+/admin/public-page
 
 ## /
 sent to /dashboard
@@ -2023,6 +2024,7 @@ Building Admin
 <a href="/audit-log">Admin Log</a>
 <a href="/reports">Reports</a>
 <a href="/vault">Documents</a>
+<a href="/admin/public-page">Public page</a>
 Open Issues
 2
 Posts Today
@@ -2131,6 +2133,7 @@ Building Admin
 <a href="/audit-log">Admin Log</a>
 <a href="/reports">Reports</a>
 <a href="/vault">Documents</a>
+<a href="/admin/public-page">Public page</a>
 These emails go to the address you sign in with. They only ever cover posts you can open on the site, and carry a title and a link, never the text of a post.
 Forward new posts
 Get an email each time a post is created

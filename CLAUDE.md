@@ -112,6 +112,7 @@ code.
 | `vault-limits.ts` | `VAULT_LIMITS`, `VAULT_TYPES`, `VAULT_AUDIENCES`, `formatBytes()`: the vault's limits, read by the browser too |
 | `mutual-aid.ts` | `mutualAidReader()`: who reads the skills directory and the list of local resources; `currentSkillListings()`: which entries of the directory exist for anyone; `readSkillInput()`, `readResourceInput()`; `SKILL_RATE_LIMIT`, `KEEPER_RATE_LIMIT` |
 | `mutual-aid-limits.ts` | `SKILLS`, `isSkill()`, `MUTUAL_AID_LIMITS`, `PHONE_PATTERN`: no database, so the forms read it too |
+| `public-page.ts` | `readPublicPage()`: everything a visitor of a building's public page is told; `readPublicPageSettings()`, `setPublicPage()`: the admin page, opening and closing; `MIN_SHOWN` |
 | `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`, `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()` |
@@ -375,7 +376,7 @@ show.
 | `keep_vault` | every document of the building: reading, adding, deleting, choosing its audience | on the tenant side |
 | `audit_details` | the restricted details of the audit log | on the tenant side |
 | `mutual_aid` | the skills directory and the list of local resources: reading both, removing an entry, keeping the list | on the tenant side |
-| `public_page` | the building's public page: opening it, what it shows, closing it (phase B12) | on the tenant side |
+| `public_page` | the building's public page: seeing what it would show, opening it, closing it | on the tenant side |
 | `assign_roles` | giving admin accounts a role in the building, changing it, taking it away | on the tenant side |
 | `manage_buildings` | onboarding buildings, signup requests, entering any building | never: the system admin's alone |
 | `define_roles` | defining roles | never: the system admin's alone |
@@ -624,6 +625,7 @@ acted is stored (`actorId`) and shown to nobody. Times are shown in New York tim
 | `resource_added` | `POST /api/admin/resources` |
 | `resource_changed` | `PUT /api/admin/resources/[id]` |
 | `resource_removed` | `DELETE /api/admin/resources/[id]` |
+| `public_page_opened`, `public_page_closed` | `PUT /api/admin/public-page` |
 | `signup_status_changed` | `PATCH /api/admin/system/signups`, in no building |
 
 A new kind of entry about a post is not printed in the post's history until it is added
@@ -698,6 +700,35 @@ Rules:
   `.badge` are not in a cascade layer, so a Tailwind utility cannot restyle or hide them: a
   rule that goes with one of them names it (`:global(.btn).button`).
 - Notes and entries are shown as written; `POST /api/translate` does not know them.
+
+## Public pages
+
+`/building/[slug]` is read by anyone on the internet, the landlord and the landlord's lawyer
+included, without signing in. A building has one while `buildings.public_slug` is set: null,
+the default, is closed. An admin whose role holds `public_page` opens and closes it at
+`/admin/public-page`.
+
+- **Everything the page says is decided in `src/lib/public-page.ts`.** `readPublicPage(slug)`
+  returns an object of type `PublicPage`, and the page and its preview draw that object and
+  read nothing else. To put something on the page, add it there, and first ask what it tells
+  the landlord about one household or about how organized the building is. Never on it: a
+  post or its title, a unit's label, a name, who has registered, a report, a document, the
+  management company's name.
+- **What is counted goes through the post rule**, as an admin on the management side with no
+  permission: a post management cannot read moves no number.
+- **A number below `MIN_SHOWN` (5) is not shown, zero included**, and a building with fewer
+  apartments has no page. Give no total or average: a hidden number could be worked out from
+  it. An issue is counted from the day after it was posted, New York time.
+- **Closed is 404, whatever the reason.** Never opened, closed again and never there are
+  answered alike. Whether a page is open is asked of the database on every request; only the
+  numbers are kept, for a minute, in memory.
+- **Buildings are listed together** when their `management_company` is the same but for
+  letter case and spacing, and each has its own page open. A building whose page is closed is
+  not mentioned anywhere.
+- City records are links only, those the app generated, on `nyc.gov`. The page asks no
+  outside service for anything.
+- The page is `noindex` and its link preview names only the site: both would outlive closing.
+- Tests: `tests/b12-public-page.test.ts`, `tests/b12-cross-building.test.ts`.
 
 ## Sent reports
 
@@ -788,6 +819,7 @@ rather than the address. A refusal is a 429 with `Retry-After`.
 | `GET /api/vault/[id]` | 120 per hour | account |
 | `PUT /api/skills` | 30 per hour | unit |
 | `/api/admin/resources`, `/api/admin/resources/[id]`, `/api/admin/skills/[id]` | 60 per hour, counted together | admin |
+| `PUT /api/admin/public-page` (opening; closing is never refused) | 30 per hour | admin |
 | `/api/admin/invite-mgmt`, `POST /api/admin/members` | 10 per hour, counted together | admin |
 | `PATCH` and `DELETE /api/admin/members/[id]` | 60 per hour, counted together | admin |
 | `/api/building-signup` | 5 per hour; 3 confirmation emails per day | client address; inbox |

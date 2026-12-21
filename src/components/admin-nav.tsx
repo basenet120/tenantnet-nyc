@@ -24,6 +24,8 @@ const allNavItems = [
   { key: "building_vault" as const, href: "/vault", shows: isAdmin },
   // Who has which role in the building: for whoever gives roles there.
   { key: "building_roles" as const, href: "/admin/admins", shows: (access: Access) => can(access, "assign_roles") },
+  // What anyone on the internet may read about the building, and whether they may.
+  { key: "building_public_page" as const, href: "/admin/public-page", shows: (access: Access) => can(access, "public_page") },
 ];
 
 /** The links of a building's admin pages that an admin with this access can use. */

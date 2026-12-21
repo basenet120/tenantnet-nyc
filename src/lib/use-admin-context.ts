@@ -9,14 +9,14 @@ const adminAttribute = (name: string) => document.querySelector("[data-admin-acc
 
 // What a page shows until it has read the attribute: the links a tenant rep had before
 // roles could be given, as before. The server draws that for whoever asks for the page, so
-// the link to the page where roles are given is not among them: it is drawn once the page
-// has read that its reader gives roles. It is the navigation only: the routes behind every
-// link ask the session.
+// the links to the page where roles are given and to the one where the public page is opened
+// are not among them: each is drawn once the page has read that its reader may use it. It is
+// the navigation only: the routes behind every link ask the session.
 const tenantRep = builtInRole(TENANT_REP);
 export const ACCESS_UNTIL_READ: Access = {
   type: "admin",
   side: tenantRep.side,
-  permissions: tenantRep.permissions.filter((permission) => permission !== "assign_roles"),
+  permissions: tenantRep.permissions.filter((permission) => permission !== "assign_roles" && permission !== "public_page"),
 };
 
 /** What the layout wrote, read as an Access: anything else in it is not one. */
