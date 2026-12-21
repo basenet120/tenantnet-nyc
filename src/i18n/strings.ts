@@ -27,6 +27,7 @@ import adminB3 from "./admin/b3-reports.en.json";
 import adminB5 from "./admin/b5-visibility.en.json";
 import adminB7 from "./admin/b7-roles.en.json";
 import adminB8 from "./admin/b8-association.en.json";
+import adminB9 from "./admin/b9-board.en.json";
 import app from "./app.en.json";
 import appB10 from "./app/b10-vault.en.json";
 import appB11 from "./app/b11-mutual-aid.en.json";
@@ -38,6 +39,7 @@ import appB3 from "./app/b3-reports.en.json";
 import appB5 from "./app/b5-visibility.en.json";
 import appB7 from "./app/b7-roles.en.json";
 import appB8 from "./app/b8-association.en.json";
+import appB9 from "./app/b9-board.en.json";
 
 /** Sent to every visitor, signed in or not: nothing in it that only one role should read. */
 export const appStrings = {
@@ -47,6 +49,7 @@ export const appStrings = {
   ...appB5,
   ...appB7,
   ...appB8,
+  ...appB9,
   ...appB10,
   ...appB11,
   ...appB12,
@@ -62,6 +65,7 @@ export const adminStrings = {
   ...adminB5,
   ...adminB7,
   ...adminB8,
+  ...adminB9,
   ...adminB10,
   ...adminB11,
   ...adminB12,

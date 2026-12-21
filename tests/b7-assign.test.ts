@@ -53,7 +53,8 @@ async function scene() {
     // Gives roles, and holds little else.
     secretary: await createRole({ name: "Building Secretary", permissions: ["comment", "post", "assign_roles"] }),
     helper: await createRole({ name: "Helper", permissions: ["comment"] }),
-    chair: await createRole({ name: "Building Chair" }),
+    // Everything but "board", which only a system admin gives: tests/b9-board.test.ts.
+    chair: await createRole({ name: "Building Chair", permissions: permissionsFor("tenant").filter((permission) => permission !== "board") }),
     manager: await createRole({ name: "Property Manager", side: "management", permissions: ["comment"] }),
     observer: await createRole({ name: "Observer", side: "management", permissions: [] }),
   };
@@ -84,7 +85,7 @@ describe("GET /api/admin/members", () => {
     ]);
     // Everything a building has to give: the tenant rep holds all of it.
     expect(roles.map((offered: { ref: string }) => offered.ref)).toEqual(["tenant_rep", "mgmt_rep", s.roles.chair.id, s.roles.secretary.id, s.roles.helper.id, s.roles.observer.id, s.roles.manager.id]);
-    expect(roles[0]).toEqual({ ref: "tenant_rep", key: "tenant_rep", name: "", side: "tenant", permissions: permissionsFor("tenant") });
+    expect(roles[0]).toEqual({ ref: "tenant_rep", key: "tenant_rep", name: "", side: "tenant", permissions: permissionsFor("tenant").filter((permission) => permission !== "board") });
     // Nothing of the building next door, and no system admin.
     expect(JSON.stringify({ members, roles })).not.toMatch(/otherside|system@/i);
   });

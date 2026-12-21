@@ -8,6 +8,7 @@ import { PublicPageNotice } from "@/components/public-building";
 import { SectionNav } from "@/components/section-nav";
 import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { RentStabilizedNotice } from "@/components/rent-stabilized-notice";
+import { governanceOf } from "@/lib/governance";
 import { mutualAidReader } from "@/lib/mutual-aid";
 import { can, onTenantSide, type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
@@ -67,7 +68,7 @@ export default async function DashboardPage() {
 
   const visiblePosts = postVisibilityWhere(session);
 
-  const [myIssues, recentPosts, pinnedBulletins, sections, records] = await Promise.all([
+  const [myIssues, recentPosts, pinnedBulletins, sections, records, governance] = await Promise.all([
     isAdmin
       ? (Promise.resolve([]) as Promise<PostWithRelations[]>)
       : (prisma.post.findMany({
@@ -90,6 +91,8 @@ export default async function DashboardPage() {
     // Through the rule for sections: a management rep is not shown a tenant-only one.
     prisma.section.findMany({ where: { AND: [{ buildingId }, sectionVisibilityWhere(session)] }, orderBy: { sortOrder: "asc" } }),
     prisma.buildingRecord.findMany({ where: { buildingId }, orderBy: { createdAt: "asc" } }),
+    // Null when the building has neither an association nor a board, and for a management rep of an association.
+    governanceOf(session),
   ]);
 
   // What this visitor is offered: a link it could not use is not shown. A unit sends
@@ -135,6 +138,11 @@ export default async function DashboardPage() {
             {sendsReports && (
               <Link href="/reports" className="btn btn-outline btn-sm no-underline">
                 {t("dashboard_reports")}
+              </Link>
+            )}
+            {governance && (
+              <Link href="/governance" className="btn btn-outline btn-sm no-underline">
+                {t(`audit_value_mode_${governance.mode}`)}
               </Link>
             )}
             {/* One page for every role: a management rep reads there the documents shared with it. */}

@@ -18,6 +18,12 @@ forcing every building into the same shape.
 
 ### Tenant Association (TA) Mode
 
+**Status:** Shipped in December 2026 (phase B8). A system admin turns it on for a building.
+One vote for each registered unit; by default half of them are a quorum and a motion passes
+with more than half of the votes cast, and whoever keeps the association can change both.
+A vote is a roll call unless its motion is anonymous. For an election, the result is
+recorded. The management rep is not told that a building has an association.
+
 **What:** Optional governance layer for buildings with an organized TA.
 Adds officer roles (President, Vice President, Secretary, Treasurer),
 committee structures (Maintenance, Safety, Community Outreach, Legal),
@@ -37,6 +43,13 @@ clear way to participate.
 - Officer elections — handled in-platform, or just record the result?
 
 ### Co-op & Condo Board Mode
+
+**Status:** Shipped in December 2026 (phase B9), on the meetings and motions of the tenant
+association. The board types in what each unit's vote weighs (shares, or a percentage) and
+the building's figures. Closed sessions are for board members only. Property management
+reads open meetings and the results of motions voted at them, and writes nothing. Bylaws and
+board packages go in the document vault, within its size limit. Not included: imports from an
+offering plan or from accounting software, and bids from management.
 
 **What:** Formal board governance for buildings with co-op shareholders or
 condo unit owners. Adds: meeting scheduler with public agendas, motion
@@ -85,7 +98,7 @@ from a Bronx tenant association without forking the codebase.
 - Audit log requirements grow — who granted what permission to whom, when.
 
 **As built:** A role is a name, a side of the building (the tenant side, or the management
-side) and a set of permissions from a closed list of fourteen, each for one thing an admin
+side) and a set of permissions from a closed list (fourteen then), each for one thing an admin
 may do: comment, post, read the posts for the tenant rep, moderate, see tenants' names, see
 and rotate door codes, manage sections, handle reports, keep the vault, read every detail
 of the admin log, keep the mutual-aid pages, give roles. The three roles there were are

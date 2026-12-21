@@ -221,9 +221,13 @@ export async function readAuditLog(viewer: Session, page = 1): Promise<{ lines: 
   // the entries before that concern the household that had the unit then.
   const since = viewer.type === "unit" ? accountStart(viewer) : null;
 
+  // An entry about a board's closed session says that there was one. It is for whoever may
+  // read the session and is not among anyone else's lines, so that no gap or page shows it.
+  const kinds = can(viewer, "board") ? {} : { NOT: { kind: { startsWith: "closed_session_" } } };
+
   // actorId and subjectId are left in the table: no reader is given either.
   const rows = await prisma.auditLogEntry.findMany({
-    where: { buildingId },
+    where: { buildingId, ...kinds },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * AUDIT_PAGE_SIZE,
     take: AUDIT_PAGE_SIZE + 1,

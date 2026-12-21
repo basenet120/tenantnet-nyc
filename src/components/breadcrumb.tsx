@@ -100,6 +100,22 @@ export function buildBreadcrumb(pathname: string, t: (key: any) => string): Segm
     return crumbs;
   }
 
+  // A meeting, a motion and the other pages of an association or a board, under its page.
+  // Short names: three of them and the language picker have to fit a phone.
+  if (pathname.startsWith("/governance/")) {
+    const pages: Record<string, string> = {
+      meetings: t("gov_crumb_meeting"),
+      motions: t("gov_crumb_motion"),
+      offices: t("gov_crumb_offices"),
+      finances: t("gov_finances_title"),
+      weights: t("gov_weights_title"),
+    };
+    crumbs.push({ href: "/governance", label: t("gov_crumb") });
+    const label = pages[pathname.split("/")[2]];
+    if (label) crumbs.push({ href: pathname, label });
+    return crumbs;
+  }
+
   const TENANT_ROUTES: Record<string, string> = {
     "/settings": t("settings_title"),
     "/new-post": t("new_post_title"),
@@ -107,6 +123,7 @@ export function buildBreadcrumb(pathname: string, t: (key: any) => string): Segm
     "/reports": t("reports_title"),
     "/vault": t("vault_title"),
     "/audit-log": t("audit_title"),
+    "/governance": t("gov_crumb"),
     "/mutual-aid/skills": t("skills_title"),
     "/mutual-aid/resources": t("resources_title"),
   };

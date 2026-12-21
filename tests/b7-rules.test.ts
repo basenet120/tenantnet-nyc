@@ -11,6 +11,10 @@ import { POST as createBulletin } from "@/app/api/admin/bulletin/route";
 import { DELETE as deleteComment } from "@/app/api/admin/comments/[id]/route";
 import { POST as inviteMgmtRep } from "@/app/api/admin/invite-mgmt/route";
 import { GET as listMembers } from "@/app/api/admin/members/route";
+import { POST as addFigure } from "@/app/api/admin/governance/figures/route";
+import { POST as callMeeting } from "@/app/api/admin/governance/meetings/route";
+import { PUT as changeRules } from "@/app/api/admin/governance/rules/route";
+import { PUT as enterWeights } from "@/app/api/admin/governance/weights/route";
 import { PATCH as moderatePost } from "@/app/api/admin/posts/[id]/moderate/route";
 import { DELETE as deletePost, PATCH as updatePost } from "@/app/api/admin/posts/[id]/route";
 import { GET as adminPosts } from "@/app/api/admin/posts/route";
@@ -44,6 +48,7 @@ import { canSeeReports, reportVisibilityWhere } from "@/lib/reports";
 import { keptVaultWhere, vaultKeeper, vaultWhere } from "@/lib/vault";
 import { everyRow, rowsChanged } from "./helpers/database";
 import { createAdmin, createAdminWithRole, createBuilding, createComment as addComment, createPost, createRole, createSection, createUnit } from "./helpers/factories";
+import { setMode } from "./helpers/governance";
 import { createLocalResource, createSkillListing } from "./helpers/mutual-aid";
 import { NOT_FOUND, elementsNamed, pageText } from "./helpers/page";
 import { createReport } from "./helpers/reports";
@@ -98,6 +103,8 @@ async function scene() {
   const listing = await createSkillListing(unitA, { note: "I fix bikes" });
   await createLocalResource(building.id, { name: "Hardware store" });
   const tenantRep = await createAdmin("tenant_rep", building.id);
+  // A board's mode, in which the routes of an association are open as well.
+  await setMode(building.id, "coop");
   await prisma.auditLogEntry.createMany({
     data: [
       { buildingId: building.id, kind: "section_created", actorRole: "tenant_rep", actorId: tenantRep.id, details: { section: "Issues" } },
@@ -198,6 +205,9 @@ describe("what each permission opens, and nothing else", () => {
     ["manage_sections", {}, {}],
     ["audit_details", {}, {}],
     ["public_page", {}, {}],
+    // What it opens beyond this scene, drafts of motions and of minutes, is in b8-rules.test.ts.
+    ["association", {}, {}],
+    ["board", {}, {}],
     ["assign_roles", {}, {}],
   ] as const)("%s", async (permission, opens, answers) => {
     const s = await scene();
@@ -209,7 +219,7 @@ describe("what each permission opens, and nothing else", () => {
 
   it("the list above names every permission a role of a building can hold", () => {
     // A permission added later is added to the table above, with what it opens.
-    expect(OF_A_BUILDING).toHaveLength(13);
+    expect(OF_A_BUILDING).toHaveLength(15);
   });
 
   it("no admin is ever shown a post to chosen units, a draft or a unit's own document, whatever it holds", async () => {
@@ -384,6 +394,15 @@ const PROBES: Record<Exclude<Permission, "manage_buildings" | "define_roles" | "
   mutual_aid: [
     { route: "POST /api/admin/resources", request: () => addResource(json("/api/admin/resources", "POST", { name: "Bakery" })) },
     { route: "DELETE /api/admin/skills/[id]", request: (s) => removeSkillListing(json("/api/admin/skills/x", "DELETE"), withId(s.listing.id)) },
+  ],
+  association: [
+    { route: "POST /api/admin/governance/meetings", request: () => callMeeting(json("/api/admin/governance/meetings", "POST", { title: "Meeting", startsAt: "2027-01-12T19:00" })) },
+    { route: "PUT /api/admin/governance/rules", request: () => changeRules(json("/api/admin/governance/rules", "PUT", { quorumPercent: 60, majorityRule: "two_thirds" })) },
+  ],
+  board: [
+    { route: "POST /api/admin/governance/meetings, a closed session", request: () => callMeeting(json("/api/admin/governance/meetings", "POST", { title: "Session", startsAt: "2027-01-12T19:00", closed: true })) },
+    { route: "PUT /api/admin/governance/weights", request: (s) => enterWeights(json("/api/admin/governance/weights", "PUT", { weights: [{ unitId: s.unitA.id, weight: "250" }] })) },
+    { route: "POST /api/admin/governance/figures", request: () => addFigure(json("/api/admin/governance/figures", "POST", { kind: "income", year: 2027, name: "Maintenance", planned: "1000" })) },
   ],
   assign_roles: [
     { route: "GET /api/admin/members", request: () => listMembers() },

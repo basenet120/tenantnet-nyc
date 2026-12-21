@@ -113,6 +113,13 @@ code.
 | `mutual-aid.ts` | `mutualAidReader()`: who reads the skills directory and the list of local resources; `currentSkillListings()`: which entries of the directory exist for anyone; `readSkillInput()`, `readResourceInput()`; `SKILL_RATE_LIMIT`, `KEEPER_RATE_LIMIT` |
 | `mutual-aid-limits.ts` | `SKILLS`, `isSkill()`, `MUTUAL_AID_LIMITS`, `PHONE_PATTERN`: no database, so the forms read it too |
 | `public-page.ts` | `readPublicPage()`: everything a visitor of a building's public page is told; `readPublicPageSettings()`, `setPublicPage()`: the admin page, opening and closing; `MIN_SHOWN` |
+| `governance.ts` | the association and the boards: `meetingWhere()`, `motionWhere()`, `committeeWhere()`, `officeWhere()`, `figureWhere()`, `weighedUnitWhere()`: who reads what; `governanceOf()`: a building's mode, or null for whoever is not told; `governanceKeeper()`, `boardKeeper()`: who writes; `modeWhileWriting()`; `readInput()`, `GOVERNANCE_RATE_LIMIT` |
+| `governance-limits.ts` | modes, offices, choices, majorities, `GOVERNANCE_LIMITS`: imports nothing, so the forms read it too |
+| `votes.ts` | `outcomeOf()`, `hasQuorum()`, `isCarried()`: quorum and majority, in whole numbers only |
+| `motions.ts` | `openMotion()`, `castVote()`, `closeMotion()`, `listMotions()`, `readMotion()` |
+| `meetings.ts`, `committees.ts`, `weights.ts`, `figures.ts` | the rest of the association and the boards: input, lists and what a page shows |
+| `governance-page.ts` | `openGovernancePage()`: what every page under `/governance` starts with |
+| `new-york-time.ts` | a time typed as New York's, and a day without a time |
 | `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`, `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()` |
@@ -377,14 +384,17 @@ show.
 | `audit_details` | the restricted details of the audit log | on the tenant side |
 | `mutual_aid` | the skills directory and the list of local resources: reading both, removing an entry, keeping the list | on the tenant side |
 | `public_page` | the building's public page: seeing what it would show, opening it, closing it | on the tenant side |
+| `association` | calling meetings, publishing minutes, putting motions to a vote and closing them, the voting rules, offices and committees | on the tenant side |
+| `board` | calling and reading a board's closed sessions; what each unit's vote weighs; the building's figures | on the tenant side; no built-in role holds it |
 | `assign_roles` | giving admin accounts a role in the building, changing it, taking it away | on the tenant side |
 | `manage_buildings` | onboarding buildings, signup requests, entering any building | never: the system admin's alone |
 | `define_roles` | defining roles | never: the system admin's alone |
 
 **A role** is on one side and holds some of these.
 
-- Three are **built in**: `system_admin` (tenant side, all fifteen), `tenant_rep` (tenant
-  side, the thirteen a building has to give) and `mgmt_rep` (management side, `comment`).
+- Three are **built in**: `system_admin` (tenant side, all but `board`), `tenant_rep`
+  (tenant side, all a building has to give but `board`) and `mgmt_rep` (management side,
+  `comment`).
   They are in the code (`BUILT_IN_ROLES`, and `builtIn` in each permission's entry), not in
   a table, so nothing can change or remove them. Which account is a system admin is
   `admins.is_system_admin`; such an account has no role in any building and is given none.
@@ -458,6 +468,9 @@ is the membership's), and `POST /api/admin/invite-mgmt`, in `src/lib/role-assign
 
 - Nobody gives a role that holds more than their own, and nobody changes or takes away the
   role of an account that holds more than they do: `mayGive()` (403).
+- A role that holds `board` is given, changed and taken away by a system admin alone, who
+  does not hold it: `mayGive()` asks for `define_roles` there. A board member cannot make
+  another one.
 - Nobody changes or takes away their own role (403).
 - A building is never left with nobody who can give roles (409).
 - An account has one role in a building (409 for a second), and a system admin's account
@@ -627,6 +640,15 @@ acted is stored (`actorId`) and shown to nobody. Times are shown in New York tim
 | `resource_removed` | `DELETE /api/admin/resources/[id]` |
 | `public_page_opened`, `public_page_closed` | `PUT /api/admin/public-page` |
 | `signup_status_changed` | `PATCH /api/admin/system/signups`, in no building |
+| `governance_mode_changed` | `PUT /api/admin/system/buildings/[id]/mode`, in the building's log |
+| `voting_rules_changed` | `PUT /api/admin/governance/rules` |
+| `meeting_called`, `meeting_changed`, `meeting_removed`, `minutes_published`, `minutes_corrected` | `/api/admin/governance/meetings` and the routes under it |
+| `closed_session_called`, `closed_session_changed`, `closed_session_removed`, `closed_session_minutes_published`, `closed_session_minutes_corrected` | the same routes, for a closed session. Shown to holders of `board` only |
+| `motion_opened`, `motion_closed` | `POST /api/admin/governance/motions/[id]/open` and `/close` |
+| `office_recorded`, `office_vacated` | `PUT` and `DELETE /api/admin/governance/offices/[office]` |
+| `committee_added`, `committee_changed`, `committee_removed` | `/api/admin/governance/committees` and `/[id]` |
+| `weight_changed` | `PUT /api/admin/governance/weights`, one for each unit changed; the details are restricted |
+| `figure_added`, `figure_changed`, `figure_removed` | `/api/admin/governance/figures` and `/[id]` |
 
 A new kind of entry about a post is not printed in the post's history until it is added
 to `POST_HISTORY_KINDS` at the end of `src/lib/audit-log.ts`. Add it only if a paper that
@@ -637,7 +659,7 @@ own notification settings and password, what a unit does with its own account, a
 accounts the seed creates. Sending a report (the report is its own record) and a unit
 marking its own report (that is on the report's timeline). An upload to the vault, dropping
 an upload nobody was shown, and what a unit does with its own documents or with its own
-entry in the skills directory. The drafts a
+entry in the skills directory. A unit's vote, and a draft of a motion or of minutes. The drafts a
 rotation deletes: no admin is ever told that a unit has one. Signing out, or a session that
 expires, inside a building leaves no `building_left`. An account going from one building it
 has a role in to another (the building switcher): it is no visitor there, its role in the
@@ -730,6 +752,71 @@ the default, is closed. An admin whose role holds `public_page` opens and closes
 - The page is `noindex` and its link preview names only the site: both would outlive closing.
 - Tests: `tests/b12-public-page.test.ts`, `tests/b12-cross-building.test.ts`.
 
+## Associations and boards
+
+What a building's tenants, or its owners, decide together: `/governance` and the pages under
+it. A building has one mode (`building_governance.mode`): none, `association`, `coop` or
+`condo`. Only a system admin sets it (`PUT /api/admin/system/buildings/[id]/mode`).
+
+- **No mode, no feature:** every page answers 404, every route refuses, and nothing says that
+  there could be one. Going back to none hides everything and deletes nothing.
+- **An association never becomes a board, or a board an association,** once the building has
+  an open meeting or a motion of the other kind, drafts included (409): management reads some
+  of what a board does, and tenants wrote an association's minutes on the promise that it does
+  not. Each meeting and motion stores the mode it was made in, and the rules show only those of
+  the present one. Co-op and condo may change into each other.
+
+**Who reads what is in `src/lib/governance.ts`,** one function for each table, in the shape
+of `postVisibilityWhere()`: it includes the building and the mode, and asks the side before
+the permission. Combine it with `AND`. What a viewer may not see answers 404.
+
+| What | Units, and admins on the tenant side | Management side, in a board mode only |
+| --- | --- | --- |
+| an open meeting, its agenda and published minutes | yes | yes |
+| a closed session, and any sign of one | holders of `board` only | no |
+| a draft motion or draft minutes | holders of `association` only (`board`, in a closed session) | no |
+| a motion open for voting | yes | no |
+| a closed motion | yes | only one of an open meeting: the outcome and how many units voted what |
+| how each unit voted (roll call, once closed) | yes | no |
+| offices, committees, voting rules, figures | yes | no |
+| what each unit's vote weighs | holders of `board`; and on a roll call, everyone, for the units that have voted | no, not even as a total |
+
+In association mode the management side is told nothing at all, not the mode.
+
+**Votes.**
+
+- Opening a motion freezes its text, its rules and its voters: a row of `motion_seats` for
+  each registered unit, with its label, its weight and its account (`account_since`). The
+  result is worked out from those and from nothing current. A rotated door code leaves the
+  seat, and the household that comes next cannot vote in it.
+- Only a unit votes, once: unique on `motion_votes.seat_id`. A vote cannot be changed.
+  Voting and closing both lock the motion's row (`lockMotion()`), so no vote lands after the
+  count.
+- Everyone who voted counts for the quorum; yes and no are the votes cast; a tie fails; no
+  quorum is no decision. `votes.ts` works in whole numbers (`bigint`, weights times 10,000).
+  Never use a float there.
+- **Anonymous:** `motion_votes` keeps that a unit voted, with no choice and no time, and
+  `motion_tallies` keeps only sums; the tally is not shown to anyone before the motion is
+  closed. Never add to either anything that could join them, and never log a vote. A motion
+  whose units have unequal weights cannot be opened as anonymous (409): the sums would tell.
+- Closing is final. The database refuses to change an opened motion's text, a closed motion,
+  its seats, its votes, published minutes, and whether a meeting is a closed session
+  (triggers, only in the migration SQL). A correction to minutes is one more row, shown under
+  the original.
+
+**Closed sessions** are for holders of `board`, whom no built-in role is. Their audit log
+kinds start with `closed_session_`, and `readAuditLog()` leaves those lines out for anyone
+else. A new kind about one starts the same way. Never count one, name one in a refusal, or
+attach a motion to one. The page says that whoever runs the platform's database could still
+read them; do not promise more.
+
+**Offices and committee seats** name a unit and grant nothing. They belong to the household:
+stored with `ownerSince`, and read only through `householdsIn()`. An office's history is the
+audit log. **Weights** (`unit_weights`: whole shares for a co-op, a `Decimal` percentage for a
+condo) belong to the apartment and stay after a rotation. **Figures** are integer cents,
+typed in by the board. Text someone wrote is shown as written: `POST /api/translate` does not
+know it.
+
 ## Sent reports
 
 A report emailed from `/send-report` is kept in `reports`, in one step with the send: the
@@ -782,6 +869,8 @@ report may mark it, and an admin sends one with the same permission.
 - Lengths: `CONTENT_LIMITS` (title 200, post 10,000, comment 5,000) and `ACCOUNT_LIMITS`
   (name 100, phone 30, email 320), and `MUTUAL_AID_LIMITS` (a directory note 300; a
   resource's name 100, description 300, phone 30, address 200, website 500; 100 resources a
+  building), and `GOVERNANCE_LIMITS` (titles 200, an agenda or a motion 10,000, minutes
+  30,000, a committee's name 60, a figure's name 100; 30 committees and 500 figures a
   building). They are enforced in the routes, not in the schema.
 - Posts, comments and bulletins refuse text containing a NUL character with 400: Postgres
   cannot store it.
@@ -820,6 +909,8 @@ rather than the address. A refusal is a 429 with `Retry-After`.
 | `PUT /api/skills` | 30 per hour | unit |
 | `/api/admin/resources`, `/api/admin/resources/[id]`, `/api/admin/skills/[id]` | 60 per hour, counted together | admin |
 | `PUT /api/admin/public-page` (opening; closing is never refused) | 30 per hour | admin |
+| `/api/admin/governance/…` | 120 per hour, counted together | admin |
+| `/api/governance/motions/[id]/vote` | 60 per hour | unit |
 | `/api/admin/invite-mgmt`, `POST /api/admin/members` | 10 per hour, counted together | admin |
 | `PATCH` and `DELETE /api/admin/members/[id]` | 60 per hour, counted together | admin |
 | `/api/building-signup` | 5 per hour; 3 confirmation emails per day | client address; inbox |

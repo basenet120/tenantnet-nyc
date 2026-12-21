@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { EnterBuildingButton } from "@/components/enter-building-button";
+import { GovernanceModeForm } from "@/components/governance-mode-form";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can, roleStamp, viewerFor } from "@/lib/permissions";
@@ -39,7 +40,7 @@ export default async function BuildingDetailPage({
   // The building's admins: every account that has a role in it, the longest first.
   const admins = await membersOf(buildingId);
 
-  const [recentPosts, pendingSignups] = await Promise.all([
+  const [recentPosts, pendingSignups, governance] = await Promise.all([
     prisma.post.findMany({
       where: visiblePosts,
       take: 10,
@@ -47,6 +48,7 @@ export default async function BuildingDetailPage({
       include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } } },
     }),
     prisma.buildingSignup.count({ where: { status: "pending" } }),
+    prisma.buildingGovernance.findUnique({ where: { buildingId }, select: { mode: true } }),
   ]);
 
   const { t } = await getAdminStrings();
@@ -121,6 +123,12 @@ export default async function BuildingDetailPage({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* How the building governs itself */}
+      <div className="mt-8">
+        <h2 className="section-label">{t("gov_mode_heading")}</h2>
+        <GovernanceModeForm buildingId={building.id} mode={governance?.mode ?? "none"} />
       </div>
 
       {/* Admins */}

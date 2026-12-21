@@ -114,6 +114,12 @@ model Building {
   reportThreads ReportThread[]
   skillListings  SkillListing[]
   localResources LocalResource[]
+  governance     BuildingGovernance?
+  meetings       Meeting[]
+  motions        Motion[]
+  offices        OfficeHolder[]
+  committees     Committee[]
+  figures        FinancialFigure[]
 
   @@map("buildings")
 }
@@ -185,6 +191,9 @@ model Unit {
   reports  Report[]
   postsNamedIn PostRecipient[]
   skillListing SkillListing?
+  offices  OfficeHolder[]
+  committeeSeats CommitteeSeat[]
+  weight         UnitWeight?
 
   @@unique([buildingId, label])
   @@map("units")
@@ -635,6 +644,291 @@ model LocalResource {
 
   @@index([buildingId])
   @@map("local_resources")
+}
+
+// ─── Associations and boards ─────────────────────────────
+
+// How a building governs itself. A system admin chooses it. Who reads anything below is in
+// src/lib/governance.ts and nowhere else.
+enum GovernanceMode {
+  none
+  association
+  coop
+  condo
+}
+
+// What share of the votes cast (yes and no) a motion needs. The arithmetic is in
+// src/lib/votes.ts.
+enum MajorityRule {
+  more_than_half
+  two_thirds
+  three_quarters
+}
+
+enum MotionStatus {
+  draft
+  open
+  closed
+}
+
+enum MotionOutcome {
+  passed
+  failed
+  no_quorum
+}
+
+enum VoteChoice {
+  yes
+  no
+  abstain
+}
+
+enum Office {
+  president
+  vice_president
+  secretary
+  treasurer
+}
+
+// A building's mode and its voting rules. No row is the same as "none". It is a table of its
+// own, and not columns of buildings, so that nothing that reads a building hands its mode to
+// a management rep, who is not told that a tenant association exists.
+model BuildingGovernance {
+  id            String         @id @default(uuid())
+  buildingId    String         @unique @map("building_id")
+  mode          GovernanceMode @default(none)
+  // At least this share of the weight that may vote has to vote (10 to 100: CHECK
+  // "building_governance_quorum", only in the migration SQL).
+  quorumPercent Int            @default(50) @map("quorum_percent")
+  majorityRule  MajorityRule   @default(more_than_half) @map("majority_rule")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@map("building_governance")
+}
+
+// A meeting with its agenda. Once minutes are published the database refuses a change to it
+// (trigger "meetings_keep_what_was_published", only in the migration SQL).
+model Meeting {
+  id           String         @id @default(uuid())
+  buildingId   String         @map("building_id")
+  // The mode the building was in when the meeting was called. Never changes: what an
+  // association wrote is not opened to management by a later change of mode.
+  mode         GovernanceMode
+  // A closed session, for whoever holds "board" and nobody else. Chosen when it is called
+  // and never changed, either way (trigger "meetings_keep_what_was_published"); only a
+  // board has one (CHECK "meetings_closed_is_a_boards"); no motion belongs to one (trigger
+  // "motions_never_of_a_closed_session").
+  closed       Boolean        @default(false)
+  title        String
+  startsAt     DateTime       @map("starts_at")
+  place        String         @default("")
+  agenda       String         @default("")
+  // Minutes, or a correction, being written: for whoever keeps the meeting and nobody else.
+  minutesDraft String         @default("") @map("minutes_draft")
+  // As roleStamp() in src/lib/permissions.ts writes a role. Never an account.
+  calledByRole String         @map("called_by_role")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  building Building         @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  minutes  MeetingMinutes[]
+  motions  Motion[]
+
+  @@index([buildingId, startsAt])
+  @@map("meetings")
+}
+
+// Published minutes: the first row of a meeting, and each correction to them, a row after
+// it. Rows are only ever added (trigger "meeting_minutes_append_only").
+model MeetingMinutes {
+  id              String   @id @default(uuid())
+  meetingId       String   @map("meeting_id")
+  body            String
+  publishedByRole String   @map("published_by_role")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId, createdAt])
+  @@map("meeting_minutes")
+}
+
+// A motion: a draft, then open for voting, then closed. What it says, who may vote and the
+// rules it is decided by are fixed when it opens, and everything when it closes (trigger
+// "motions_keep_what_was_voted").
+model Motion {
+  id            String         @id @default(uuid())
+  buildingId    String         @map("building_id")
+  mode          GovernanceMode
+  meetingId     String?        @map("meeting_id")
+  title         String
+  body          String         @default("")
+  // False: a roll call, where the building sees how each unit voted. True: how a unit voted
+  // is stored nowhere.
+  anonymous     Boolean        @default(false)
+  status        MotionStatus   @default(draft)
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  // Set when it opens.
+  openedAt       DateTime?     @map("opened_at")
+  openedByRole   String?       @map("opened_by_role")
+  quorumPercent  Int?          @map("quorum_percent")
+  majorityRule   MajorityRule? @map("majority_rule")
+  eligibleUnits  Int?          @map("eligible_units")
+  eligibleWeight Decimal?      @map("eligible_weight") @db.Decimal(16, 4)
+
+  // Set when it closes. Empty until then: no running count is kept here.
+  closedAt      DateTime?      @map("closed_at")
+  closedByRole  String?        @map("closed_by_role")
+  outcome       MotionOutcome?
+  yesUnits      Int?           @map("yes_units")
+  noUnits       Int?           @map("no_units")
+  abstainUnits  Int?           @map("abstain_units")
+  yesWeight     Decimal?       @map("yes_weight") @db.Decimal(16, 4)
+  noWeight      Decimal?       @map("no_weight") @db.Decimal(16, 4)
+  abstainWeight Decimal?       @map("abstain_weight") @db.Decimal(16, 4)
+
+  building Building     @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  meeting  Meeting?     @relation(fields: [meetingId], references: [id], onDelete: NoAction)
+  seats    MotionSeat[]
+  tally    MotionTally?
+
+  @@index([buildingId, status])
+  @@map("motions")
+}
+
+// Who may vote on a motion, as it was when it opened: a unit, its account then and its
+// weight. The unit is a plain id and a label, so the record outlives the unit.
+model MotionSeat {
+  id           String   @id @default(uuid())
+  motionId     String   @map("motion_id")
+  unitId       String   @map("unit_id")
+  unitLabel    String   @map("unit_label")
+  // The unit's qr_token_created_at then. A household that registers after a rotated door
+  // code is another account, and this seat is not its own.
+  accountSince DateTime @map("account_since")
+  weight       Decimal  @db.Decimal(12, 4)
+
+  motion Motion      @relation(fields: [motionId], references: [id], onDelete: Cascade)
+  vote   MotionVote?
+
+  @@unique([motionId, unitId])
+  @@map("motion_seats")
+}
+
+// That a seat was voted, once: the unique seat is what makes a second vote impossible. The
+// choice is there for a roll call only; the database refuses one on an anonymous motion
+// (trigger "motion_votes_only_while_open"). No time is kept, on either.
+model MotionVote {
+  id     String      @id @default(uuid())
+  seatId String      @unique @map("seat_id")
+  choice VoteChoice?
+
+  seat MotionSeat @relation(fields: [seatId], references: [id], onDelete: Cascade)
+
+  @@map("motion_votes")
+}
+
+// The running count of an anonymous motion while it is open: one row, three numbers, and
+// nothing that says whose vote raised one. Only closing the motion reads it
+// (src/lib/motions.ts), and deletes it. It is never shown: a count watched after each vote
+// would say how each was cast.
+model MotionTally {
+  id       String @id @default(uuid())
+  motionId String @unique @map("motion_id")
+  yes      Int    @default(0)
+  no       Int    @default(0)
+  abstain  Int    @default(0)
+
+  motion Motion @relation(fields: [motionId], references: [id], onDelete: Cascade)
+
+  @@map("motion_tallies")
+}
+
+// The unit elected to an office, and when: the result of an election and nothing more. It
+// grants nothing. It is the household's (ownerSince, as on skill_listings), and never names
+// a person.
+model OfficeHolder {
+  id         String   @id @default(uuid())
+  buildingId String   @map("building_id")
+  office     Office
+  unitId     String   @map("unit_id")
+  ownerSince DateTime @map("owner_since")
+  electedOn  DateTime @map("elected_on") @db.Date
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unit     Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([buildingId, office])
+  @@map("office_holders")
+}
+
+model Committee {
+  id         String @id @default(uuid())
+  buildingId String @map("building_id")
+  name       String
+
+  building Building        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  seats    CommitteeSeat[]
+
+  @@unique([buildingId, name])
+  @@map("committees")
+}
+
+// A unit on a committee. The household's, as an office is.
+model CommitteeSeat {
+  id          String   @id @default(uuid())
+  committeeId String   @map("committee_id")
+  unitId      String   @map("unit_id")
+  ownerSince  DateTime @map("owner_since")
+
+  committee Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  unit      Unit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([committeeId, unitId])
+  @@map("committee_seats")
+}
+
+// What a unit's vote weighs in a co-op (its shares) or a condo (its percent of the common
+// interest). The two are never read for one another. It is the apartment's, whoever lives
+// there. A motion that is open keeps the weights it was opened with (MotionSeat).
+model UnitWeight {
+  id      String   @id @default(uuid())
+  unitId  String   @unique @map("unit_id")
+  // Whole shares, from 1 (CHECK "unit_weights_shares").
+  shares  Int?
+  // More than 0, at most 100 (CHECK "unit_weights_percent").
+  percent Decimal? @db.Decimal(7, 4)
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@map("unit_weights")
+}
+
+enum FigureKind {
+  income
+  expense
+  reserve
+  assessment
+}
+
+// One line of a board's figures for a year, typed in by whoever holds "board". Whole cents.
+model FinancialFigure {
+  id            String     @id @default(uuid())
+  buildingId    String     @map("building_id")
+  kind          FigureKind
+  year          Int
+  name          String
+  plannedCents  BigInt?    @map("planned_cents")
+  actualCents   BigInt?    @map("actual_cents")
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at")
+  // As roleStamp() in src/lib/permissions.ts writes a role. Never an account.
+  updatedByRole String     @map("updated_by_role")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@index([buildingId, year])
+  @@map("financial_figures")
 }
 
 model Translation {
