@@ -21,8 +21,8 @@ buildings side by side.
 - When a household leaves, the tenant rep replaces the unit's door code. The household
   that registers next starts with a clean account: it sees what the whole building sees,
   and nothing the last one kept to itself.
-- The interface, posts and comments are translated into Spanish, Chinese, Russian, Yiddish
-  and Arabic.
+- The interface, posts and comments are translated into Spanish, Chinese, Russian, Yiddish,
+  Arabic, French, Haitian Creole, Bengali and Korean.
 - Three kinds of admin: a tenant rep runs a building, a management rep reads the posts
   that are for the whole building, and a system admin sets up buildings.
 - What an admin does (deleting a post, changing a status, rotating a door code and so on)

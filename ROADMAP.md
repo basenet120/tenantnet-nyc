@@ -365,15 +365,20 @@ journalists, regulators, and tenant organizers.
 
 ## Theme: Internationalization & Accessibility
 
-Already partially shipped (5 languages, RTL support). Continued work:
+Already partially shipped (10 languages, RTL support). Continued work:
 
-- **More languages**: French (Haitian Creole community), Bengali (Bronx),
-  Korean (Queens). Add as building demographics warrant.
+- **More languages**: French, Haitian Creole, Bengali and Korean.
+  **Status:** Shipped in December 2026 (phase B13). A further language is one entry in
+  `src/lib/languages.ts`.
 - **Spoken-language audio recordings**: many older tenants prefer voice
   notes to typing. Allow voice-recorded post bodies that auto-transcribe
   to text.
 - **WCAG 2.2 AA compliance**: full audit and remediation. Many tenants
   have visual or cognitive disabilities and the platform should be
   usable by everyone.
-- **Print-friendly views**: tenants take printed records to court. Make
-  every post and report printable as a clean PDF with all metadata.
+- **Print-friendly views**: shipped in December 2026 (phase B2). Tenants
+  take printed records to court. Every post and every sent report has a
+  print view (`/post/[id]/print`, `/reports/[id]/print`) that the browser
+  prints or saves as a PDF: the building, the author's unit, the times in
+  New York time, the status and its recorded history, the photos and the
+  comments. For the tenant side only: a management rep has none.

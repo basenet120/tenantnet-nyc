@@ -688,6 +688,21 @@ label {
 [dir="rtl"] .border-l-amber { border-left: none; border-right-color: var(--color-amber); border-right-width: 3px; }
 [dir="rtl"] .border-l-sage { border-left: none; border-right-color: var(--color-sage); border-right-width: 3px; }
 
+/* ============================================
+   Scripts the site's fonts do not have
+   ============================================ */
+
+/* Bengali letters join along the top: letter-spacing pulls them apart. */
+html:lang(bn) * {
+  letter-spacing: normal;
+}
+
+/* Bengali and Korean are drawn in the reader's system font, where Archivo Black's
+   weight of 400 is regular text: ask for bold, so that a heading still looks like one. */
+html:is(:lang(bn), :lang(ko)) :is(h1, h2, h3, h4, h5, h6, .font-display, .btn, .section-label, .badge, .uppercase-label) {
+  font-weight: 700;
+}
+
 /* Our default theme IS the brutalist dark palette. The :root above maps
    shadcn tokens to our colors, so .dark is not needed — everything is
    already dark. If we ever want to add a light mode toggle later, we'd

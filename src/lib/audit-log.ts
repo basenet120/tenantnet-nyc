@@ -297,7 +297,8 @@ export function auditWording(line: AuditLine, strings: Strings): { actor: string
 
 /** A moment as someone in New York reads it, whatever time zone the server keeps. */
 export function newYorkTime(at: Date, lang: string): string {
-  return new Intl.DateTimeFormat(lang, {
+  // English when Node has no dates for the language (Haitian Creole), wherever the server runs.
+  return new Intl.DateTimeFormat([lang, "en"], {
     timeZone: "America/New_York",
     year: "numeric",
     month: "short",
@@ -306,4 +307,37 @@ export function newYorkTime(at: Date, lang: string): string {
     minute: "2-digit",
     timeZoneName: "short",
   }).format(at);
+}
+
+// ─── One post's history ──────────────────────────────────
+
+// What the print of a post lists as its recorded history. A kind added later is left out
+// until it is added here: it may record something the print must not say.
+const POST_HISTORY_KINDS: AuditKind[] = ["post_status_changed", "post_pinned", "post_unpinned", "comment_deleted"];
+
+/**
+ * What the admins did to one post, oldest first: the lines of its building's log that are
+ * about it. Null unless `viewer` may read that log (canReadAuditLog(), inside the building)
+ * and may open the post now, which is also who gets the print view of a post. Whoever may
+ * open the post is shown the details of its lines, as on the log's own page.
+ */
+export async function readPostHistory(viewer: Session, postId: string): Promise<AuditLine[] | null> {
+  // Prisma drops an undefined filter, which would turn this into "any post I may see".
+  if (!canReadAuditLog(viewer) || typeof postId !== "string" || !postId) return null;
+  const buildingId = sessionBuildingId(viewer);
+  if (!buildingId) return null;
+
+  const post = await prisma.post.findFirst({
+    where: { AND: [{ id: postId, buildingId }, postVisibilityWhere(viewer)] },
+    select: { id: true, title: true, titleEn: true },
+  });
+  if (!post) return null;
+
+  // actorId and subjectId are left in the table: no reader is given either.
+  const rows = await prisma.auditLogEntry.findMany({
+    where: { buildingId, postId, kind: { in: POST_HISTORY_KINDS } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, createdAt: true, kind: true, actorRole: true, details: true },
+  });
+  return rows.map((row) => ({ id: row.id, at: row.createdAt, kind: row.kind, actorRole: row.actorRole, details: storedDetails(row.details), post }));
 }

@@ -1,1 +1,41 @@
-{}
+{
+  "print_view": "Print view",
+  "print_button": "Print or save as PDF",
+  "print_hint": "This opens your browser's print window. To keep a file, choose “Save as PDF” there instead of a printer.",
+  "print_back_post": "Back to the post",
+  "print_back_report": "Back to the report",
+
+  "print_post_heading": "Record of a post",
+  "print_post_about": "A post on TENANTNET.NYC, the forum of this building's tenants, as it stood at the time of printing given at the end. Posts and comments are attributed to an apartment (a unit) or to a role, never to a person.",
+  "print_report_heading": "Record of a sent report",
+  "print_report_about": "A report emailed through TENANTNET.NYC, the forum of this building's tenants, as it stood at the time of printing given at the end. The message is the text that was sent: a sent report cannot be edited or deleted. The sender is an apartment (a unit) or a role, never a person.",
+
+  "print_section": "Section",
+  "print_author": "Posted by",
+  "print_created": "Posted",
+  "print_updated": "Last changed",
+  "print_language": "Written in",
+  "print_status": "Status",
+  "print_text": "Text, as written",
+  "print_message": "Message, as sent",
+  "print_english": "English version",
+  "print_english_note": "Translated by software when this was posted. The text as written is the original.",
+
+  "print_photos": "Photos",
+  "print_photo": "Photo {n} of {total}, added {time}",
+  "print_photos_missing": "Attached photos not shown here, because they are not kept in this site's photo store: {n}",
+
+  "print_history": "Recorded history",
+  "print_history_note": "What the admins of this building did to this post, taken from the building's admin log. The log was introduced after the site opened, and a change of status made before then was not recorded anywhere: for an older post this history may be incomplete.",
+  "print_history_posted": "Posted",
+
+  "print_comments": "Comments",
+  "print_comments_none": "No comments at the time of printing.",
+
+  "print_address_post": "This post on the site",
+  "print_address_report": "This report on the site",
+  "print_address_note": "It opens only for someone who is signed in and may see it.",
+  "print_printed": "Printed",
+  "print_printed_by": "Printed by",
+  "print_by_unit": "A tenant account of this building"
+}

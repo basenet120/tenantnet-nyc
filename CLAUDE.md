@@ -105,7 +105,7 @@ code.
 | `report-email.ts`, `report-wording.ts` | the two emails a report goes out as; `senderText()`, `roleText()`, `agentText()` for the pages |
 | `vault.ts` | `vaultWhere()`, `vaultKeeper()`, `keptVaultWhere()`, `vaultViewer()`: who sees and who keeps a document; `vaultToken()`, `reserveUpload()`, `removeDocuments()`, `clearAbandonedDocuments()` |
 | `vault-limits.ts` | `VAULT_LIMITS`, `VAULT_TYPES`, `VAULT_AUDIENCES`, `formatBytes()`: the vault's limits, read by the browser too |
-| `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `auditWording()`, `newYorkTime()` |
+| `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`, `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()` |
 | `password-reset.ts` | `createPasswordResetToken()`, `passwordResetLink()`, `sendPasswordResetLinks()`, `resetPassword()` |
@@ -114,7 +114,9 @@ code.
 | `after-response.ts` | `afterResponse()`: work done once the response is sent |
 | `rate-limit.ts` | `enforceRateLimit()` (per client address), `enforceRateLimitFor()` and `callerKey()` (per account) |
 | `uploads.ts` | `blobStoreHost()`, `uploadedImageUrl()`, `checkImageUrls()`: which image addresses are ours |
-| `i18n.ts` | `SUPPORTED_LANGS`, `isSupportedLang()`, `translateUiStrings()`, `translateCached()`, `getEnglishContent()` |
+| `languages.ts` | `SUPPORTED_LANGS`, `LANG_CODES`, `RTL_LANGS`, `isSupportedLang()`, `LANG_COOKIE`: the one list of languages; imports nothing |
+| `i18n.ts` | `translateUiStrings()`, `translateCached()`, `getEnglishContent()`; passes on the names of `languages.ts` |
+| `ui-translation.ts` | `KEEP_PLACEHOLDERS`, `readUiTranslation()`: what the app and the prewarm script share about a translated set of interface strings |
 | `get-lang.ts`, `get-app-strings.ts`, `get-admin-strings.ts` | the viewer's language and translated interface strings, server side |
 | `translation-cache.ts` | the `tn_t_` keys a browser tab keeps translations under, and clearing them at sign-out in every open tab |
 | `site-url.ts` | `getSiteUrl()` |
@@ -189,9 +191,9 @@ row ("A unit's account, and `since`").
 
 | Who | Belongs to | May |
 | --- | --- | --- |
-| unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; keep documents of its own in the vault and read the building's documents for tenants; read the building's audit log. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
-| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; invite a management rep; see tenant names; read, mark and thread every sent report of the building; keep the building's documents in the vault; read the building's audit log. It is never shown a draft, a post to named units or a unit's own document |
-| `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, or any of the audit log |
+| unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; print its posts and sent reports as records; keep documents of its own in the vault and read the building's documents for tenants; read the building's audit log. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
+| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; invite a management rep; see tenant names; read, mark and thread every sent report of the building; print posts and sent reports as records; keep the building's documents in the vault; read the building's audit log. It is never shown a draft, a post to named units or a unit's own document |
+| `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, open a print view, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, or any of the audit log |
 | `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, sees no sent report and has no vault |
 
 **A post has one of four levels** (`posts.visibility`), chosen by its author when it is
@@ -404,6 +406,10 @@ acted is stored (`actorId`) and shown to nobody. Times are shown in New York tim
 | `building_entered`, `building_left` | `POST /api/admin/system/switch-building`, in the log of the building entered or left |
 | `signup_status_changed` | `PATCH /api/admin/system/signups`, in no building |
 
+A new kind of entry about a post is not printed in the post's history until it is added
+to `POST_HISTORY_KINDS` at the end of `src/lib/audit-log.ts`. Add it only if a paper that
+leaves the building may say it.
+
 Not recorded: a bulletin (the post is its own record, under the admin's role), an admin's
 own notification settings and password, what a unit does with its own account, and the
 accounts the seed creates. Sending a report (the report is its own record) and a unit
@@ -520,6 +526,33 @@ anonymous input gets a limit.
 - Photos are shown with a plain `<img>`, not `next/image`, so they do not pass through the
   image optimizer. Each has a line-level eslint disable that says why.
 
+## Print views
+
+`/post/[id]/print` and `/reports/[id]/print` are records to take to a court or an agency:
+a light sheet (`PrintRecord`, `src/components/print-record.tsx`) that the browser prints or
+saves as a PDF. There is no PDF library.
+
+- **Who gets one.** A post: whoever may read the building's admin log from inside the
+  building and may open the post; `readPostHistory()` in `src/lib/audit-log.ts` asks both
+  and returns null otherwise (404). A draft has none: nothing was posted. A report:
+  whoever `readReport()` gives it to. A management rep gets neither, not even of a post it
+  can read. The post's own page shows the link to the same people and to nobody else.
+- **What is never on one:** a person's name (an admin is a role, a unit a label), who else
+  may see the post (its level, the units it names, a tenant-only section), a photo's
+  address, a report's thread, which unit printed it. What the person printing should be
+  told and the paper should not say goes in `PrintRecord`'s `screenNote`.
+- A record says what it lacks: photos it did not load, and that the history starts with
+  the admin log.
+- The text is printed as written, with the stored English version under it. Print pages
+  do not use `TranslatedText`.
+- **Styles** are in `src/components/print-record.css`, not `globals.css`. Next.js keeps a
+  stylesheet loaded after navigation, so every rule there is tied to `.print-record` or to
+  `:has(.print-record)`, and there is no `@page` rule. The app's navigation and footer are
+  hidden on paper from that file: nothing in the layout knows about printing.
+- A page test reads what a print page hands the sheet with
+  `elementsNamed(page, "PrintRecord")[0]`: `building`, `address`, `printed`, `printedBy`,
+  `screenNote`, and the sheet itself as `children`.
+
 ## Document vault
 
 Files tenants keep: leases, letters, photos. One row each in `vault_documents`; the file is
@@ -606,9 +639,16 @@ in a private Blob store (`VAULT_READ_WRITE_TOKEN`), never the photo store. The p
 
 ## Translation
 
-Six languages (`SUPPORTED_LANGS` in `src/lib/i18n.ts`): English, Spanish, Chinese,
-Russian, and right-to-left Yiddish and Arabic. The viewer's language is the `tn_lang`
-cookie (`getLang()`), set by `POST /api/set-language`.
+Ten languages: English, Spanish, Chinese, Russian, right-to-left Yiddish and Arabic,
+French, Haitian Creole, Bengali and Korean. The list is `SUPPORTED_LANGS` in
+`src/lib/languages.ts` and nowhere else: `tests/language.test.ts` fails when another file
+names a language or lists two codes. That file imports nothing, so a Client Component and
+the prewarm script can read it; server code may take the same names from `src/lib/i18n.ts`.
+A language is added there, at the end: `label` is the English name the translation model is
+told, `native` the name the picker shows. The viewer's language is the `tn_lang` cookie
+(`getLang()`), set by `POST /api/set-language`. Bengali and Korean are drawn in the
+reader's system font: the site's fonts do not have their letters, and `globals.css` asks
+for a bold weight on headings in those two languages.
 
 - **Interface strings** are three sets, in English: the app's, the admin pages' and the
   landing page's (`src/i18n/landing.en.json`). There are no files per language. A whole
@@ -636,6 +676,12 @@ cookie (`getLang()`), set by `POST /api/set-language`.
   `useI18n()` or `useAdminI18n()`. Do not hard-code interface text. The app's strings,
   `src/i18n/app/` included, are sent to every visitor, so put nothing in them that only
   one role should read.
+- **A `{name}` in a string** is a placeholder the code fills in. The prompt tells the model
+  to keep each one, and `readUiTranslation()` (`src/lib/ui-translation.ts`) checks the
+  reply: a string that lost, renamed, added or repeated one keeps its English text. Write
+  placeholders as `{word}` and nothing else in braces. The app and the prewarm script read
+  a reply with that one function, so the script stores what the app would. A stored
+  translation is served as it is, without being checked again.
 - **Posts and comments** are stored as written, with an English version in `titleEn` and
   `bodyEn` when the author's language is not English (`getEnglishContent()`, called when
   the post is created). Pages render them through `TranslatedText`, which asks

@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { getSession, signedOutPath } from "@/lib/auth";
+import { canReadAuditLog } from "@/lib/audit-log";
+import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { StatusBadge } from "@/components/status-badge";
 import { CommentForm } from "@/components/comment-form";
@@ -68,6 +69,9 @@ export default async function PostPage({
 
   // Only the unit that wrote a draft is shown it: postVisibilityWhere above has seen to that.
   const isDraft = post.visibility === "draft";
+  // Whoever has a print view (readPostHistory() in src/lib/audit-log.ts): the tenant side,
+  // from inside the building, once the post is posted. Anyone else would follow the link to a 404.
+  const hasPrintView = canReadAuditLog(session) && sessionBuildingId(session) !== null && !isDraft;
   const sharedWith = post.visibility === "units" ? post.recipients.map(({ unit }) => `${t("common_unit")} ${unit.label}`).join(", ") : "";
 
   const authorLabelText = post.admin
@@ -102,6 +106,11 @@ export default async function PostPage({
           <h1 className="font-display text-lg uppercase tracking-tight text-offwhite flex-1">
             {post.section.name}
           </h1>
+          {hasPrintView && (
+            <Link href={`/post/${post.id}/print`} className="btn btn-outline btn-sm no-underline">
+              {t("print_view")}
+            </Link>
+          )}
         </div>
       </header>
 
