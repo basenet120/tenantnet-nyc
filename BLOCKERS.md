@@ -263,6 +263,7 @@ check on a real deployment after the relevant phase is merged.
 | B2 | Printing from Firefox and Safari, and photos from the real photo store on a print. The PDFs that were read back came from Chromium, with photos served from local files. | Open a post that has photos, follow "Print view", and print or save as PDF from each browser you care about. Nothing of the site's navigation should be on the paper. |
 | B7 | The three emails a new role sends: an invitation with a temporary password to a new account, the management rep invitation, and "you have been given a role" to an account that already existed. Seen only as log lines and through the mocked client. | Give a new address a role on `/admin/admins`, and give an existing admin's address a role in a second building. Expect one email each, and for the second no password in it. |
 | B7 | An account in two buildings on the live site. | After the step above, sign in as that account: the switcher should list both buildings, and each building's weekly digest and forwarded posts should arrive by the settings of that building. |
+| B8, B9, B12 | A second reading by a stronger model. These phases were built and reviewed with Claude Opus 5.6; the earlier ones were built with Claude Fable. | Nothing for you to do: the lead reviews what was merged for them with Fable after December 25, 2026, and removes this row. Hold their deploy until then if you can. |
 
 ## 8. Decisions taken for you that change what people can do
 
