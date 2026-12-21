@@ -27,7 +27,7 @@
   "public_compare_this": "This page",
   "public_compare_open": "Open issues: {count}",
   "public_compare_rate": "For every 10 apartments: {rate}",
-  "public_about": "TENANTNET.NYC is a private forum for the tenants of a building. This page is opened by the building's tenant rep. It shows none of what tenants write, and does not say who posted.",
+  "public_about": "TENANTNET.NYC is a private forum for the tenants of a building. This page was opened by the tenants' side of the building, not by its management. It shows none of what tenants write, and does not say who posted.",
   "public_page_is_on": "This building has a public page. Anyone on the internet can read how many issues are open; no post, unit or name is on it.",
   "public_page_see": "See the page"
 }
