@@ -9,11 +9,20 @@ type Building = {
   name: string;
   address: string;
   borough: string;
+  /** The building the session is in now, where the list says so. */
+  current?: boolean;
 };
 
-export function BuildingSwitcher() {
+/**
+ * Takes the admin to another building. A system admin jumps to any building (the default
+ * `source`). With `own`, an account that has a role in several buildings goes from one of
+ * them to another: the list is its own buildings, and the one it is in is marked.
+ */
+export function BuildingSwitcher({ own = false }: { own?: boolean }) {
   const router = useRouter();
   const { t } = useAdminI18n();
+  const source = own ? "/api/admin/buildings" : "/api/admin/system/buildings-list";
+  const label = own ? t("switch_building") : t("system_building_switcher");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [buildings, setBuildings] = useState<Building[]>([]);
@@ -25,14 +34,14 @@ export function BuildingSwitcher() {
   // Load buildings on first open
   useEffect(() => {
     if (!open || loaded) return;
-    fetch("/api/admin/system/buildings-list")
+    fetch(source)
       .then((r) => (r.ok ? r.json() : []))
       .then((data: Building[]) => {
         setBuildings(Array.isArray(data) ? data : []);
         setLoaded(true);
       })
       .catch(() => setLoaded(true));
-  }, [open, loaded]);
+  }, [open, loaded, source]);
 
   // Focus search input when dropdown opens
   useEffect(() => {
@@ -69,6 +78,9 @@ export function BuildingSwitcher() {
       if (res.ok) {
         setOpen(false);
         router.push("/admin");
+        // The layouts were rendered for the building left behind: the footer and the
+        // navigation show what the role in that one could use. Render them again.
+        router.refresh();
       }
     } finally {
       setSwitching(false);
@@ -94,7 +106,7 @@ export function BuildingSwitcher() {
         <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
           <path fillRule="evenodd" d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a1 1 0 110 2H4a1 1 0 110-2V4zm3 1h2v2H7V5zm2 4H7v2h2V9zm2-4h2v2h-2V5zm2 4h-2v2h2V9z" clipRule="evenodd" />
         </svg>
-        <span>{switching ? t("system_switching") : t("system_building_switcher")}</span>
+        <span>{switching ? t("system_switching") : label}</span>
       </button>
 
       {open && (
@@ -108,7 +120,7 @@ export function BuildingSwitcher() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("system_building_switcher")}
+              placeholder={label}
               className="w-full px-2 py-1.5 text-sm bg-[var(--color-charcoal-light)] border border-[var(--color-border)] text-offwhite placeholder-[var(--color-text-secondary)] focus:outline-none focus:border-terracotta"
             />
           </div>
@@ -117,14 +129,15 @@ export function BuildingSwitcher() {
               <p className="text-xs text-[var(--color-text-secondary)] px-4 py-3 text-center">...</p>
             ) : filtered.length === 0 ? (
               <p className="text-xs text-[var(--color-text-secondary)] px-4 py-3 text-center">
-                {t("system_building_switcher_empty")}
+                {own ? t("switch_building_empty") : t("system_building_switcher_empty")}
               </p>
             ) : (
               filtered.map((b) => (
                 <button
                   key={b.id}
                   onClick={() => switchTo(b.id)}
-                  disabled={switching}
+                  disabled={switching || b.current}
+                  aria-current={b.current ? "true" : undefined}
                   className="w-full text-start px-4 py-2.5 text-sm transition-colors text-offwhite hover:bg-[var(--color-charcoal-light)] disabled:opacity-50 border-b border-[var(--color-border)] last:border-b-0"
                 >
                   <p className="font-semibold">{b.name}</p>

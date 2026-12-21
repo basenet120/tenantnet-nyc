@@ -1,5 +1,7 @@
 {
   "role_on_management_side": "{role} (management)",
+  "breadcrumb_roles": "Roles",
+  "breadcrumb_admins": "Admins",
   "audit_kind_role_added": "Gave an admin account that already existed a role in this building",
   "audit_detail_role_added": "Role: {role}",
   "audit_kind_role_changed": "Changed an admin account's role",

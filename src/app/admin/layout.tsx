@@ -31,6 +31,10 @@ export default async function AdminLayout({
     buildingName = building?.name ?? null;
   }
 
+  // In how many buildings the account has a role: with more than one, the navigation
+  // offers the way from one to another.
+  const buildings = await prisma.adminMembership.count({ where: { adminId: session.adminId, admin: { isSystemAdmin: false } } });
+
   const { strings, lang } = await getAdminStrings();
 
   return (
@@ -38,6 +42,7 @@ export default async function AdminLayout({
       <div
         data-admin-access={JSON.stringify(accessOf(session))}
         data-admin-building={buildingName ?? ""}
+        data-admin-buildings={buildings}
       >
         {children}
       </div>

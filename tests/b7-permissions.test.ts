@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { appStrings } from "@/i18n/strings";
 import {
@@ -257,5 +259,37 @@ describe("how a role is written into a record that outlives it", () => {
 
   it.each(["Secretary", "Building Secretary", "Comité de vivienda", "住户委员会", "Property manager (read-only)", "Co-chair"])("a defined role can be named %s", (name) => {
     expect(roleNameProblem(name)).toBeNull();
+  });
+});
+
+describe("the code outside this list", () => {
+  /** Every TypeScript file under `folder`, but for what Prisma generates. */
+  function sources(folder: string): string[] {
+    return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) return path === join("src", "generated") ? [] : sources(path);
+      return /\.tsx?$/.test(entry.name) ? [path] : [];
+    });
+  }
+
+  // Nothing decides by what a role is called: a rule asks for a permission, and the one
+  // file that says what the three built-in roles hold is the one that may name them.
+  it("never names one of the three built-in roles: it asks for a permission", () => {
+    const named = [...sources("src"), ...sources("prisma"), ...sources("scripts")]
+      .filter((path) => path !== join("src", "lib", "permissions.ts"))
+      .flatMap((path) =>
+        readFileSync(path, "utf8")
+          .split("\n")
+          .flatMap((line, index) => (/["'`](tenant_rep|mgmt_rep|system_admin)["'`]/.test(line) ? [`${path}:${index + 1}: ${line.trim()}`] : [])),
+      );
+
+    expect(named).toEqual([]);
+  });
+
+  it("words every value of the admin log under a code that no defined role can be named", () => {
+    const codes = Object.keys(appStrings).flatMap((key) => (key.startsWith("audit_value_") ? [key.slice("audit_value_".length)] : []));
+
+    expect(codes.length).toBeGreaterThan(20);
+    for (const code of codes) expect(roleNameProblem(code), code).toBeTruthy();
   });
 });

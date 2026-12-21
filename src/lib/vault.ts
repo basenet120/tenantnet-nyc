@@ -57,7 +57,8 @@ const NO_DOCUMENTS: Prisma.VaultDocumentWhereInput = { id: { in: [] } };
  * Nobody sees an upload the server has not confirmed, or a deleted document.
  */
 export function vaultWhere(viewer: VaultViewer): Prisma.VaultDocumentWhereInput {
-  if (!viewer.buildingId) return NO_DOCUMENTS;
+  // There is no vault of every building: a viewer that names no building is shown nothing.
+  if (typeof viewer.buildingId !== "string" || !viewer.buildingId) return NO_DOCUMENTS;
   const stored = { buildingId: viewer.buildingId, storedAt: { not: null }, removedAt: null };
   if (viewer.type === "unit") {
     const forAllTenants = { unitId: null, audience: { in: ["tenants", "everyone"] } } satisfies Prisma.VaultDocumentWhereInput;
@@ -88,7 +89,7 @@ export function vaultKeeper(viewer: VaultViewer): "unit" | "building" | null {
  */
 export function keptVaultWhere(viewer: VaultViewer): Prisma.VaultDocumentWhereInput {
   const keeper = vaultKeeper(viewer);
-  if (!keeper || !viewer.buildingId) return NO_DOCUMENTS;
+  if (!keeper || typeof viewer.buildingId !== "string" || !viewer.buildingId) return NO_DOCUMENTS;
   if (viewer.type === "unit") {
     const since = accountStart(viewer);
     return since ? { buildingId: viewer.buildingId, unitId: viewer.unitId, ownerSince: since, removedAt: null } : NO_DOCUMENTS;

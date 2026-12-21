@@ -49,7 +49,7 @@ async function leavesNobody(tx: Db, buildingId: string, membershipId: string, ne
 /** How the audit log and an email name the role a choice stands for. */
 const stampOf = (choice: RoleChoice) => roleStamp(choice.role);
 
-export type Given = { given: "invited"; temporaryPassword: string } | { given: "added" } | { refused: "member" | "system_admin" };
+export type Given = { given: "invited"; temporaryPassword: string } | { given: "added" } | { refused: "member" | "system" };
 
 /**
  * Gives the account with the address `email` a role in `buildingId`. An address with no
@@ -84,7 +84,7 @@ export async function giveRole(session: AdminSession, buildingId: string, to: { 
         await record({ kind: "role_granted", buildingId, subjectId: invited.id, details });
         return { given: "invited", temporaryPassword };
       }
-      if (account.isSystemAdmin) return { refused: "system_admin" };
+      if (account.isSystemAdmin) return { refused: "system" };
       if (account.memberships.length > 0) return { refused: "member" };
 
       await tx.adminMembership.create({ data: { adminId: account.id, ...held } });

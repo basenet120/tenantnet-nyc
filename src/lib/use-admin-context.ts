@@ -24,11 +24,15 @@ function readAccess(written: string | null): Access {
   }
 }
 
-/** Who is looking at a building's admin page, for its navigation: the side and permissions of their role, and the building's name. */
+/**
+ * Who is looking at a building's admin page, for its navigation: the side and permissions
+ * of their role, the building's name, and how many buildings the account has a role in.
+ */
 export function useAdminContext() {
   const written = useBrowserValue(() => adminAttribute("data-admin-access"), null);
   const buildingName = useBrowserValue(() => adminAttribute("data-admin-building"), null);
+  const buildings = useBrowserValue(() => Number(adminAttribute("data-admin-buildings")) || 0, 0);
   const access = useMemo(() => readAccess(written), [written]);
 
-  return { access, buildingName: buildingName || undefined };
+  return { access, buildingName: buildingName || undefined, buildings };
 }

@@ -8,6 +8,8 @@ const navItems = [
   { key: "system_dashboard" as const, href: "/admin/system" },
   { key: "system_buildings" as const, href: "/admin/system/buildings" },
   { key: "system_signups" as const, href: "/admin/system/signups" },
+  // Where roles are defined.
+  { key: "system_roles" as const, href: "/admin/system/roles" },
   { key: "system_log" as const, href: "/audit-log" },
 ];
 

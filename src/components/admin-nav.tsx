@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { can, onTenantSide, type Access } from "@/lib/permissions";
+import { useAdminContext } from "@/lib/use-admin-context";
+import { BuildingSwitcher } from "./building-switcher";
 import { ExitBuildingButton } from "./exit-building-button";
 import { useAdminI18n } from "./admin-i18n-provider";
 
@@ -20,6 +22,8 @@ const allNavItems = [
   { key: "building_reports" as const, href: "/reports", shows: (access: Access) => can(access, "reports") },
   // One page for every role: a management rep reads there the documents shared with it.
   { key: "building_vault" as const, href: "/vault", shows: isAdmin },
+  // Who has which role in the building: for whoever gives roles there.
+  { key: "building_roles" as const, href: "/admin/admins", shows: (access: Access) => can(access, "assign_roles") },
 ];
 
 /** The links of a building's admin pages that an admin with this access can use. */
@@ -40,6 +44,10 @@ export default function AdminNav({
   const navItems = adminNavItems(access);
   const isSystemAdmin = can(access, "manage_buildings");
   const isSystemAdminInBuilding = isSystemAdmin && buildingName;
+  // An account with a role in several buildings goes from one to another here. Known once
+  // the page is in the browser: the server draws the row without it.
+  const { buildings } = useAdminContext();
+  const hasOtherBuildings = !isSystemAdmin && buildings > 1;
 
   return (
     <div>
@@ -51,6 +59,12 @@ export default function AdminNav({
             <strong className="text-offwhite">{buildingName}</strong>
           </p>
           <ExitBuildingButton />
+        </div>
+      )}
+      {/* Above the row, not in it: the row scrolls, and would cut the list of buildings off. */}
+      {hasOtherBuildings && (
+        <div className="flex justify-end mb-3">
+          <BuildingSwitcher own />
         </div>
       )}
       {/* Where the links do not fit in one row, on a phone, the row scrolls sideways. Left to
