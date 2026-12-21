@@ -26,7 +26,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { canViewPost, postVisibilityWhere, type PostViewer } from "@/lib/post-filters";
 import { listReports, readReport, reportVisibilityWhere, type ReportViewer } from "@/lib/reports";
-import { vaultViewer, vaultWhere } from "@/lib/vault";
+import { keptVaultWhere, vaultViewer, vaultWhere } from "@/lib/vault";
 import { cheapPasswordHashing } from "./helpers/accounts";
 import { acceptAuditEntries, auditEntries, refuseAuditEntries } from "./helpers/audit-log";
 import { everyRow, rowsChanged } from "./helpers/database";
@@ -452,7 +452,9 @@ describe("a unit as a viewer, built by hand", () => {
     for (const viewer of [without, notADate, text]) {
       expect(await titlesFor(viewer)).toEqual(["building"]);
       expect(await prisma.report.count({ where: reportVisibilityWhere(viewer as ReportViewer) })).toBe(0);
-      expect(await prisma.vaultDocument.findMany({ where: vaultWhere(viewer as Parameters<typeof vaultWhere>[0]), select: { title: true } })).toEqual([{ title: MINUTES }]);
+      const forTheVault = viewer as Parameters<typeof vaultWhere>[0];
+      expect(await prisma.vaultDocument.findMany({ where: vaultWhere(forTheVault), select: { title: true } })).toEqual([{ title: MINUTES }]);
+      expect(await prisma.vaultDocument.count({ where: keptVaultWhere(forTheVault) })).toBe(0);
     }
   });
 
@@ -751,6 +753,8 @@ describe("POST /api/admin/units/[id]/rotate", () => {
     await prisma.image.create({ data: { postId: h.posts.draft.id, url: "https://store.example.test/uploads/draft.jpg" } });
     // A draft that was addressed, then saved again as a draft.
     await prisma.postRecipient.create({ data: { postId: h.posts.draft.id, unitId: h.friend.id } });
+    // Another unit's draft: none of this rotation's business.
+    await createPost(h.section, { unitId: h.friend.id, title: "A draft of unit 2B", visibility: "draft" });
     const translated = (sourceType: string, sourceId: string) =>
       prisma.translation.create({ data: { lang: "es", sourceType, sourceId, sourceHash: `${sourceType}-${sourceId}`, content: "En español" } });
     const translations = {
@@ -851,45 +855,86 @@ describe("POST /api/admin/units/[id]/rotate", () => {
     });
   });
 
-  it("begins the next account after everything the last one left, whatever the clocks say", async () => {
-    // Every row is dated in the same millisecond, the rotation included: on dates alone,
-    // nothing would tell the last household's posts from the next one's.
+  const NOON = new Date("2026-12-01T12:00:00.000Z");
+
+  it("begins the next account after everything the last one left, even what is dated in the very millisecond of the rotation", async () => {
+    // The clock stands still: every row is dated in the same millisecond, the rotation
+    // included. On dates alone nothing would tell the last household's posts from the next one's.
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-01T12:00:00.000Z"));
+    vi.setSystemTime(NOON);
     const h = await household();
-    // And one of each kind dated later still, as a server whose clock runs ahead would date it.
-    const ahead = new Date("2026-12-01T12:00:05.000Z");
-    const late = {
-      own: await createPost(h.section, { unitId: h.unit.id, title: "Dated ahead: for the rep", visibility: "admin_only", createdAt: ahead }),
-      shared: await createPost(h.section, { unitId: h.friend.id, title: "Dated ahead: shared", visibility: "units", recipients: { create: [{ unitId: h.unit.id }] }, createdAt: ahead }),
-      report: await createReport(h.building.id, { unitId: h.unit.id, subject: "Dated ahead: a report", createdAt: ahead }),
-      entry: await prisma.auditLogEntry.create({
-        data: { buildingId: h.building.id, kind: "post_pinned", actorRole: "tenant_rep", actorId: h.tenantRep.id, unitId: h.unit.id, restricted: true, details: { author: { unit: "3A" } }, createdAt: ahead },
-      }),
-    };
 
     await rotateDoorCode(h);
 
     const { qrTokenCreatedAt: since } = await prisma.unit.findUniqueOrThrow({ where: { id: h.unit.id } });
-    expect(since.getTime()).toBeGreaterThan(ahead.getTime());
+    expect(since.getTime()).toBeGreaterThan(NOON.getTime());
     // The new household arrives a minute later.
-    vi.setSystemTime(new Date("2026-12-01T12:01:00.000Z"));
+    vi.setSystemTime(new Date(NOON.getTime() + 60_000));
     await moveIn(h.unit, "next_3a");
-
     const session = (await getSession())!;
     expect(titlesIn(pageText(await DashboardPage()))).toEqual(["building"]);
-    for (const id of [h.posts.admin_only.id, h.posts.units.id, h.posts.shared.id, late.own.id, late.shared.id]) {
-      expect(await canViewPost(session, id)).toBe(false);
+    for (const thing of ["admin_only", "units", "draft", "shared"] as const) {
+      expect([thing, await canViewPost(session, h.posts[thing].id)]).toEqual([thing, false]);
     }
     expect(await listReports(session)).toEqual([]);
-    const log = await readAuditLog(session);
-    expect(log!.lines.filter((line) => line.details !== null)).toEqual([]);
-    expect(log!.lines.some((line) => line.id === late.entry.id)).toBe(true);
+    expect((await readAuditLog(session))!.lines.filter((line) => line.details !== null)).toEqual([]);
+  });
+
+  // One of each kind of row that is a unit's account's, dated five seconds after the
+  // rotation: what a server whose clock runs ahead would have written just before it.
+  const AHEAD = new Date(NOON.getTime() + 5000);
+  type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
+  const DATED_AHEAD: [string, (h: World) => Promise<(session: Session) => Promise<void>>][] = [
+    [
+      "a post of its own for the tenant rep",
+      async (h) => {
+        const post = await createPost(h.section, { unitId: h.unit.id, title: "Dated ahead", visibility: "admin_only", createdAt: AHEAD });
+        return async (session) => expect(await canViewPost(session, post.id)).toBe(false);
+      },
+    ],
+    [
+      "a post another unit shared with it",
+      async (h) => {
+        const post = await createPost(h.section, { unitId: h.friend.id, title: "Dated ahead", visibility: "units", recipients: { create: [{ unitId: h.unit.id }] }, createdAt: AHEAD });
+        return async (session) => expect(await canViewPost(session, post.id)).toBe(false);
+      },
+    ],
+    [
+      "a report it sent",
+      async (h) => {
+        const report = await createReport(h.building.id, { unitId: h.unit.id, subject: "Dated ahead", createdAt: AHEAD });
+        return async (session) => expect(await readReport(session, report.id)).toBeNull();
+      },
+    ],
+    [
+      "an entry about it in the admin log",
+      async (h) => {
+        const entry = await prisma.auditLogEntry.create({
+          data: { buildingId: h.building.id, kind: "post_pinned", actorRole: "tenant_rep", actorId: h.tenantRep.id, unitId: h.unit.id, restricted: true, details: { author: { unit: "3A" } }, createdAt: AHEAD },
+        });
+        return async (session) => expect((await readAuditLog(session))!.lines.find((line) => line.id === entry.id)).toMatchObject({ details: null });
+      },
+    ],
+  ];
+
+  it.each(DATED_AHEAD)("begins the next account after %s, whatever date a server's clock gave it", async (_what, leave) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOON);
+    const h = await household();
+    const expectItHidden = await leave(h);
+
+    await rotateDoorCode(h);
+
+    const { qrTokenCreatedAt: since } = await prisma.unit.findUniqueOrThrow({ where: { id: h.unit.id } });
+    expect(since.getTime()).toBeGreaterThan(AHEAD.getTime());
+    vi.setSystemTime(new Date(NOON.getTime() + 60_000));
+    await moveIn(h.unit, "next_3a");
+    await expectItHidden((await getSession())!);
   });
 
   it("gives the unit a later door code date every time, even twice in one millisecond", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-01T12:00:00.000Z"));
+    vi.setSystemTime(NOON);
     const building = await createBuilding();
     const unit = await createUnit(building.id);
     await signInAsAdmin(await createAdmin("tenant_rep", building.id));
