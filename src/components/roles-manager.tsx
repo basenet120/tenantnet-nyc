@@ -104,15 +104,18 @@ export function RolesManager({ builtIn, roles, mayHold }: { builtIn: BuiltInItem
       <legend className="uppercase-label text-[var(--color-text-secondary)]">{t("roles_permissions")}</legend>
       <div className="mt-2 space-y-2">
         {mayHold[which].map((permission) => (
-          <label key={permission} htmlFor={`${prefix}-${permission}`} className="flex items-start gap-2 text-sm text-offwhite cursor-pointer">
-            <input
-              id={`${prefix}-${permission}`}
-              type="checkbox"
-              checked={list.includes(permission)}
-              onChange={(event) => set(toggled(list, permission, event.target.checked))}
-              className="mt-1 accent-[var(--color-terracotta)]"
-            />
-            <span className="first-letter:uppercase">{tApp(`audit_value_permission_${permission}`)}</span>
+          <label key={permission} htmlFor={`${prefix}-${permission}`} className="cursor-pointer">
+            {/* The site's stylesheet lays every label out as a block, so the row is a span. */}
+            <span className="flex items-start gap-3">
+              <input
+                id={`${prefix}-${permission}`}
+                type="checkbox"
+                checked={list.includes(permission)}
+                onChange={(event) => set(toggled(list, permission, event.target.checked))}
+                className="mt-1 shrink-0 accent-[var(--color-terracotta)]"
+              />
+              <span className="block text-sm text-offwhite first-letter:uppercase">{tApp(`audit_value_permission_${permission}`)}</span>
+            </span>
           </label>
         ))}
       </div>
@@ -214,20 +217,22 @@ export function RolesManager({ builtIn, roles, mayHold }: { builtIn: BuiltInItem
             <legend className="uppercase-label text-[var(--color-text-secondary)]">{t("roles_side")}</legend>
             <div className="mt-2 flex flex-wrap gap-4">
               {SIDES.map((which) => (
-                <label key={which} htmlFor={`role-side-${which}`} className="flex items-center gap-2 text-sm text-offwhite cursor-pointer">
-                  <input
-                    id={`role-side-${which}`}
-                    type="radio"
-                    name="role-side"
-                    checked={side === which}
-                    onChange={() => {
-                      setSide(which);
-                      // What the other side may not hold is dropped from the form with the side.
-                      setHeld(held.filter((permission) => mayHold[which].includes(permission)));
-                    }}
-                    className="accent-[var(--color-terracotta)]"
-                  />
-                  {sideName(which)}
+                <label key={which} htmlFor={`role-side-${which}`} className="cursor-pointer">
+                  <span className="flex items-center gap-2 text-sm text-offwhite">
+                    <input
+                      id={`role-side-${which}`}
+                      type="radio"
+                      name="role-side"
+                      checked={side === which}
+                      onChange={() => {
+                        setSide(which);
+                        // What the other side may not hold is dropped from the form with the side.
+                        setHeld(held.filter((permission) => mayHold[which].includes(permission)));
+                      }}
+                      className="accent-[var(--color-terracotta)]"
+                    />
+                    {sideName(which)}
+                  </span>
                 </label>
               ))}
             </div>

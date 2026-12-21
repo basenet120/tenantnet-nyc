@@ -109,6 +109,15 @@ export default async function AdminDashboardPage() {
 
       {/* For whoever gives roles in this building: a management rep is the one who gets invited. */}
       {can(session, "assign_roles") && <InviteMgmtForm />}
+      {/* The page for every other role, and for changing one or taking it away. The row of
+          links above holds it too, at its far end, where a narrow window has to scroll to it. */}
+      {can(session, "assign_roles") && (
+        <p className="mt-4">
+          <Link href="/admin/admins" className="btn btn-outline btn-sm no-underline">
+            {t("admins_title")}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

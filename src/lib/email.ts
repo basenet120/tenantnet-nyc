@@ -339,16 +339,16 @@ export async function sendRoleAddedEmail(
 ) {
   return deliver("role added", [{
     to,
-    subject: `You have a role in another building on TENANTNET.NYC — ${buildingName}`,
+    subject: `You have been given a role on TENANTNET.NYC — ${buildingName}`,
     html: wrapHtml(`
         <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
-          A New Building
+          A New Role
         </h2>
         <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
           Your admin account now has the role <strong>${esc(roleName)}</strong> for <strong>${esc(buildingName)}</strong> on TENANTNET.NYC.
         </p>
         <p style="margin:0 0 16px;font-size:14px;color:#a8a29e;">
-          Sign in with the address and the password you already use. The building switcher on the admin pages takes you from one of your buildings to another.
+          Sign in with the address and the password you already use. If you have a role in more than one building, the building switcher on the admin pages takes you from one to another.
         </p>
         <a href="${esc(`${getSiteUrl()}/admin/login`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
           Sign In
