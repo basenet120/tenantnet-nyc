@@ -17,7 +17,8 @@ export function GovernanceFrame({ title, building, back, dir, children }: { titl
             </svg>
           </Link>
           <div className="flex-1 min-w-0">
-            <h1 className="font-display text-2xl uppercase tracking-tight text-offwhite break-words" dir="auto">
+            {/* The site's h1 is 40px whatever class it has, unless told so: on a phone "association" would break in two. */}
+            <h1 className="font-display text-2xl! sm:text-[2.5rem]! uppercase tracking-tight text-offwhite break-words" dir="auto">
               {title}
             </h1>
             <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building}</p>

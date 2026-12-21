@@ -48,6 +48,7 @@
   "gov_weights_voting": "Of units that could vote now, because they are registered: {weight}",
   "gov_weights_quorum_note": "The quorum of a motion is a share of the second number, as it is when the motion is opened.",
   "gov_weights_missing": "No weight is entered for: {units}. They cannot vote.",
+  "gov_weights_title": "Weights",
   "gov_weights_title_coop": "Shares",
   "gov_weights_title_condo": "Common interest",
   "gov_weights_intro_coop": "The shares of each unit, as whole numbers. Only members of the board see this list. A motion that is open keeps the shares it was opened with.",

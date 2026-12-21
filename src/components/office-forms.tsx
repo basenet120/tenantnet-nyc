@@ -102,14 +102,17 @@ export function CommitteeForm({ committee, units }: { committee?: { id: string; 
         <legend className="uppercase-label mb-2 text-[var(--color-text-secondary)]">{t("gov_committee_units_label")}</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-3">
           {units.map((unit) => (
-            <label key={unit.id} className="mb-0 flex cursor-pointer items-center gap-2 text-sm text-offwhite">
-              <input
-                type="checkbox"
-                checked={seated.includes(unit.id)}
-                onChange={(event) => setSeated((now) => (event.target.checked ? [...now, unit.id] : now.filter((id) => id !== unit.id)))}
-                className="h-4 w-4 accent-[var(--color-terracotta)]"
-              />
-              {unit.label}
+            <label key={unit.id} className="cursor-pointer">
+              {/* The site's stylesheet lays every label out as a block, so the row is a span. */}
+              <span className="flex items-center gap-2 text-sm text-offwhite">
+                <input
+                  type="checkbox"
+                  checked={seated.includes(unit.id)}
+                  onChange={(event) => setSeated((now) => (event.target.checked ? [...now, unit.id] : now.filter((id) => id !== unit.id)))}
+                  className="h-4 w-4 accent-[var(--color-terracotta)]"
+                />
+                {unit.label}
+              </span>
             </label>
           ))}
         </div>

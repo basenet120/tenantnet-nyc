@@ -67,11 +67,14 @@ export function MotionForm({ motion, meetings, board, meetingId = null }: { boar
 
 function RadioRow({ name, checked, onChange, label, note }: { name: string; checked: boolean; onChange: () => void; label: string; note?: string }) {
   return (
-    <label className="mb-0 flex cursor-pointer items-start gap-3 text-sm text-offwhite">
-      <input type="radio" name={name} checked={checked} onChange={onChange} required className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-terracotta)]" />
-      <span className="min-w-0">
-        <span className="font-semibold">{label}</span>
-        {note && <span className="block text-xs text-[var(--color-text-secondary)]">{note}</span>}
+    <label className="cursor-pointer">
+      {/* The site's stylesheet lays every label out as a block, so the row is a span. */}
+      <span className="flex items-start gap-3">
+        <input type="radio" name={name} checked={checked} onChange={onChange} required className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-terracotta)]" />
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-offwhite">{label}</span>
+          {note && <span className="block text-xs text-[var(--color-text-secondary)]">{note}</span>}
+        </span>
       </span>
     </label>
   );
