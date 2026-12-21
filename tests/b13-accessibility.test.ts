@@ -31,7 +31,8 @@ vi.mock("next/navigation", async (original) => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
-  default: ({ prefetch: _prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean }) => createElement("a", props),
+  // Everything but what only Next.js reads.
+  default: (props: ComponentProps<"a"> & { prefetch?: boolean }) => createElement("a", { ...props, prefetch: undefined } as ComponentProps<"a">),
 }));
 
 // ─── The source ──────────────────────────────────────────

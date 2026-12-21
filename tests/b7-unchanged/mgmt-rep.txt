@@ -20,11 +20,18 @@ sent to /dashboard
 
 ## /dashboard
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 Dashboard
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
-<h1>Home House</h1>
+<h1>
+Home House
+</h1>
 Tenantnet.nyc
 <a href="/admin">Building Admin</a>
 Mgmt Rep
@@ -38,14 +45,14 @@ MOD
 |
 Rita Rep (Tenant Rep)
 |
-12/13/2026
+Dec 13, 2026
 |
 Pinned
 </a>
 <h2>NYC Public Records</h2>
-<button>HPD Violations</button>
-<button>HPD Complaints</button>
-<button>Rent Stabilization</button>
+<button type="button">HPD Violations</button>
+<button type="button">HPD Complaints</button>
+<button type="button">Rent Stabilization</button>
 Housing code violations from the NYC Department of Housing Preservation &amp; Development.
 <button>Load Records from NYC Open Data</button>
 <a href="https://example.test/home-hpd">Or view on NYC website </a>
@@ -67,20 +74,20 @@ MOD
 |
 Rita Rep (Tenant Rep)
 |
-12/13/2026
+Dec 13, 2026
 |
 Pinned
 </a>
 <a href="/post/<post.open>">
 Home issues
-reported
+Reported
 <h3>Home hallway light</h3>
 Body of post.open
 MOD
 |
 Unit 1A
 |
-12/12/2026
+Dec 12, 2026
 |
 4 comments
 </a>
@@ -92,18 +99,18 @@ MOD
 |
 Unit 2B
 |
-12/11/2026
+Dec 11, 2026
 </a>
 <a href="/post/<post.old>">
 Home issues
-fixed
+Fixed
 <h3>Home old boiler</h3>
 Body of post.old
 MOD
 |
 Unit 2B
 |
-11/25/2026
+Nov 25, 2026
 </a>
 <a href="/dashboard">
 Dashboard
@@ -114,10 +121,17 @@ Settings
 
 ## /section/issues
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 issues
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -128,29 +142,30 @@ Mgmt Rep
 <a href="/section/issues?status=acknowledged">acknowledged</a>
 <a href="/section/issues?status=fixed">fixed</a>
 <a href="/section/issues?status=unresolved">unresolved</a>
+<h2>Posts</h2>
 <a href="/post/<post.open>">
 Home issues
-reported
+Reported
 <h3>Home hallway light</h3>
 Body of post.open
 MOD
 |
 Unit 1A
 |
-12/12/2026
+Dec 12, 2026
 |
 4 comments
 </a>
 <a href="/post/<post.old>">
 Home issues
-fixed
+Fixed
 <h3>Home old boiler</h3>
 Body of post.old
 MOD
 |
 Unit 2B
 |
-11/25/2026
+Nov 25, 2026
 </a>
 <a href="/dashboard">
 Dashboard
@@ -161,15 +176,23 @@ Settings
 
 ## /section/community
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 community
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
 <h1>Home community</h1>
 Mgmt Rep
+<h2>Posts</h2>
 <a href="/post/<post.bulletin>">
 Home community
 <h3>Home meeting Thursday</h3>
@@ -178,7 +201,7 @@ MOD
 |
 Rita Rep (Tenant Rep)
 |
-12/13/2026
+Dec 13, 2026
 |
 Pinned
 </a>
@@ -190,7 +213,7 @@ MOD
 |
 Unit 2B
 |
-12/11/2026
+Dec 11, 2026
 </a>
 <a href="/dashboard">
 Dashboard
@@ -210,10 +233,17 @@ not found
 
 ## /section/issues?status=reported
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 issues
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -224,16 +254,17 @@ Mgmt Rep
 <a href="/section/issues?status=acknowledged">acknowledged</a>
 <a href="/section/issues?status=fixed">fixed</a>
 <a href="/section/issues?status=unresolved">unresolved</a>
+<h2>Posts</h2>
 <a href="/post/<post.open>">
 Home issues
-reported
+Reported
 <h3>Home hallway light</h3>
 Body of post.open
 MOD
 |
 Unit 1A
 |
-12/12/2026
+Dec 12, 2026
 |
 4 comments
 </a>
@@ -246,10 +277,17 @@ Settings
 
 ## /post/<post.open>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/section/issues"></a>
@@ -258,9 +296,9 @@ EN
 Unit 1A
 |
 <time>Dec 12, 2026</time>
-reported
+Reported
 Body of post.open
-<h3>4 comments</h3>
+<h2>4 comments</h2>
 Unit 2B
 |
 <time>Dec 13, 2026</time>
@@ -278,10 +316,11 @@ Sam System 1 (System Admin)
 <time>Dec 13, 2026</time>
 Home comment from the system admin
 <form>
+<label>Your comment</label>
 <textarea placeholder="Write a comment..."></textarea>
 <label>Add Photos
 <input type="file"></label>
-<button type="submit" disabled>Post Comment</button>
+<button type="submit">Post Comment</button>
 </form>
 <a href="/dashboard">
 Dashboard
@@ -292,10 +331,17 @@ Settings
 
 ## /post/<post.bulletin>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/section/community"></a>
@@ -306,12 +352,13 @@ Rita Rep (Tenant Rep)
 <time>Dec 13, 2026</time>
 Pinned
 Body of post.bulletin
-<h3>0 comments</h3>
+<h2>0 comments</h2>
 <form>
+<label>Your comment</label>
 <textarea placeholder="Write a comment..."></textarea>
 <label>Add Photos
 <input type="file"></label>
-<button type="submit" disabled>Post Comment</button>
+<button type="submit">Post Comment</button>
 </form>
 <a href="/dashboard">
 Dashboard
@@ -340,10 +387,17 @@ not found
 
 ## /post/<post.old>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/section/issues"></a>
@@ -352,14 +406,15 @@ EN
 Unit 2B
 |
 <time>Nov 25, 2026</time>
-fixed
+Fixed
 Body of post.old
-<h3>0 comments</h3>
+<h2>0 comments</h2>
 <form>
+<label>Your comment</label>
 <textarea placeholder="Write a comment..."></textarea>
 <label>Add Photos
 <input type="file"></label>
-<button type="submit" disabled>Post Comment</button>
+<button type="submit">Post Comment</button>
 </form>
 <a href="/dashboard">
 Dashboard
@@ -370,10 +425,17 @@ Settings
 
 ## /post/<post.spanish>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/section/community"></a>
@@ -383,12 +445,13 @@ Unit 2B
 |
 <time>Dec 11, 2026</time>
 Everyone is invited
-<h3>0 comments</h3>
+<h2>0 comments</h2>
 <form>
+<label>Your comment</label>
 <textarea placeholder="Write a comment..."></textarea>
 <label>Add Photos
 <input type="file"></label>
-<button type="submit" disabled>Post Comment</button>
+<button type="submit">Post Comment</button>
 </form>
 <a href="/dashboard">
 Dashboard
@@ -462,10 +525,17 @@ not found
 
 ## /vault
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Document vault
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -478,7 +548,7 @@ doc.everyone lease.pdf
 pdf · 1000 B
 · Added Dec 10, 2026, 12:00 PM EST
 Tenants and management
-<a href="/api/vault/<doc.everyone>">Download</a>
+<a href="/api/vault/<doc.everyone>" aria-label="Download: doc.everyone lease.pdf">Download</a>
 </li>
 <a href="/dashboard">
 Dashboard
@@ -501,12 +571,19 @@ not found
 
 ## /admin
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 Building
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
-<h1>Home House</h1>
+<h1>
+Home House
+</h1>
 <a href="/admin">Dashboard</a>
 <a href="/admin/notifications">Notifications</a>
 <a href="/vault">Documents</a>
@@ -522,7 +599,7 @@ Total Posts
 Home meeting Thursday
 Rita Rep in
 Home community
-<time>12/13/2026</time>
+<time>Dec 13, 2026</time>
 </a>
 </li>
 <li>
@@ -530,7 +607,7 @@ Home community
 Home hallway light
 1A in
 Home issues
-<time>12/12/2026</time>
+<time>Dec 12, 2026</time>
 </a>
 </li>
 <li>
@@ -538,7 +615,7 @@ Home issues
 Fiesta en casa
 2B in
 Home community
-<time>12/11/2026</time>
+<time>Dec 11, 2026</time>
 </a>
 </li>
 <li>
@@ -546,7 +623,7 @@ Home community
 Home old boiler
 2B in
 Home issues
-<time>11/25/2026</time>
+<time>Nov 25, 2026</time>
 </a>
 </li>
 <a href="/admin">
@@ -558,8 +635,13 @@ Settings
 
 ## /admin/notifications
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 Building
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -570,7 +652,7 @@ Building Admin
 These emails go to the address you sign in with. They only ever cover posts you can open on the site, and carry a title and a link, never the text of a post.
 Forward new posts
 Get an email each time a post is created
-<button type="button" role="switch" aria-checked="true" aria-label="Forward new posts">
+<button type="button" role="switch" aria-checked="true">
 </button>
 Sections to forward
 Leave every section unchecked to forward posts from all of them.
@@ -582,7 +664,7 @@ Leave every section unchecked to forward posts from all of them.
 </label>
 Weekly digest
 Get a list of the week&#x27;s posts every Monday morning
-<button type="button" role="switch" aria-checked="true" aria-label="Weekly digest">
+<button type="button" role="switch" aria-checked="true">
 </button>
 <button>Save Preferences</button>
 <a href="/admin">
@@ -606,10 +688,17 @@ sent to /admin/login
 
 ## /settings
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Settings
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Loading...
@@ -622,10 +711,17 @@ Settings
 
 ## /send-report
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Send Report
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -633,7 +729,7 @@ EN
 <a href="/reports">Sent Reports</a>
 Send a report to your landlord, management company, HPD, 311, or any email address. Replies go to you and your building&#x27;s tenant rep.
 <form>
-<label>Send To</label>
+Send To
 <button type="button">
 Building Management
 </button>
@@ -649,14 +745,12 @@ NYC 311
 Custom Email
 </button>
 <label>Subject</label>
-<input type="text" placeholder="e.g. Heat complaint — Unit 3B, 449 W 125th St" value>
+<input type="text" value>
 <label>Message</label>
 <textarea placeholder="Describe the issue in detail. Include dates, unit number, and any prior communication..."></textarea>
-<label>
 <input type="checkbox" checked>
-Also send a copy to my building&#x27;s tenant representative
+<label>Also send a copy to my building&#x27;s tenant representative</label>
 Keep your tenant rep in the loop so they can follow up if needed.
-</label>
 How it works:
 This email is sent from your building&#x27;s TENANTNET.NYC address. You get your own copy by email, and the report is kept under Sent Reports. When the recipient replies, the reply goes to you and the tenant representative.
 This report is tracked
@@ -672,10 +766,17 @@ Settings
 
 ## /admin/units
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Units
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -701,10 +802,17 @@ Settings
 
 ## /admin/moderation
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Moderation
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -726,10 +834,17 @@ Settings
 
 ## /admin/sections
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Sections
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -770,10 +885,17 @@ Settings
 
 ## /admin/system/signups
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin/system">System</a>
+</li>
+<li>
 /
 Signups
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
@@ -782,7 +904,7 @@ System Administration
 <a href="/admin/system/buildings">Buildings</a>
 <a href="/admin/system/signups">Signups</a>
 <a href="/audit-log">Admin Log</a>
-<button>
+<button type="button">
 Jump to building...
 </button>
 <a href="/admin/onboard">+ Onboard Building</a>
@@ -793,26 +915,26 @@ Settings
 
 ## /admin/onboard
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Onboard
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
 <h1>ONBOARD BUILDING</h1>
-<button aria-label="Step 1: Address"></button>
-<button aria-label="Step 2: Building Details"></button>
-<button aria-label="Step 3: NYC Identifiers"></button>
-<button aria-label="Step 4: Amenities"></button>
-<button aria-label="Step 5: Management"></button>
-<button aria-label="Step 6: Tenant Rep"></button>
-<button aria-label="Step 7: Review"></button>
-Step 1 of 7: Address
+<h2>Step 1 of 7: Address</h2>
 <label>Building Name (optional)</label>
-<input type="text" placeholder="e.g. 449 West 125th Street" value>
+<input type="text" value>
 <label>Street Address *</label>
-<input type="text" placeholder="449 West 125th Street" value>
+<input type="text" value>
 <label>Borough *</label>
 <select>
 <option value="manhattan" selected>Manhattan</option>
@@ -822,7 +944,7 @@ Step 1 of 7: Address
 <option value="staten_island">Staten Island</option>
 </select>
 <label>ZIP Code *</label>
-<input type="text" placeholder="10027" value>
+<input type="text" value>
 <button disabled>Back</button>
 <button disabled>Next</button>
 <a href="/admin">
@@ -834,16 +956,19 @@ Settings
 
 ## /admin/login
 <!DOCTYPE html>
-<button type="button" aria-label="Change language">
+<a href="#content">Skip to the content</a>
+<button type="button">
+Language:
+English
 EN
 </button>
 TENANTNET.NYC
 <h1>MANAGER SIGN IN</h1>
 <form>
 <label>Email</label>
-<input type="email" placeholder="admin@tenantnet.nyc" value>
+<input type="email" value>
 <label>Password</label>
-<input type="password" placeholder="Enter password" value>
+<input type="password" value>
 <button type="submit">Sign In</button>
 </form>
 <a href="/auth/forgot-password?from=admin">Forgot your password?</a>
@@ -851,19 +976,21 @@ Authorized personnel only
 
 ## /login
 <!DOCTYPE html>
-<button type="button" aria-label="Change language">
+<a href="#content">Skip to the content</a>
+<button type="button">
+Language:
+English
 EN
 </button>
-<h1>Tenant
+Tenant
 Net
 .NYC
-</h1>
-Sign in to your building forum
+<h1>Sign in to your building forum</h1>
 <form>
 <label>Username or Email</label>
-<input type="text" placeholder="your_username or email@example.com" value>
+<input type="text" value>
 <label>Password</label>
-<input type="password" placeholder="Your password" value>
+<input type="password" value>
 <button type="submit">Sign In</button>
 </form>
 <a href="/auth/forgot-password">Forgot your password?</a>

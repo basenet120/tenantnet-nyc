@@ -45,9 +45,8 @@ function RotateQrDialog({
   if (!unit) return null;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      {/* What a rotation does is a long list, and the site's top and bottom bars lie over a
-          dialog: on a phone it has to end between them and scroll, or its buttons cannot be
-          reached. It opens on its title, at the top: left to itself it would open on the
+      {/* What a rotation does is a long list: on a phone the dialog has to end inside the
+          screen and scroll, or its buttons cannot be reached. It opens on its title, at the top: left to itself it would open on the
           buttons, below the name of the unit and everything the list says. */}
       <AlertDialogContent
         initialFocus={title}

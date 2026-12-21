@@ -24,11 +24,18 @@ sent to /admin/system
 
 ## /dashboard
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 Dashboard
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
-<h1>Otherside Towers</h1>
+<h1>
+Otherside Towers
+</h1>
 Tenantnet.nyc
 <a href="/admin">Building Admin</a>
 System Admin
@@ -39,23 +46,23 @@ System Admin
 <h2>Pinned Bulletins</h2>
 <a href="/post/<other.post.open>">
 Otherside issues
-reported
+Reported
 <h3>Otherside lobby door</h3>
 Body of other.post.open
 MOD
 |
 Unit 1A
 |
-12/12/2026
+Dec 12, 2026
 |
 1 comments
 |
 Pinned
 </a>
 <h2>NYC Public Records</h2>
-<button>HPD Violations</button>
-<button>HPD Complaints</button>
-<button>Rent Stabilization</button>
+<button type="button">HPD Violations</button>
+<button type="button">HPD Complaints</button>
+<button type="button">Rent Stabilization</button>
 Housing code violations from the NYC Department of Housing Preservation &amp; Development.
 <button>Load Records from NYC Open Data</button>
 <a href="https://example.test/otherside-hpd">Or view on NYC website </a>
@@ -88,7 +95,7 @@ MOD
 |
 Unit 1A
 |
-12/14/2026
+Dec 14, 2026
 </a>
 <a href="/post/<other.post.adminOnly>">
 Otherside issues
@@ -99,18 +106,18 @@ MOD
 |
 Unit 1A
 |
-12/13/2026
+Dec 13, 2026
 </a>
 <a href="/post/<other.post.open>">
 Otherside issues
-reported
+Reported
 <h3>Otherside lobby door</h3>
 Body of other.post.open
 MOD
 |
 Unit 1A
 |
-12/12/2026
+Dec 12, 2026
 |
 1 comments
 |
@@ -131,10 +138,17 @@ Settings
 
 ## /section/issues
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 issues
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -146,16 +160,17 @@ System Admin
 <a href="/section/issues?status=fixed">fixed</a>
 <a href="/section/issues?status=unresolved">unresolved</a>
 <a href="/new-post?section=issues">+ New Post</a>
+<h2>Posts</h2>
 <a href="/post/<other.post.open>">
 Otherside issues
-reported
+Reported
 <h3>Otherside lobby door</h3>
 Body of other.post.open
 MOD
 |
 Unit 1A
 |
-12/12/2026
+Dec 12, 2026
 |
 1 comments
 |
@@ -170,7 +185,7 @@ MOD
 |
 Unit 1A
 |
-12/13/2026
+Dec 13, 2026
 </a>
 <a href="/dashboard">
 Dashboard
@@ -190,10 +205,17 @@ not found
 
 ## /section/organizing
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 organizing
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -203,6 +225,7 @@ Tenant-only
 This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
 Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
 <a href="/new-post?section=organizing">+ New Post</a>
+<h2>Posts</h2>
 <a href="/post/<other.post.organizing>">
 Otherside organizing
 <h3>Otherside meeting</h3>
@@ -211,7 +234,7 @@ MOD
 |
 Unit 1A
 |
-12/14/2026
+Dec 14, 2026
 </a>
 <a href="/dashboard">
 Dashboard
@@ -234,10 +257,17 @@ not found
 
 ## /section/issues?status=reported
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 issues
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -249,16 +279,17 @@ System Admin
 <a href="/section/issues?status=fixed">fixed</a>
 <a href="/section/issues?status=unresolved">unresolved</a>
 <a href="/new-post?section=issues">+ New Post</a>
+<h2>Posts</h2>
 <a href="/post/<other.post.open>">
 Otherside issues
-reported
+Reported
 <h3>Otherside lobby door</h3>
 Body of other.post.open
 MOD
 |
 Unit 1A
 |
-12/12/2026
+Dec 12, 2026
 |
 1 comments
 |
@@ -309,10 +340,17 @@ not found
 
 ## /post/<other.post.open>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/section/issues"></a>
@@ -323,25 +361,26 @@ Unit 1A
 |
 <time>Dec 12, 2026</time>
 Pinned
-reported
+Reported
 Body of other.post.open
 Tenant Manager
 <button>Unpin</button>
-<button type="button" role="combobox">
-reported
+<button type="button" role="combobox" aria-label="Status of this post">
+Reported
 </button>
 <input value="reported">
 <button>Delete</button>
-<h3>1 Comment</h3>
+<h2>1 Comment</h2>
 Unit 1A
 |
 <time>Dec 14, 2026</time>
 Otherside comment
 <form>
+<label>Your comment</label>
 <textarea placeholder="Write a comment..."></textarea>
 <label>Add Photos
 <input type="file"></label>
-<button type="submit" disabled>Post Comment</button>
+<button type="submit">Post Comment</button>
 </form>
 <a href="/dashboard">
 Dashboard
@@ -358,10 +397,17 @@ Settings
 
 ## /post/<other.post.adminOnly>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/section/issues"></a>
@@ -375,17 +421,18 @@ Tenant rep only
 Body of other.post.adminOnly
 Tenant Manager
 <button>Pin</button>
-<button type="button" role="combobox">
+<button type="button" role="combobox" aria-label="Status of this post">
 Set status
 </button>
 <input value>
 <button>Delete</button>
-<h3>0 comments</h3>
+<h2>0 comments</h2>
 <form>
+<label>Your comment</label>
 <textarea placeholder="Write a comment..."></textarea>
 <label>Add Photos
 <input type="file"></label>
-<button type="submit" disabled>Post Comment</button>
+<button type="submit">Post Comment</button>
 </form>
 <a href="/dashboard">
 Dashboard
@@ -402,10 +449,17 @@ Settings
 
 ## /post/<other.post.organizing>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/section/organizing"></a>
@@ -419,15 +473,16 @@ Body of other.post.organizing
 Tenant Manager
 <button>Pin</button>
 <button>Delete</button>
-<h3>0 comments</h3>
+<h2>0 comments</h2>
 Tenant-only
 This section is tenant-only. The management rep cannot see it, anything posted in it, or any count or email about it.
 Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
 <form>
+<label>Your comment</label>
 <textarea placeholder="Write a comment..."></textarea>
 <label>Add Photos
 <input type="file"></label>
-<button type="submit" disabled>Post Comment</button>
+<button type="submit">Post Comment</button>
 </form>
 <a href="/dashboard">
 Dashboard
@@ -459,10 +514,17 @@ not found
 
 ## /post/<other.post.open>/print
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/post/<other.post.open>">Back to the post</a>
@@ -525,10 +587,17 @@ Settings
 
 ## /new-post
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 New Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -576,10 +645,17 @@ Settings
 
 ## /new-post?section=organizing
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 New Post
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -633,10 +709,17 @@ not found
 
 ## /reports
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Sent Reports
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -673,7 +756,7 @@ To:
 otherside-landlord@example.test
 <label>
 Thread
-<select>
+<select aria-label="Thread: Otherside complaint">
 <option value selected>No thread</option>
 <option value="new">New thread…</option>
 </select>
@@ -706,12 +789,21 @@ not found
 
 ## /reports/<other.report>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 <a href="/reports">Sent Reports</a>
+</li>
+<li>
 /
 Report
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/reports"></a>
@@ -761,12 +853,21 @@ not found
 
 ## /reports/<other.report>/print
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 <a href="/reports">Sent Reports</a>
+</li>
+<li>
 /
 Report
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/reports/<other.report>">Back to the report</a>
@@ -818,10 +919,17 @@ Settings
 
 ## /vault
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Document vault
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -835,25 +943,25 @@ Space used:
 other.doc.reps lease.pdf
 pdf · 1000 B
 · Added Dec 12, 2026, 12:00 PM EST
-<select aria-label="Who it is for">
+<select aria-label="Who it is for: other.doc.reps lease.pdf">
 <option value="reps" selected>The tenant rep only</option>
 <option value="tenants">All tenants</option>
 <option value="everyone">Tenants and management</option>
 </select>
-<a href="/api/vault/<other.doc.reps>">Download</a>
-<button type="button">Delete</button>
+<a href="/api/vault/<other.doc.reps>" aria-label="Download: other.doc.reps lease.pdf">Download</a>
+<button type="button" aria-label="Delete: other.doc.reps lease.pdf">Delete</button>
 </li>
 <li>
 other.doc.everyone lease.pdf
 pdf · 1000 B
 · Added Dec 11, 2026, 12:00 PM EST
-<select aria-label="Who it is for">
+<select aria-label="Who it is for: other.doc.everyone lease.pdf">
 <option value="reps">The tenant rep only</option>
 <option value="tenants">All tenants</option>
 <option value="everyone" selected>Tenants and management</option>
 </select>
-<a href="/api/vault/<other.doc.everyone>">Download</a>
-<button type="button">Delete</button>
+<a href="/api/vault/<other.doc.everyone>" aria-label="Download: other.doc.everyone lease.pdf">Download</a>
+<button type="button" aria-label="Delete: other.doc.everyone lease.pdf">Delete</button>
 </li>
 <form>
 <h3>Add a document</h3>
@@ -887,10 +995,17 @@ Settings
 
 ## /audit-log
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Admin Log
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -919,10 +1034,17 @@ Settings
 
 ## /audit-log?page=2
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Admin Log
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -948,10 +1070,17 @@ Settings
 
 ## /mutual-aid/skills
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Skills directory
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -964,7 +1093,7 @@ You read the directory as an admin and can remove an entry. Only a unit can add 
 <h2>In the directory</h2>
 <li>
 <h3>Unit 1A</h3>
-<button type="button">Remove</button>
+<button type="button" aria-label="Remove: Unit 1A">Remove</button>
 <li>Computers and phones</li>
 Otherside: computers
 </li>
@@ -988,10 +1117,17 @@ Settings
 
 ## /mutual-aid/resources
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Local resources
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -1001,9 +1137,9 @@ Mutual aid
 Businesses and services near the building that neighbors recommend to each other. The tenant rep keeps this list.
 The list is shown to every unit of this building, to the tenant rep and to a system admin of TENANTNET.NYC. The management rep cannot open it.
 <li>
-<h3>Otherside locksmith</h3>
-<button type="button">Change</button>
-<button type="button">Remove</button>
+<h2>Otherside locksmith</h2>
+<button type="button" aria-label="Change: Otherside locksmith">Change</button>
+<button type="button" aria-label="Remove: Otherside locksmith">Remove</button>
 </li>
 <button type="button">Add an entry</button>
 More between neighbors
@@ -1026,12 +1162,19 @@ Settings
 
 ## /admin
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 Building
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
-<h1>Otherside Towers</h1>
+<h1>
+Otherside Towers
+</h1>
 System Admin
 viewing
 Otherside Towers
@@ -1055,7 +1198,7 @@ Total Posts
 Otherside meeting
 1A in
 Otherside organizing
-<time>12/14/2026</time>
+<time>Dec 14, 2026</time>
 </a>
 </li>
 <li>
@@ -1063,7 +1206,7 @@ Otherside organizing
 Otherside rent strike
 1A in
 Otherside issues
-<time>12/13/2026</time>
+<time>Dec 13, 2026</time>
 </a>
 </li>
 <li>
@@ -1071,7 +1214,7 @@ Otherside issues
 Otherside lobby door
 1A in
 Otherside issues
-<time>12/12/2026</time>
+<time>Dec 12, 2026</time>
 </a>
 </li>
 <h2>Invite a Management Rep</h2>
@@ -1098,8 +1241,13 @@ Settings
 
 ## /admin/notifications
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 Building
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -1131,8 +1279,13 @@ Settings
 
 ## /admin/system
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 System
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
@@ -1140,10 +1293,10 @@ System Administration
 <a href="/admin/system">Dashboard</a>
 <a href="/admin/system/buildings">Buildings</a>
 <a href="/admin/system/signups">Signups
-1
+1 waiting
 </a>
 <a href="/audit-log">Admin Log</a>
-<button>
+<button type="button">
 Jump to building...
 </button>
 <a href="/admin/onboard">+ Onboard Building</a>
@@ -1158,18 +1311,20 @@ Pending Signups
 <li>
 <a href="/admin/system/buildings/<other>">
 Otherside Towers
-1 units · 3 posts · 2 admins
-<time>11/5/2026</time>
+Units: 1 · Posts: 3 · Admins: 2
+<time>Nov 5, 2026</time>
 </a>
 </li>
 <li>
 <a href="/admin/system/buildings/<home>">
 Home House
-3 units · 8 posts · 2 admins
-<time>10/16/2026</time>
+Units: 3 · Posts: 8 · Admins: 2
+<time>Oct 16, 2026</time>
 </a>
 </li>
-<a href="/admin/system/buildings">View all buildings →</a>
+<a href="/admin/system/buildings">View all buildings
+→
+</a>
 <a href="/admin/system">
 Dashboard
 </a>
@@ -1185,10 +1340,17 @@ Settings
 
 ## /admin/system/buildings
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin/system">System</a>
+</li>
+<li>
 /
 Buildings
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
@@ -1196,28 +1358,28 @@ System Administration
 <a href="/admin/system">Dashboard</a>
 <a href="/admin/system/buildings">Buildings</a>
 <a href="/admin/system/signups">Signups
-1
+1 waiting
 </a>
 <a href="/audit-log">Admin Log</a>
-<button>
+<button type="button">
 Jump to building...
 </button>
 <a href="/admin/onboard">+ Onboard Building</a>
 <a href="/admin/system/buildings/<other>">
 Otherside Towers
 9 Otherside Avenue · manhattan · 10027
-1 units
-3 posts
-2 admins
-11/5/2026
+Units: 1
+Posts: 3
+Admins: 2
+Nov 5, 2026
 </a>
 <a href="/admin/system/buildings/<home>">
 Home House
 1 Home Street · manhattan · 10027
-3 units
-8 posts
-2 admins
-10/16/2026
+Units: 3
+Posts: 8
+Admins: 2
+Oct 16, 2026
 </a>
 <a href="/admin/system">
 Dashboard
@@ -1234,29 +1396,40 @@ Settings
 
 ## /admin/system/buildings/<home>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin/system">System</a>
+</li>
+<li>
 /
 <a href="/admin/system/buildings">Buildings</a>
+</li>
+<li>
 /
 Building
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
-<h1>Home House</h1>
+<h1>
+Home House
+</h1>
 <a href="/admin/system">Dashboard</a>
 <a href="/admin/system/buildings">Buildings</a>
 <a href="/admin/system/signups">Signups
-1
+1 waiting
 </a>
 <a href="/audit-log">Admin Log</a>
-<button>
+<button type="button">
 Jump to building...
 </button>
 <a href="/admin/onboard">+ Onboard Building</a>
 <button>Enter Building</button>
 <button>View Forum</button>
-<h3>Building Info</h3>
+<h2>Building Info</h2>
 Address
 1 Home Street
 Borough
@@ -1267,7 +1440,7 @@ Floors / Units
 5 / 10
 Type
 rent stabilized
-<h3>Stats</h3>
+<h2>Stats</h2>
 3
 Units
 8
@@ -1292,19 +1465,19 @@ The building&#x27;s admin log records the change. Choosing nothing hides the mee
 <li>
 Rita Rep
 rep@example.test ·
-tenant rep
-<time>10/17/2026</time>
+Tenant Rep
+<time>Oct 17, 2026</time>
 </li>
 <li>
 Max Manager
 mgmt@example.test ·
-mgmt rep
-<time>11/16/2026</time>
+Mgmt Rep
+<time>Nov 16, 2026</time>
 </li>
 <h2>NYC Public Records</h2>
-<button>HPD Violations</button>
-<button>HPD Complaints</button>
-<button>Rent Stabilization</button>
+<button type="button">HPD Violations</button>
+<button type="button">HPD Complaints</button>
+<button type="button">Rent Stabilization</button>
 Housing code violations from the NYC Department of Housing Preservation &amp; Development.
 <button>Load Records from NYC Open Data</button>
 <a href="https://example.test/home-hpd">Or view on NYC website </a>
@@ -1314,7 +1487,7 @@ Housing code violations from the NYC Department of Housing Preservation &amp; De
 Home note among reps
 Rita Rep in
 Home community
-<time>12/14/2026</time>
+<time>Dec 14, 2026</time>
 </a>
 </li>
 <li>
@@ -1322,7 +1495,7 @@ Home community
 Home leak, for the rep only
 1A in
 Home issues
-<time>12/14/2026</time>
+<time>Dec 14, 2026</time>
 </a>
 </li>
 <li>
@@ -1330,7 +1503,7 @@ Home issues
 Home soup to share
 2B in
 Home mutual aid
-<time>12/13/2026</time>
+<time>Dec 13, 2026</time>
 </a>
 </li>
 <li>
@@ -1338,7 +1511,7 @@ Home mutual aid
 Home rent strike plan
 2B in
 Home organizing
-<time>12/13/2026</time>
+<time>Dec 13, 2026</time>
 </a>
 </li>
 <li>
@@ -1346,7 +1519,7 @@ Home organizing
 Home meeting Thursday
 Rita Rep in
 Home community
-<time>12/13/2026</time>
+<time>Dec 13, 2026</time>
 </a>
 </li>
 <li>
@@ -1354,7 +1527,7 @@ Home community
 Home hallway light
 1A in
 Home issues
-<time>12/12/2026</time>
+<time>Dec 12, 2026</time>
 </a>
 </li>
 <li>
@@ -1362,7 +1535,7 @@ Home issues
 Fiesta en casa
 2B in
 Home community
-<time>12/11/2026</time>
+<time>Dec 11, 2026</time>
 </a>
 </li>
 <li>
@@ -1370,7 +1543,7 @@ Home community
 Home old boiler
 2B in
 Home issues
-<time>11/25/2026</time>
+<time>Nov 25, 2026</time>
 </a>
 </li>
 <a href="/admin/system">
@@ -1388,29 +1561,40 @@ Settings
 
 ## /admin/system/buildings/<other>
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin/system">System</a>
+</li>
+<li>
 /
 <a href="/admin/system/buildings">Buildings</a>
+</li>
+<li>
 /
 Building
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
-<h1>Otherside Towers</h1>
+<h1>
+Otherside Towers
+</h1>
 <a href="/admin/system">Dashboard</a>
 <a href="/admin/system/buildings">Buildings</a>
 <a href="/admin/system/signups">Signups
-1
+1 waiting
 </a>
 <a href="/audit-log">Admin Log</a>
-<button>
+<button type="button">
 Jump to building...
 </button>
 <a href="/admin/onboard">+ Onboard Building</a>
 <button>Enter Building</button>
 <button>View Forum</button>
-<h3>Building Info</h3>
+<h2>Building Info</h2>
 Address
 9 Otherside Avenue
 Borough
@@ -1421,7 +1605,7 @@ Floors / Units
 5 / 10
 Type
 rent stabilized
-<h3>Stats</h3>
+<h2>Stats</h2>
 1
 Units
 3
@@ -1446,19 +1630,19 @@ The building&#x27;s admin log records the change. Choosing nothing hides the mee
 <li>
 Otherside rep
 otherside-rep@example.test ·
-tenant rep
-<time>11/6/2026</time>
+Tenant Rep
+<time>Nov 6, 2026</time>
 </li>
 <li>
 Otherside management
 otherside-mgmt@example.test ·
-mgmt rep
-<time>11/7/2026</time>
+Mgmt Rep
+<time>Nov 7, 2026</time>
 </li>
 <h2>NYC Public Records</h2>
-<button>HPD Violations</button>
-<button>HPD Complaints</button>
-<button>Rent Stabilization</button>
+<button type="button">HPD Violations</button>
+<button type="button">HPD Complaints</button>
+<button type="button">Rent Stabilization</button>
 Housing code violations from the NYC Department of Housing Preservation &amp; Development.
 <button>Load Records from NYC Open Data</button>
 <a href="https://example.test/otherside-hpd">Or view on NYC website </a>
@@ -1468,7 +1652,7 @@ Housing code violations from the NYC Department of Housing Preservation &amp; De
 Otherside meeting
 1A in
 Otherside organizing
-<time>12/14/2026</time>
+<time>Dec 14, 2026</time>
 </a>
 </li>
 <li>
@@ -1476,7 +1660,7 @@ Otherside organizing
 Otherside rent strike
 1A in
 Otherside issues
-<time>12/13/2026</time>
+<time>Dec 13, 2026</time>
 </a>
 </li>
 <li>
@@ -1484,7 +1668,7 @@ Otherside issues
 Otherside lobby door
 1A in
 Otherside issues
-<time>12/12/2026</time>
+<time>Dec 12, 2026</time>
 </a>
 </li>
 <a href="/admin/system">
@@ -1502,10 +1686,17 @@ Settings
 
 ## /settings
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Settings
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Loading...
@@ -1524,10 +1715,17 @@ Settings
 
 ## /send-report
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Send Report
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -1535,7 +1733,7 @@ EN
 <a href="/reports">Sent Reports</a>
 Send a report to your landlord, management company, HPD, 311, or any email address. Replies go to you and your building&#x27;s tenant rep.
 <form>
-<label>Send To</label>
+Send To
 <button type="button">
 Building Management
 </button>
@@ -1551,14 +1749,12 @@ NYC 311
 Custom Email
 </button>
 <label>Subject</label>
-<input type="text" placeholder="e.g. Heat complaint — Unit 3B, 449 W 125th St" value>
+<input type="text" value>
 <label>Message</label>
 <textarea placeholder="Describe the issue in detail. Include dates, unit number, and any prior communication..."></textarea>
-<label>
 <input type="checkbox" checked>
-Also send a copy to my building&#x27;s tenant representative
+<label>Also send a copy to my building&#x27;s tenant representative</label>
 Keep your tenant rep in the loop so they can follow up if needed.
-</label>
 How it works:
 This email is sent from your building&#x27;s TENANTNET.NYC address. You get your own copy by email, and the report is kept under Sent Reports. When the recipient replies, the reply goes to you and the tenant representative.
 This report is tracked
@@ -1580,10 +1776,17 @@ Settings
 
 ## /admin/units
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Units
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -1615,10 +1818,17 @@ Settings
 
 ## /admin/moderation
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Moderation
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -1646,10 +1856,17 @@ Settings
 
 ## /admin/sections
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Sections
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -1696,10 +1913,17 @@ Settings
 
 ## /admin/system/signups
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin/system">System</a>
+</li>
+<li>
 /
 Signups
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
@@ -1708,7 +1932,7 @@ System Administration
 <a href="/admin/system/buildings">Buildings</a>
 <a href="/admin/system/signups">Signups</a>
 <a href="/audit-log">Admin Log</a>
-<button>
+<button type="button">
 Jump to building...
 </button>
 <a href="/admin/onboard">+ Onboard Building</a>
@@ -1728,26 +1952,26 @@ Settings
 
 ## /admin/onboard
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Onboard
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
 <h1>ONBOARD BUILDING</h1>
-<button aria-label="Step 1: Address"></button>
-<button aria-label="Step 2: Building Details"></button>
-<button aria-label="Step 3: NYC Identifiers"></button>
-<button aria-label="Step 4: Amenities"></button>
-<button aria-label="Step 5: Management"></button>
-<button aria-label="Step 6: Tenant Rep"></button>
-<button aria-label="Step 7: Review"></button>
-Step 1 of 7: Address
+<h2>Step 1 of 7: Address</h2>
 <label>Building Name (optional)</label>
-<input type="text" placeholder="e.g. 449 West 125th Street" value>
+<input type="text" value>
 <label>Street Address *</label>
-<input type="text" placeholder="449 West 125th Street" value>
+<input type="text" value>
 <label>Borough *</label>
 <select>
 <option value="manhattan" selected>Manhattan</option>
@@ -1757,7 +1981,7 @@ Step 1 of 7: Address
 <option value="staten_island">Staten Island</option>
 </select>
 <label>ZIP Code *</label>
-<input type="text" placeholder="10027" value>
+<input type="text" value>
 <button disabled>Back</button>
 <button disabled>Next</button>
 <a href="/admin">
@@ -1775,16 +1999,19 @@ Settings
 
 ## /admin/login
 <!DOCTYPE html>
-<button type="button" aria-label="Change language">
+<a href="#content">Skip to the content</a>
+<button type="button">
+Language:
+English
 EN
 </button>
 TENANTNET.NYC
 <h1>MANAGER SIGN IN</h1>
 <form>
 <label>Email</label>
-<input type="email" placeholder="admin@tenantnet.nyc" value>
+<input type="email" value>
 <label>Password</label>
-<input type="password" placeholder="Enter password" value>
+<input type="password" value>
 <button type="submit">Sign In</button>
 </form>
 <a href="/auth/forgot-password?from=admin">Forgot your password?</a>
@@ -1792,19 +2019,21 @@ Authorized personnel only
 
 ## /login
 <!DOCTYPE html>
-<button type="button" aria-label="Change language">
+<a href="#content">Skip to the content</a>
+<button type="button">
+Language:
+English
 EN
 </button>
-<h1>Tenant
+Tenant
 Net
 .NYC
-</h1>
-Sign in to your building forum
+<h1>Sign in to your building forum</h1>
 <form>
 <label>Username or Email</label>
-<input type="text" placeholder="your_username or email@example.com" value>
+<input type="text" value>
 <label>Password</label>
-<input type="password" placeholder="Your password" value>
+<input type="password" value>
 <button type="submit">Sign In</button>
 </form>
 <a href="/auth/forgot-password">Forgot your password?</a>

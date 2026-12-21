@@ -443,9 +443,16 @@ Already partially shipped (10 languages, RTL support). Continued work:
 - **Spoken-language audio recordings**: many older tenants prefer voice
   notes to typing. Allow voice-recorded post bodies that auto-transcribe
   to text.
-- **WCAG 2.2 AA compliance**: full audit and remediation. Many tenants
+  **Status:** Designed in December 2026 (phase B13), not built:
+  [docs/voice-notes-design.md](docs/voice-notes-design.md). It waits for the
+  choice of a transcription service.
+- **WCAG 2.2 AA audit and remediation**: many tenants
   have visual or cognitive disabilities and the platform should be
   usable by everyone.
+  **Status:** Audited against levels A and AA and fixed in December 2026
+  (phase B13), with an automated checker, by keyboard and by eye. Still open: a
+  test with a screen reader and with the people it is for, and descriptions
+  that authors can write for their photos.
 - **Print-friendly views**: shipped in December 2026 (phase B2). Tenants
   take printed records to court. Every post and every sent report has a
   print view (`/post/[id]/print`, `/reports/[id]/print`) that the browser

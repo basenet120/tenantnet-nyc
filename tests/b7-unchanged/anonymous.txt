@@ -155,20 +155,34 @@ sent to /admin/login
 
 ## /settings
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Settings
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Loading...
 
 ## /send-report
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/dashboard">Dashboard</a>
+</li>
+<li>
 /
 Send Report
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 <a href="/dashboard"></a>
@@ -176,7 +190,7 @@ EN
 <a href="/reports">Sent Reports</a>
 Send a report to your landlord, management company, HPD, 311, or any email address. Replies go to you and your building&#x27;s tenant rep.
 <form>
-<label>Send To</label>
+Send To
 <button type="button">
 Building Management
 </button>
@@ -192,14 +206,12 @@ NYC 311
 Custom Email
 </button>
 <label>Subject</label>
-<input type="text" placeholder="e.g. Heat complaint — Unit 3B, 449 W 125th St" value>
+<input type="text" value>
 <label>Message</label>
 <textarea placeholder="Describe the issue in detail. Include dates, unit number, and any prior communication..."></textarea>
-<label>
 <input type="checkbox" checked>
-Also send a copy to my building&#x27;s tenant representative
+<label>Also send a copy to my building&#x27;s tenant representative</label>
 Keep your tenant rep in the loop so they can follow up if needed.
-</label>
 How it works:
 This email is sent from your building&#x27;s TENANTNET.NYC address. You get your own copy by email, and the report is kept under Sent Reports. When the recipient replies, the reply goes to you and the tenant representative.
 This report is tracked
@@ -209,10 +221,17 @@ The recipient&#x27;s copy carries an invisible image, and the links in your mess
 
 ## /admin/units
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Units
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -232,10 +251,17 @@ Loading units...
 
 ## /admin/moderation
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Moderation
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -251,10 +277,17 @@ Loading...
 
 ## /admin/sections
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Sections
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 Building Admin
@@ -289,10 +322,17 @@ Loading sections...
 
 ## /admin/system/signups
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin/system">System</a>
+</li>
+<li>
 /
 Signups
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
@@ -301,7 +341,7 @@ System Administration
 <a href="/admin/system/buildings">Buildings</a>
 <a href="/admin/system/signups">Signups</a>
 <a href="/audit-log">Admin Log</a>
-<button>
+<button type="button">
 Jump to building...
 </button>
 <a href="/admin/onboard">+ Onboard Building</a>
@@ -309,26 +349,26 @@ Loading...
 
 ## /admin/onboard
 <!DOCTYPE html>
+<a href="#content">Skip to the content</a>
+<li>
 <a href="/admin">Building</a>
+</li>
+<li>
 /
 Onboard
-<button type="button" aria-label="Change language">
+</li>
+<button type="button">
+Language:
+English
 EN
 </button>
 System Administration
 <h1>ONBOARD BUILDING</h1>
-<button aria-label="Step 1: Address"></button>
-<button aria-label="Step 2: Building Details"></button>
-<button aria-label="Step 3: NYC Identifiers"></button>
-<button aria-label="Step 4: Amenities"></button>
-<button aria-label="Step 5: Management"></button>
-<button aria-label="Step 6: Tenant Rep"></button>
-<button aria-label="Step 7: Review"></button>
-Step 1 of 7: Address
+<h2>Step 1 of 7: Address</h2>
 <label>Building Name (optional)</label>
-<input type="text" placeholder="e.g. 449 West 125th Street" value>
+<input type="text" value>
 <label>Street Address *</label>
-<input type="text" placeholder="449 West 125th Street" value>
+<input type="text" value>
 <label>Borough *</label>
 <select>
 <option value="manhattan" selected>Manhattan</option>
@@ -338,22 +378,25 @@ Step 1 of 7: Address
 <option value="staten_island">Staten Island</option>
 </select>
 <label>ZIP Code *</label>
-<input type="text" placeholder="10027" value>
+<input type="text" value>
 <button disabled>Back</button>
 <button disabled>Next</button>
 
 ## /admin/login
 <!DOCTYPE html>
-<button type="button" aria-label="Change language">
+<a href="#content">Skip to the content</a>
+<button type="button">
+Language:
+English
 EN
 </button>
 TENANTNET.NYC
 <h1>MANAGER SIGN IN</h1>
 <form>
 <label>Email</label>
-<input type="email" placeholder="admin@tenantnet.nyc" value>
+<input type="email" value>
 <label>Password</label>
-<input type="password" placeholder="Enter password" value>
+<input type="password" value>
 <button type="submit">Sign In</button>
 </form>
 <a href="/auth/forgot-password?from=admin">Forgot your password?</a>
@@ -361,19 +404,21 @@ Authorized personnel only
 
 ## /login
 <!DOCTYPE html>
-<button type="button" aria-label="Change language">
+<a href="#content">Skip to the content</a>
+<button type="button">
+Language:
+English
 EN
 </button>
-<h1>Tenant
+Tenant
 Net
 .NYC
-</h1>
-Sign in to your building forum
+<h1>Sign in to your building forum</h1>
 <form>
 <label>Username or Email</label>
-<input type="text" placeholder="your_username or email@example.com" value>
+<input type="text" value>
 <label>Password</label>
-<input type="password" placeholder="Your password" value>
+<input type="password" value>
 <button type="submit">Sign In</button>
 </form>
 <a href="/auth/forgot-password">Forgot your password?</a>
