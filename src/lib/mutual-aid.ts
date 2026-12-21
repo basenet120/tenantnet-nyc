@@ -66,7 +66,8 @@ export async function currentSkillListings(buildingId: string, id?: string): Pro
 
 const refuse = (error: string) => ({ refusal: NextResponse.json({ error }, { status: 400 }) });
 
-const isRecord = (body: unknown): body is Record<string, unknown> => body !== null && typeof body === "object" && !Array.isArray(body);
+// A list passes too, and has none of the fields: each is then refused as missing.
+const isRecord = (body: unknown): body is Record<string, unknown> => body !== null && typeof body === "object";
 
 /**
  * The body of a request that saves a unit's entry in the directory: skills from the list,

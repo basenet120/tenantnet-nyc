@@ -223,6 +223,17 @@ describe("POST /api/admin/resources", () => {
     expect(await prisma.localResource.count({ where: { buildingId: w.building.id } })).toBe(MUTUAL_AID_LIMITS.resourcesPerBuilding);
   });
 
+  it("counts a building's own entries only: another building's full list is no obstacle", async () => {
+    const w = await scene();
+    const elsewhere = await createBuilding();
+    await prisma.localResource.createMany({
+      data: Array.from({ length: MUTUAL_AID_LIMITS.resourcesPerBuilding }, (_, n) => ({ buildingId: elsewhere.id, name: `Elsewhere ${n}` })),
+    });
+    await w.signInAs.tenantRep();
+
+    expect((await add({ name: "Room for one more" })).status).toBe(201);
+  });
+
   it("stops an admin who changes the list again and again", async () => {
     const w = await scene();
     await w.signInAs.tenantRep();
