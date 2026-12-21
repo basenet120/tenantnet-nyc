@@ -467,6 +467,8 @@ is the membership's), and `POST /api/admin/invite-mgmt`, in `src/lib/role-assign
 - Taking a role away deletes the account's sessions in that building. The account stays,
   with whatever role it has elsewhere; with none anywhere it cannot sign in.
 - No email is sent when a role is changed or taken away.
+- Known limit: a request that is already running when a role is changed or taken away
+  finishes with the role it was read with. The next request has the new one, or no session.
 
 **Several buildings.** A session is in one building at a time. `GET /api/admin/buildings`
 lists the buildings an account has a role in (every building, for a system admin), and
