@@ -176,23 +176,23 @@ async function countsOf(buildingIds: string[], now: Date): Promise<Map<string, C
 }
 
 async function countIssues(buildingIds: string[], now: Date): Promise<Map<string, Counts>> {
-  // When an issue was marked fixed is in the admin log and nowhere else. Which of those
-  // posts may be counted is asked of the post rule, like everything else.
-  const marked = await prisma.auditLogEntry.findMany({
+  // When an issue was marked fixed is in the admin log and nowhere else. One that is fixed
+  // now, and whose status changed this month, was marked fixed this month: that was its
+  // last change. Which posts may be counted is asked of the post rule, like everything else.
+  const changed = await prisma.auditLogEntry.findMany({
     where: {
       buildingId: { in: buildingIds },
       kind: "post_status_changed",
       createdAt: { gte: newYorkStart("month", now) },
-      details: { path: ["to", "code"], equals: "fixed" },
     },
     select: { postId: true },
   });
-  const markedFixed = marked.flatMap((entry) => entry.postId ?? []);
+  const changedIds = changed.flatMap((entry) => entry.postId ?? []);
 
   const counted: Prisma.PostWhereInput = { OR: buildingIds.map((id) => countedIssues(id, now)) };
   const [open, fixed] = await Promise.all([
     prisma.post.groupBy({ by: ["buildingId"], where: { AND: [counted, { status: { in: ["reported", "acknowledged", "unresolved"] } }] }, _count: true }),
-    prisma.post.groupBy({ by: ["buildingId"], where: { AND: [counted, { status: "fixed", id: { in: markedFixed } }] }, _count: true }),
+    prisma.post.groupBy({ by: ["buildingId"], where: { AND: [counted, { status: "fixed", id: { in: changedIds } }] }, _count: true }),
   ]);
   const shown = (rows: typeof open, buildingId: string): PublicCount => {
     const count = rows.find((row) => row.buildingId === buildingId)?._count ?? 0;

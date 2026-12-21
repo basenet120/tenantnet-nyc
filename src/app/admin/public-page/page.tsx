@@ -18,10 +18,10 @@ import { getSiteUrl } from "@/lib/site-url";
 export default async function PublicPageSettingsPage() {
   const session = await getSession();
   if (!session || session.type !== "admin") redirect("/admin/login");
-  if (!can(session, "public_page")) notFound();
   // A system admin opens a building's page after entering the building.
   if (!sessionBuildingId(session)) redirect("/admin/system");
 
+  // Null for a role that does not hold the permission.
   const settings = await readPublicPageSettings(session);
   if (!settings) notFound();
   const { slug, tooSmall, managementCompany, page } = settings;
