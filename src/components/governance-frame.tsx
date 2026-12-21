@@ -21,7 +21,7 @@ export function GovernanceFrame({ title, building, back, dir, children }: { titl
             <h1 className="font-display text-2xl! sm:text-[2.5rem]! uppercase tracking-tight text-offwhite break-words" dir="auto">
               {title}
             </h1>
-            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building}</p>
+            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5"><bdi>{building}</bdi></p>
           </div>
         </div>
       </header>

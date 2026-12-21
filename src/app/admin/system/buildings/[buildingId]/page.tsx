@@ -63,7 +63,7 @@ export default async function BuildingDetailPage({
     <div className="container-wide py-8">
       <div className="mb-6">
         <p className="section-label border-b-0 mb-1">{t("system_title")}</p>
-        <h1 className="text-3xl tracking-tight">{building.name}</h1>
+        <h1 className="text-3xl tracking-tight"><bdi>{building.name}</bdi></h1>
       </div>
 
       <SystemAdminNav current="/admin/system/buildings" pendingSignups={pendingSignups} access={accessOf(session)} />
@@ -81,7 +81,7 @@ export default async function BuildingDetailPage({
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
               <dt className="text-[var(--color-text-secondary)]">{t("building_address")}</dt>
-              <dd className="text-offwhite">{building.address}</dd>
+              <dd className="text-offwhite"><bdi>{building.address}</bdi></dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-[var(--color-text-secondary)]">{t("building_borough")}</dt>

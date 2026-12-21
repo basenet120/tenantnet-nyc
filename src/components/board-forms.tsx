@@ -97,7 +97,7 @@ export function FigureForm({ figure, year }: { figure?: { id: string } & FigureF
           {figure ? t("gov_save") : t("gov_figure_add")}
         </button>
         {figure && (
-          <button type="button" disabled={busy} onClick={() => window.confirm(t("gov_figure_remove_confirm")) && void send(`${path}/${figure.id}`, "DELETE", undefined, t("gov_removed"))} className="btn btn-outline">
+          <button type="button" disabled={busy} onClick={() => window.confirm(t("gov_figure_remove_confirm")) && void send(`${path}/${figure.id}`, "DELETE", undefined, t("gov_removed"))} aria-label={`${t("gov_figure_remove")}: ${figure.name}`} className="btn btn-outline">
             {t("gov_figure_remove")}
           </button>
         )}

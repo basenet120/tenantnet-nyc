@@ -67,7 +67,7 @@ export default async function AdminDashboardPage() {
       {/* Header */}
       <div className="mb-6">
         <p className="section-label border-b-0 mb-1">{t("building_title")}</p>
-        <h1 className="text-3xl tracking-tight">{building?.name ?? "TENANTNET.NYC"}</h1>
+        <h1 className="text-3xl tracking-tight"><bdi>{building?.name ?? "TENANTNET.NYC"}</bdi></h1>
       </div>
 
       <AdminNav current="/admin" access={accessOf(session)} buildingName={can(session, "manage_buildings") ? building?.name ?? undefined : undefined} />

@@ -299,6 +299,14 @@ h2 { font-size: 2rem; line-height: 1.05; letter-spacing: -0.015em; }
 h3 { font-size: 1.5rem; line-height: 1.1; letter-spacing: -0.01em; }
 h4 { font-size: 1.25rem; line-height: 1.15; letter-spacing: 0; }
 
+/* On a phone a page's name is smaller, so that "Maintenance" fits its line whole. */
+@media (max-width: 30rem) {
+  h1 { font-size: 1.75rem; }
+}
+@media (max-width: 22rem) {
+  h1 { font-size: 1.5rem; }
+}
+
 a {
   color: var(--color-terracotta-light);
   text-decoration: none;

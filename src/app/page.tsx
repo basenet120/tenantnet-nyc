@@ -85,7 +85,7 @@ export default async function Home() {
         <div className="container-wide relative z-40 hero-text-shadow">
           <div className="max-w-5xl py-12 sm:py-32">
             {/* Overline — mobile base is 70% of desktop (0.6875 * 0.7 ≈ 0.481rem) */}
-            <p className="font-display text-[0.481rem] sm:text-[0.6875rem] tracking-[0.25em] uppercase text-[var(--color-text-secondary)] mb-1.5 sm:mb-3 animate-in">
+            <p className="font-display text-[0.481rem] sm:text-[0.6875rem] tracking-[0.25em] uppercase text-offwhite mb-1.5 sm:mb-3 animate-in">
               {t("hero_overline")}
             </p>
 
@@ -121,15 +121,15 @@ export default async function Home() {
             <div className="mt-4 sm:mt-8 flex flex-wrap gap-6 sm:gap-10 animate-in stagger-4">
               <div>
                 <p className="font-display text-[1.3125rem] sm:text-4xl text-terracotta">100%</p>
-                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)] mt-1">{t("hero_stat_free")}</p>
+                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-offwhite mt-1">{t("hero_stat_free")}</p>
               </div>
               <div>
                 <p className="font-display text-[1.3125rem] sm:text-4xl text-offwhite">QR</p>
-                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)] mt-1">{t("hero_stat_qr")}</p>
+                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-offwhite mt-1">{t("hero_stat_qr")}</p>
               </div>
               <div>
                 <p className="font-display text-[1.3125rem] sm:text-4xl text-offwhite">NYC</p>
-                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)] mt-1">{t("hero_stat_nyc")}</p>
+                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-offwhite mt-1">{t("hero_stat_nyc")}</p>
               </div>
             </div>
           </div>
@@ -137,7 +137,7 @@ export default async function Home() {
 
         {/* Scroll indicator */}
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-in stagger-5">
-          <div className="flex flex-col items-center gap-2 text-[var(--color-text-secondary)]">
+          <div className="flex flex-col items-center gap-2 text-offwhite">
             <span className="text-[0.5625rem] uppercase tracking-[0.2em]">{t("hero_scroll")}</span>
             <div className="w-[1px] h-8 bg-[var(--color-border-light)] relative overflow-hidden">
               <div

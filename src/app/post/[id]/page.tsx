@@ -98,7 +98,7 @@ export default async function PostPage({
     <div className="min-h-dvh">
       {/* Header */}
       <header className="border-b-2 border-[var(--color-border)] px-5 sm:px-6 py-5">
-        <div className="container-narrow flex items-center gap-4">
+        <div className="container-narrow flex flex-wrap items-center gap-4">
           <Link
             href={`/section/${post.section.slug}`}
             className="text-[var(--color-text-secondary)] hover:text-offwhite transition-colors"
@@ -118,7 +118,7 @@ export default async function PostPage({
               />
             </svg>
           </Link>
-          <h1 className="font-display text-lg uppercase tracking-tight text-offwhite flex-1">
+          <h1 className="font-display text-lg uppercase tracking-tight text-offwhite min-w-0 flex-1 basis-40">
             {post.section.name}
           </h1>
           {hasPrintView && (

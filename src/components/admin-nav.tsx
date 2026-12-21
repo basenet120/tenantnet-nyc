@@ -58,7 +58,7 @@ export default function AdminNav({
           <p className="text-xs text-[var(--color-terracotta-light)]">
             <span className="font-display uppercase tracking-wider">{t("role_system_admin")}</span>
             {" "}{t("system_viewing")}{" "}
-            <strong className="text-offwhite">{buildingName}</strong>
+            <strong className="text-offwhite"><bdi>{buildingName}</bdi></strong>
           </p>
           <ExitBuildingButton />
         </div>

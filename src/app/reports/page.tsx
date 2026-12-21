@@ -65,7 +65,7 @@ export default async function ReportsPage() {
   return (
     <div className="min-h-dvh" dir={dir}>
       <header className="border-b-2 border-[var(--color-border)] px-5 sm:px-6 py-5">
-        <div className="container-narrow flex items-center gap-4">
+        <div className="container-narrow flex flex-wrap items-center gap-4">
           <Link
             href="/dashboard"
             className="text-[var(--color-text-secondary)] hover:text-offwhite transition-colors"
@@ -79,9 +79,9 @@ export default async function ReportsPage() {
               />
             </svg>
           </Link>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1 basis-40">
             <h1 className="font-display text-2xl uppercase tracking-tight text-offwhite">{t("reports_title")}</h1>
-            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building?.name}</p>
+            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5"><bdi>{building?.name}</bdi></p>
           </div>
           <Link href="/send-report" className="btn btn-outline btn-sm no-underline">
             {t("reports_send")}

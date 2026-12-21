@@ -59,7 +59,7 @@ export default async function AuditLogPage({
           <div className="flex-1">
             <h1 className="font-display text-2xl uppercase tracking-tight text-offwhite">{t("audit_title")}</h1>
             <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">
-              {buildingId ? building?.name : t("audit_scope_system")}
+              {buildingId ? <bdi>{building?.name}</bdi> : t("audit_scope_system")}
             </p>
           </div>
         </div>

@@ -72,7 +72,7 @@ export default async function VaultPage() {
           </Link>
           <div className="flex-1">
             <h1 className="font-display text-2xl uppercase tracking-tight text-offwhite">{t("vault_title")}</h1>
-            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building?.name}</p>
+            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5"><bdi>{building?.name}</bdi></p>
           </div>
         </div>
       </header>

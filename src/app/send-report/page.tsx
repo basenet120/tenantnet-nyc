@@ -120,13 +120,13 @@ function SendReportForm() {
   return (
     <div className="min-h-dvh">
       <header className="border-b-2 border-[var(--color-border)] px-5 sm:px-6 py-5">
-        <div className="container-narrow flex items-center gap-4">
+        <div className="container-narrow flex flex-wrap items-center gap-4">
           <Link href="/dashboard" className="text-[var(--color-text-secondary)] hover:text-offwhite transition-colors" aria-label={t("nav_back_dashboard")}>
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 rtl:-scale-x-100" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
             </svg>
           </Link>
-          <h1 className="font-display text-xl uppercase tracking-tight text-offwhite flex-1">{t("report_title")}</h1>
+          <h1 className="font-display text-xl uppercase tracking-tight text-offwhite min-w-0 flex-1 basis-40">{t("report_title")}</h1>
           <Link href="/reports" className="btn btn-outline btn-sm no-underline">
             {t("reports_title")}
           </Link>

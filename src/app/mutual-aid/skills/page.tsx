@@ -56,7 +56,7 @@ export default async function SkillsPage() {
           </Link>
           <div className="flex-1 min-w-0">
             <h1 className="font-display text-2xl uppercase tracking-tight text-offwhite">{t("skills_title")}</h1>
-            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building?.name}</p>
+            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5"><bdi>{building?.name}</bdi></p>
           </div>
           {/* On a phone the title needs the width: the sage line under it says the same. The
               wrapper hides it, because a utility cannot undo the display of .badge. */}

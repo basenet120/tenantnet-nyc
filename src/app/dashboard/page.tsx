@@ -113,7 +113,8 @@ export default async function DashboardPage() {
         <div className="container-narrow flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-xl uppercase tracking-tight text-offwhite">
-              {building?.name ?? "Building"}
+              {/* Its own direction: in a right-to-left page the house number would land at the end. */}
+              <bdi>{building?.name ?? "Building"}</bdi>
             </h1>
             <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">
               {t("dashboard_tenantnet")}
