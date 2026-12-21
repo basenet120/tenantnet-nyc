@@ -1,1 +1,15 @@
-{}
+{
+  "sections_mutual_aid_label": "Mutual aid",
+  "sections_mutual_aid_on": "Mutual Aid: ON",
+  "sections_mutual_aid_off": "Mutual Aid: OFF",
+  "sections_mutual_aid_help": "A mutual-aid section is for offers, requests and invitations between neighbors. Its posts have no status, it is shown in its own colors, and it is always tenant-only: the management rep never sees it. A section cannot track issues and be a mutual-aid section.",
+  "sections_mutual_aid_confirm_on": "Make “{section}” a mutual-aid section? It becomes tenant-only: the management rep will no longer see this section or anything in it, their own comments there included. What they have already read or been emailed cannot be taken back.",
+  "sections_mutual_aid_confirm_off": "Make “{section}” an ordinary section again? It stays tenant-only.",
+  "sections_mutual_aid_enabled": "“{section}” is now a mutual-aid section",
+  "sections_mutual_aid_disabled": "“{section}” is now an ordinary section",
+  "sections_mutual_aid_conflict": "This section tracks issues, or holds posts that have a status, so it cannot be a mutual-aid section. Turn issue tracking off first, or add a new section.",
+  "sections_mutual_aid_locked": "A mutual-aid section is always tenant-only and never tracks issues. Turn mutual aid off first.",
+  "sections_mutual_aid_failed": "Failed to change the section",
+  "sections_resources_help": "The building's list of local resources, which tenants read next to the mutual-aid section, is kept on its own page.",
+  "sections_resources_link": "Local Resources List"
+}

@@ -51,6 +51,9 @@ export async function POST(
   await audited(session, async (tx, record) => {
     await tx.session.deleteMany({ where: { unitId: id } });
     await tx.passwordResetToken.deleteMany({ where: { unitId: id } });
+    // What the last household listed in the skills directory. It is shown to nobody from
+    // the moment the code changes (src/lib/mutual-aid.ts); this removes its words as well.
+    await tx.skillListing.deleteMany({ where: { unitId: id } });
 
     // A draft was never anyone's but that account's, so nobody is left who may read it. It
     // goes with the translations made of it, as when its author deletes it. Nothing is

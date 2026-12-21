@@ -408,8 +408,8 @@ describe.each(TENANT_SIDE)("a tenant-only section, for $who", ({ viewer }) => {
       { slug: "organizing", tenantOnly: true },
     ]);
     expect(form.sections).toEqual([
-      { id: w.open.id, name: "Open issues", tenantOnly: false },
-      { id: w.closed.id, name: CLOSED_NAME, tenantOnly: true },
+      { id: w.open.id, name: "Open issues", tenantOnly: false, mutualAid: false },
+      { id: w.closed.id, name: CLOSED_NAME, tenantOnly: true, mutualAid: false },
     ]);
   });
 

@@ -7,6 +7,13 @@ import { prisma } from "@/lib/db";
 // src/lib/post-filters.ts then hides it, and everything in it, from a management rep. Only
 // the tenant side sets or clears the flag (a management rep is answered 403 here whatever
 // it sends), and both are recorded in the audit log.
+//
+// A section is a mutual-aid section when `mutualAid` is true: its posts never get a status
+// (postColumns() in src/lib/post-input.ts) and it is shown in its own colours. Such a
+// section is always tenant-only and never tracks issues. The database refuses anything else
+// (CHECK "sections_mutual_aid_kind"); these routes refuse it first, and say why.
+
+const MUTUAL_AID_KIND = "A mutual-aid section is always tenant-only and never tracks issues.";
 
 export async function PUT(request: NextRequest) {
   const session = await getSession();
@@ -20,7 +27,7 @@ export async function PUT(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { id, name, description, hasIssueTracking, sortOrder, tenantOnly } = body;
+  const { id, name, description, hasIssueTracking, sortOrder, tenantOnly, mutualAid } = body;
 
   if (!id) {
     return NextResponse.json({ error: "id is required" }, { status: 400 });
@@ -29,6 +36,9 @@ export async function PUT(request: NextRequest) {
   // "true" as text, or 1, must not pass for a flag that decides who reads a section.
   if (tenantOnly !== undefined && typeof tenantOnly !== "boolean") {
     return NextResponse.json({ error: "tenantOnly must be true or false" }, { status: 400 });
+  }
+  if (mutualAid !== undefined && typeof mutualAid !== "boolean") {
+    return NextResponse.json({ error: "mutualAid must be true or false" }, { status: 400 });
   }
 
   const buildingId = sessionBuildingId(session);
@@ -45,6 +55,35 @@ export async function PUT(request: NextRequest) {
   if (hasIssueTracking !== undefined) data.hasIssueTracking = hasIssueTracking;
   if (sortOrder !== undefined) data.sortOrder = sortOrder;
   if (tenantOnly !== undefined) data.tenantOnly = tenantOnly;
+  if (mutualAid !== undefined) data.mutualAid = mutualAid;
+  // Making a section a mutual-aid one closes it to management, in the same request.
+  if (mutualAid === true) data.tenantOnly = true;
+
+  // What the section would be once this request is done. A section cannot be a mutual-aid
+  // one and track issues, or be open to management: refused, never settled by guessing
+  // which of the two was meant. 400 when the request itself asks for both, 409 when it
+  // asks for one and the section, as stored, is the other.
+  const wouldBeMutualAid = mutualAid ?? existing.mutualAid;
+  if (wouldBeMutualAid) {
+    const tracksIssues = hasIssueTracking ?? existing.hasIssueTracking;
+    const openToManagement = tenantOnly === false;
+    if (tracksIssues || openToManagement) {
+      const askedForBoth = mutualAid === true && (hasIssueTracking !== undefined || openToManagement);
+      return NextResponse.json({ error: MUTUAL_AID_KIND }, { status: askedForBoth ? 400 : 409 });
+    }
+  }
+
+  // A post keeps the status it was given when issue tracking is switched off. A mutual-aid
+  // section holds no post with a status, and nobody's status is removed to make it one.
+  if (wouldBeMutualAid && !existing.mutualAid) {
+    const withStatus = await prisma.post.count({ where: { sectionId: id, status: { not: null } } });
+    if (withStatus > 0) {
+      return NextResponse.json(
+        { error: "This section holds posts that have a status, so it cannot be a mutual-aid section. Add a new section instead." },
+        { status: 409 },
+      );
+    }
+  }
 
   // Opening a tenant-only section would show a management rep every post in it that is open
   // to the whole building. Tenants wrote those on the promise that management could not read
@@ -83,6 +122,14 @@ export async function PUT(request: NextRequest) {
         details: { section: section.name },
       });
     }
+    if (section.mutualAid !== existing.mutualAid) {
+      await record({
+        kind: section.mutualAid ? "section_made_mutual_aid" : "section_mutual_aid_ended",
+        buildingId: section.buildingId,
+        subjectId: id,
+        details: { section: section.name },
+      });
+    }
     return section;
   });
 
@@ -106,7 +153,7 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { name, slug, description, hasIssueTracking, tenantOnly } = body;
+  const { name, slug, description, hasIssueTracking, tenantOnly, mutualAid } = body;
 
   if (!name || !slug) {
     return NextResponse.json(
@@ -117,6 +164,12 @@ export async function POST(request: NextRequest) {
 
   if (tenantOnly !== undefined && typeof tenantOnly !== "boolean") {
     return NextResponse.json({ error: "tenantOnly must be true or false" }, { status: 400 });
+  }
+  if (mutualAid !== undefined && typeof mutualAid !== "boolean") {
+    return NextResponse.json({ error: "mutualAid must be true or false" }, { status: 400 });
+  }
+  if (mutualAid === true && (hasIssueTracking || tenantOnly === false)) {
+    return NextResponse.json({ error: MUTUAL_AID_KIND }, { status: 400 });
   }
 
   const maxResult = await prisma.section.aggregate({
@@ -133,7 +186,9 @@ export async function POST(request: NextRequest) {
         buildingId,
         description: description ?? "",
         hasIssueTracking: hasIssueTracking ?? false,
-        tenantOnly: tenantOnly ?? false,
+        // A mutual-aid section starts out tenant-only: it is never anything else.
+        tenantOnly: mutualAid === true ? true : (tenantOnly ?? false),
+        mutualAid: mutualAid ?? false,
         sortOrder: nextSortOrder,
       },
     });
@@ -142,6 +197,9 @@ export async function POST(request: NextRequest) {
     // as its own entry, like every later change of the flag.
     if (section.tenantOnly) {
       await record({ kind: "section_closed_to_management", buildingId, subjectId: section.id, details: { section: section.name } });
+    }
+    if (section.mutualAid) {
+      await record({ kind: "section_made_mutual_aid", buildingId, subjectId: section.id, details: { section: section.name } });
     }
     return section;
   });

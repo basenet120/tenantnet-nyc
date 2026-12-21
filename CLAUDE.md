@@ -45,7 +45,7 @@ npx prisma migrate deploy    # apply the migrations to the database in .env
 npx prisma migrate status    # names that database; says what is not applied
 npx prisma migrate dev --name <name>   # write and apply a migration after a schema change
 npx prisma generate          # regenerate the client; migrate dev does not do it
-npx prisma db seed           # 1 building, 17 units, 5 sections, 2 admins; needs ADMIN_PASSWORD
+npx prisma db seed           # 1 building, 17 units, 6 sections, 2 admins; needs ADMIN_PASSWORD
 npx prisma studio            # browse the data
 npx tsx scripts/prewarm-translations.ts   # translate everything ahead of time; needs ANTHROPIC_API_KEY
 ```
@@ -105,6 +105,8 @@ code.
 | `report-email.ts`, `report-wording.ts` | the two emails a report goes out as; `senderText()`, `roleText()`, `agentText()` for the pages |
 | `vault.ts` | `vaultWhere()`, `vaultKeeper()`, `keptVaultWhere()`, `vaultViewer()`: who sees and who keeps a document; `vaultToken()`, `reserveUpload()`, `removeDocuments()`, `clearAbandonedDocuments()` |
 | `vault-limits.ts` | `VAULT_LIMITS`, `VAULT_TYPES`, `VAULT_AUDIENCES`, `formatBytes()`: the vault's limits, read by the browser too |
+| `mutual-aid.ts` | `mutualAidReader()`: who reads the skills directory and the list of local resources; `currentSkillListings()`: which entries of the directory exist for anyone; `readSkillInput()`, `readResourceInput()`; `SKILL_RATE_LIMIT`, `KEEPER_RATE_LIMIT` |
+| `mutual-aid-limits.ts` | `SKILLS`, `isSkill()`, `MUTUAL_AID_LIMITS`, `PHONE_PATTERN`: no database, so the forms read it too |
 | `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`, `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()` |
@@ -191,9 +193,9 @@ row ("A unit's account, and `since`").
 
 | Who | Belongs to | May |
 | --- | --- | --- |
-| unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; print its posts and sent reports as records; keep documents of its own in the vault and read the building's documents for tenants; read the building's audit log. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
-| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; invite a management rep; see tenant names; read, mark and thread every sent report of the building; print posts and sent reports as records; keep the building's documents in the vault; read the building's audit log. It is never shown a draft, a post to named units or a unit's own document |
-| `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, open a print view, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, or any of the audit log |
+| unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; print its posts and sent reports as records; keep documents of its own in the vault and read the building's documents for tenants; read the skills directory and keep its own entry in it; read the list of local resources; read the building's audit log. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
+| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; invite a management rep; see tenant names; read, mark and thread every sent report of the building; print posts and sent reports as records; keep the building's documents in the vault; read the skills directory and remove an entry from it; keep the list of local resources; read the building's audit log. It is never shown a draft, a post to named units or a unit's own document |
+| `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, open a print view, see a mutual-aid section, the skills directory or the list of local resources, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, or any of the audit log |
 | `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, sees no sent report and has no vault |
 
 **A post has one of four levels** (`posts.visibility`), chosen by its author when it is
@@ -404,6 +406,11 @@ acted is stored (`actorId`) and shown to nobody. Times are shown in New York tim
 | `vault_document_deleted` | `DELETE /api/vault/[id]`, when an admin deletes a document of the building |
 | `vault_audience_changed` | `PATCH /api/vault/[id]` |
 | `building_entered`, `building_left` | `POST /api/admin/system/switch-building`, in the log of the building entered or left |
+| `section_made_mutual_aid`, `section_mutual_aid_ended` | `POST /api/admin/sections`, `PUT /api/admin/sections` |
+| `skill_listing_removed` | `DELETE /api/admin/skills/[id]` |
+| `resource_added` | `POST /api/admin/resources` |
+| `resource_changed` | `PUT /api/admin/resources/[id]` |
+| `resource_removed` | `DELETE /api/admin/resources/[id]` |
 | `signup_status_changed` | `PATCH /api/admin/system/signups`, in no building |
 
 A new kind of entry about a post is not printed in the post's history until it is added
@@ -414,13 +421,64 @@ Not recorded: a bulletin (the post is its own record, under the admin's role), a
 own notification settings and password, what a unit does with its own account, and the
 accounts the seed creates. Sending a report (the report is its own record) and a unit
 marking its own report (that is on the report's timeline). An upload to the vault, dropping
-an upload nobody was shown, and what a unit does with its own documents. The drafts a
+an upload nobody was shown, and what a unit does with its own documents or with its own
+entry in the skills directory. The drafts a
 rotation deletes: no admin is ever told that a unit has one. Signing out, or a session that
 expires, inside a building leaves no `building_left`.
 
 A route that records is tested for three things, with `tests/helpers/audit-log.ts`: the
 action leaves exactly the entries it should, a refused attempt leaves none, and the action
 is undone when its entry cannot be written. `tests/README.md` says how.
+
+## Mutual aid
+
+Three things for neighbours, none of them for a management rep.
+
+- **A mutual-aid section** is a section with `mutualAid: true`. Its posts never get a status
+  (`postColumns()` in `src/lib/post-input.ts`; the two routes in which an admin sets a
+  status answer 409 for one), and the section page shows none and has no status filter. It
+  is always tenant-only and never issue-tracking: the routes in
+  `src/app/api/admin/sections/route.ts` refuse anything else (400 when one request asks for
+  both, 409 when it asks for one and the stored section is the other), and so does the
+  database (CHECK `sections_mutual_aid_kind`, which exists only in the migration SQL).
+  Because it is tenant-only, `sectionVisibilityWhere()` hides it and everything in it from
+  a management rep: there is no second rule. A section that holds a post with a status
+  cannot become one. Ending mutual aid leaves the section tenant-only.
+- **The skills directory** (`/mutual-aid/skills`, table `skill_listings`): what a household
+  says it can help with. Opt-in, one entry a unit: skills from `SKILLS` and a note. Only
+  the unit adds, changes or removes its entry (`PUT` and `DELETE /api/skills`, the unit
+  taken from the session). An entry shows the unit's label and what the unit wrote; nothing
+  else is read from `units`.
+- **The list of local resources** (`/mutual-aid/resources`, table `local_resources`):
+  businesses and services near the building, never people. Kept by the tenant rep and by a
+  system admin who has entered the building (`/api/admin/resources`).
+
+Rules:
+
+- **Who reads both is `mutualAidReader(session)`** in `src/lib/mutual-aid.ts`: `"unit"`,
+  `"keeper"` (tenant rep, system admin) or `null`. A management rep gets `null`, and so
+  does a role added later until it is added there. The pages answer 404 for `null`. No page
+  a management rep can open may read either table or count its rows.
+- **An entry of the directory is a household's, not an apartment's.** It is stored with the
+  unit's `qrTokenCreatedAt` (`ownerSince`), as a unit's vault documents are. A rotated door
+  code changes that column and the entry is shown to nobody from then on; the rotate route
+  deletes the row as well. Read entries only through `currentSkillListings(buildingId, id?)`,
+  which applies it. Anything else that resets a unit's account must change
+  `qrTokenCreatedAt` too.
+- An admin can remove an entry of the directory, never add or change one. The removal is
+  recorded with the unit's label, which every reader of the log could read in the
+  directory, and never with the note or the skills.
+- **Nothing of an entry of the list goes into the audit log, not even its name.** A name is
+  free text, an entry of the log cannot be removed, and a name that turned out to be a
+  person's would be kept for good.
+- A website in the list is stored only if it is `http` or `https` and has no user name or
+  password in it, as `new URL()` wrote it out. Every field is shown as text.
+- A system admin who has entered no building is sent to `/admin/system` by the pages and
+  answered 400 by the routes: there is no directory or list of every building.
+- The sage look is `src/components/mutual-aid.module.css`. The site's `.btn`, `.card` and
+  `.badge` are not in a cascade layer, so a Tailwind utility cannot restyle or hide them: a
+  rule that goes with one of them names it (`:global(.btn).button`).
+- Notes and entries are shown as written; `POST /api/translate` does not know them.
 
 ## Sent reports
 
@@ -470,7 +528,9 @@ rule. Whoever may see a report may mark it.
 - Parse with `await request.json().catch(() => null)` and check the type of every field:
   bad input is a 400, never a 500. (Some older admin routes do not do this yet.)
 - Lengths: `CONTENT_LIMITS` (title 200, post 10,000, comment 5,000) and `ACCOUNT_LIMITS`
-  (name 100, phone 30, email 320). They are enforced in the routes, not in the schema.
+  (name 100, phone 30, email 320), and `MUTUAL_AID_LIMITS` (a directory note 300; a
+  resource's name 100, description 300, phone 30, address 200, website 500; 100 resources a
+  building). They are enforced in the routes, not in the schema.
 - Posts, comments and bulletins refuse text containing a NUL character with 400: Postgres
   cannot store it.
 - An address someone typed is checked with `EMAIL_PATTERN` (one address, nothing that
@@ -505,6 +565,8 @@ rather than the address. A refusal is a 429 with `Retry-After`.
 | `/api/vault/uploads` | 30 per hour | account |
 | `/api/vault/[id]/complete` | 60 per hour | account |
 | `GET /api/vault/[id]` | 120 per hour | account |
+| `PUT /api/skills` | 30 per hour | unit |
+| `/api/admin/resources`, `/api/admin/resources/[id]`, `/api/admin/skills/[id]` | 60 per hour, counted together | admin |
 | `/api/admin/invite-mgmt` | 10 per hour | admin |
 | `/api/building-signup` | 5 per hour; 3 confirmation emails per day | client address; inbox |
 

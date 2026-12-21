@@ -293,6 +293,8 @@ neighbors.
 
 ### Mutual Aid Board
 
+**Status:** Shipped in December 2026 (phase B11).
+
 **What:** Lightweight section for non-complaint posts: "I have an extra
 A/C unit free to anyone who needs it," "Looking for a babysitter for
 Thursday," "Anyone want to organize a hallway potluck?" Different visual
@@ -303,6 +305,10 @@ neighbors, not just complaint-filers. Building social fabric makes
 collective action work better when it's needed.
 
 ### Skill Exchange / Local Resources
+
+**Status:** Shipped in December 2026 (phase B11). The skills are a fixed list with a short
+note, by unit and never by name; the list of resources is kept by the tenant rep and is for
+businesses and services, not people.
 
 **What:** Per-building directory of opt-in tenant skills (electrician,
 nurse, lawyer, translator, plumber, contractor) so neighbors can ask each

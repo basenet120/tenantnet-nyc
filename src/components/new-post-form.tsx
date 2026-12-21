@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { ImageUpload } from "@/components/image-upload";
 import { useI18n } from "@/components/i18n-provider";
+import styles from "@/components/mutual-aid.module.css";
 import { TenantOnlyNotice } from "@/components/tenant-only-notice";
 import { IMAGE_LIMITS } from "@/lib/constants";
 
@@ -16,7 +17,7 @@ type Level = "building" | "admin_only" | "units" | "draft";
 type Draft = { id: string; title: string; content: string; sectionId: string; imageUrls: string[] };
 
 type Props = {
-  sections: { id: string; name: string; tenantOnly: boolean }[];
+  sections: { id: string; name: string; tenantOnly: boolean; mutualAid: boolean }[];
   /** The other units of the building, for a post to chosen units. Empty for an admin. */
   units: { id: string; label: string }[];
   levels: Level[];
@@ -48,7 +49,9 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
   const [error, setError] = useState("");
 
   // Whether management reads the post depends on the section it goes into as well.
-  const tenantOnly = sections.find((section) => section.id === sectionId)?.tenantOnly ?? false;
+  const chosenSection = sections.find((section) => section.id === sectionId);
+  const tenantOnly = chosenSection?.tenantOnly ?? false;
+  const mutualAid = chosenSection?.mutualAid ?? false;
 
   const description: Record<Level, string> = {
     building: tenantOnly ? t("level_building_desc_tenant_only") : t("level_building_desc"),
@@ -168,6 +171,13 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
                 </option>
               ))}
             </select>
+            {/* No status will be put on the post: said before it is written. */}
+            {mutualAid && (
+              <p className={`${styles.band} mt-3 text-sm text-offwhite`}>
+                <span className="badge badge-sage me-2">{t("mutual_aid_badge")}</span>
+                {t("mutual_aid_form_note")}
+              </p>
+            )}
             {tenantOnly && (
               <TenantOnlyNotice className="mt-3" badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
             )}
@@ -282,7 +292,7 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
           <button
             type="submit"
             disabled={submitting}
-            className="btn btn-primary w-full disabled:opacity-40 disabled:cursor-not-allowed"
+            className={`btn w-full disabled:opacity-40 disabled:cursor-not-allowed ${mutualAid ? styles.button : "btn-primary"}`}
           >
             {savingDraft
               ? submitting ? t("new_post_saving") : t("new_post_save_draft")

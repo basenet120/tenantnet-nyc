@@ -99,6 +99,8 @@ export function buildBreadcrumb(pathname: string, t: (key: any) => string): Segm
     "/reports": t("reports_title"),
     "/vault": t("vault_title"),
     "/audit-log": t("audit_title"),
+    "/mutual-aid/skills": t("skills_title"),
+    "/mutual-aid/resources": t("resources_title"),
   };
   if (TENANT_ROUTES[pathname]) {
     crumbs.push({ href: pathname, label: TENANT_ROUTES[pathname] });

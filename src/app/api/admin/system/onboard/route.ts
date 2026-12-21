@@ -119,6 +119,8 @@ export async function POST(request: Request) {
       { name: "Building Bulletins", slug: "bulletins", description: "Announcements, water shutoffs, events", hasIssueTracking: false, sortOrder: 3 },
       { name: "Community", slug: "community", description: "General discussion, selling, lending, recommendations", hasIssueTracking: false, sortOrder: 4 },
       { name: "Safety & Security", slug: "safety", description: "Door locks, suspicious activity, fire safety", hasIssueTracking: true, sortOrder: 5 },
+      // Offers and requests between neighbours: no status, and never shown to management.
+      { name: "Mutual Aid", slug: "mutual-aid", description: "Offers, requests and invitations between neighbors", hasIssueTracking: false, mutualAid: true, tenantOnly: true, sortOrder: 6 },
     ];
 
     for (const section of defaultSections) {

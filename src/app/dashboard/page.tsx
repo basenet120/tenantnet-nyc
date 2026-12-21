@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { MutualAidLinks, RESOURCES_PATH, SKILLS_PATH } from "@/components/mutual-aid-links";
 import { PostCard } from "@/components/post-card";
 import { SectionNav } from "@/components/section-nav";
 import { BuildingRecordsBrowser } from "@/components/building-records-browser";
@@ -19,7 +20,7 @@ type PostWithRelations = {
   status: string | null;
   visibility: string;
   createdAt: Date;
-  section: { name: string; tenantOnly: boolean };
+  section: { name: string; tenantOnly: boolean; mutualAid: boolean };
   unit: { label: string } | null;
   admin: { email: string; role: string; name: string | null } | null;
   _count: { comments: number; images: number };
@@ -163,6 +164,7 @@ export default async function DashboardPage() {
                   isPinned={post.isPinned}
                   visibility={post.visibility}
                   tenantOnly={post.section.tenantOnly}
+                  mutualAid={post.section.mutualAid}
                   createdAt={post.createdAt}
                   commentCount={post._count.comments}
                   imageCount={post._count.images}
@@ -201,6 +203,7 @@ export default async function DashboardPage() {
                   isPinned={post.isPinned}
                   visibility={post.visibility}
                   tenantOnly={post.section.tenantOnly}
+                  mutualAid={post.section.mutualAid}
                   createdAt={post.createdAt}
                   commentCount={post._count.comments}
                   imageCount={post._count.images}
@@ -217,6 +220,18 @@ export default async function DashboardPage() {
           <h2 className="section-label">{t("dashboard_sections")}</h2>
           <SectionNav sections={sections} tenantOnlyLabel={t("tenant_only_badge")} />
         </section>
+
+        {/* The skills directory and the list of local resources: for the tenant side only.
+            A management rep is not told that either exists. */}
+        {!isMgmtRep && (
+          <MutualAidLinks
+            label={t("mutual_aid_more_label")}
+            ways={[
+              { href: SKILLS_PATH, title: t("skills_title"), description: t("skills_link_desc") },
+              { href: RESOURCES_PATH, title: t("resources_title"), description: t("resources_link_desc") },
+            ]}
+          />
+        )}
 
         {/* Recent Posts */}
         <section>
@@ -236,6 +251,7 @@ export default async function DashboardPage() {
                 isPinned={post.isPinned}
                 visibility={post.visibility}
                 tenantOnly={post.section.tenantOnly}
+                mutualAid={post.section.mutualAid}
                 createdAt={post.createdAt}
                 commentCount={post._count.comments}
                 imageCount={post._count.images}

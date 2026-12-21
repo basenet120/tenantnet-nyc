@@ -35,6 +35,9 @@ async function main() {
   let building = await prisma.building.findFirst({
     where: { address: buildingData.address },
   });
+  // False when the building was there before this run: it is then given nothing that its
+  // tenant rep did not add.
+  const isNewBuilding = !building;
 
   if (!building) {
     building = await prisma.building.create({
@@ -129,6 +132,23 @@ async function main() {
     }
   }
 
+  // A building that starts here starts with a mutual-aid section, as one that a system
+  // admin onboards does. A building that exists is left as it is: whether it has such a
+  // section is its tenant rep's to decide, on /admin/sections.
+  if (isNewBuilding) {
+    await prisma.section.create({
+      data: {
+        name: "Mutual Aid",
+        slug: "mutual-aid",
+        description: "Offers, requests and invitations between neighbors",
+        mutualAid: true,
+        tenantOnly: true,
+        sortOrder: 6,
+        buildingId: building.id,
+      },
+    });
+  }
+
   // 6. Generate NYC building records
   const existingRecords = await prisma.buildingRecord.count({
     where: { buildingId: building.id },
@@ -159,7 +179,7 @@ async function main() {
     console.log(`Generated ${recordUrls.length} NYC record links`);
   }
 
-  console.log("Seeded: 1 building, 2 admins (system + tenant rep), 17 units, 5 sections");
+  console.log(`Seeded: 1 building, 2 admins (system + tenant rep), 17 units, 5 sections${isNewBuilding ? " and a mutual-aid section" : ""}`);
 }
 
 main()

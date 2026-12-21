@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import AdminNav from "@/components/admin-nav";
 import { useAdminContext } from "@/lib/use-admin-context";
@@ -13,6 +14,7 @@ type Section = {
   slug: string;
   hasIssueTracking: boolean;
   tenantOnly: boolean;
+  mutualAid: boolean;
 };
 
 function generateSlug(name: string): string {
@@ -32,6 +34,7 @@ export default function AdminSectionsPage() {
   const [newName, setNewName] = useState("");
   const [newIssueTracking, setNewIssueTracking] = useState(false);
   const [newTenantOnly, setNewTenantOnly] = useState(false);
+  const [newMutualAid, setNewMutualAid] = useState(false);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -89,6 +92,28 @@ export default function AdminSectionsPage() {
     }
   }
 
+  async function toggleMutualAid(section: Section) {
+    const mutualAid = !section.mutualAid;
+    const named = (text: string) => text.replace("{section}", section.name);
+    if (!confirm(named(mutualAid ? t("sections_mutual_aid_confirm_on") : t("sections_mutual_aid_confirm_off")))) return;
+
+    const res = await fetch("/api/admin/sections", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: section.id, mutualAid }),
+    });
+
+    if (res.ok) {
+      // The answer is the section as it is now: making one a mutual-aid section also made it tenant-only.
+      const saved: Section = await res.json();
+      setSections((prev) => prev.map((s) => (s.id === section.id ? { ...s, mutualAid: saved.mutualAid, tenantOnly: saved.tenantOnly } : s)));
+      toast.success(named(mutualAid ? t("sections_mutual_aid_enabled") : t("sections_mutual_aid_disabled")));
+    } else {
+      // 409: the section tracks issues, or holds posts that have a status.
+      toast.error(res.status === 409 ? t("sections_mutual_aid_conflict") : t("sections_mutual_aid_failed"));
+    }
+  }
+
   async function addSection(e: React.FormEvent) {
     e.preventDefault();
     if (!newName.trim()) return;
@@ -102,8 +127,10 @@ export default function AdminSectionsPage() {
       body: JSON.stringify({
         name: newName.trim(),
         slug,
-        hasIssueTracking: newIssueTracking,
-        tenantOnly: newTenantOnly,
+        // A mutual-aid section never tracks issues and is always tenant-only.
+        hasIssueTracking: newIssueTracking && !newMutualAid,
+        tenantOnly: newTenantOnly || newMutualAid,
+        mutualAid: newMutualAid,
       }),
     });
 
@@ -113,6 +140,7 @@ export default function AdminSectionsPage() {
       setNewName("");
       setNewIssueTracking(false);
       setNewTenantOnly(false);
+      setNewMutualAid(false);
       toast.success(`Section "${section.name}" added`);
     } else {
       toast.error("Failed to add section");
@@ -139,6 +167,18 @@ export default function AdminSectionsPage() {
         <p className="mt-3 text-xs text-[var(--color-text-secondary)]">{tApp("tenant_only_discovery")}</p>
       </div>
 
+      {/* What a mutual-aid section is, and where the list that goes with it is kept. */}
+      <div className="mt-4 card-dark border-l-[3px] border-l-sage">
+        <p className="text-sm text-offwhite">
+          <span className="badge badge-sage me-2">{t("sections_mutual_aid_label")}</span>
+          {t("sections_mutual_aid_help")}
+        </p>
+        <p className="mt-3 text-xs text-[var(--color-text-secondary)]">{t("sections_resources_help")}</p>
+        <Link href="/mutual-aid/resources" className="btn btn-outline btn-sm mt-3 no-underline">
+          {t("sections_resources_link")}
+        </Link>
+      </div>
+
       {/* Section List */}
       <div className="mt-8">
         {loading ? (
@@ -156,6 +196,7 @@ export default function AdminSectionsPage() {
                   <p className="text-sm font-semibold text-offwhite">
                     {section.name}
                     {section.tenantOnly && <span className="badge badge-sage ms-2">{t("sections_tenant_only_label")}</span>}
+                    {section.mutualAid && <span className="badge badge-sage ms-2">{t("sections_mutual_aid_label")}</span>}
                   </p>
                   <p className="text-xs text-[var(--color-text-secondary)]">
                     /{section.slug}
@@ -163,7 +204,19 @@ export default function AdminSectionsPage() {
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
                   <button
+                    onClick={() => toggleMutualAid(section)}
+                    className={`btn btn-sm ${
+                      section.mutualAid ? "btn-primary" : "btn-outline"
+                    }`}
+                  >
+                    {section.mutualAid ? t("sections_mutual_aid_on") : t("sections_mutual_aid_off")}
+                  </button>
+                  {/* A mutual-aid section is always tenant-only and never tracks issues:
+                      neither can be switched until mutual aid is off. */}
+                  <button
                     onClick={() => toggleTenantOnly(section)}
+                    disabled={section.mutualAid}
+                    title={section.mutualAid ? t("sections_mutual_aid_locked") : undefined}
                     className={`btn btn-sm ${
                       section.tenantOnly ? "btn-primary" : "btn-outline"
                     }`}
@@ -172,6 +225,8 @@ export default function AdminSectionsPage() {
                   </button>
                   <button
                     onClick={() => toggleIssueTracking(section)}
+                    disabled={section.mutualAid}
+                    title={section.mutualAid ? t("sections_mutual_aid_locked") : undefined}
                     className={`btn btn-sm ${
                       section.hasIssueTracking ? "btn-primary" : "btn-outline"
                     }`}
@@ -208,7 +263,8 @@ export default function AdminSectionsPage() {
             <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer pb-1">
               <input
                 type="checkbox"
-                checked={newIssueTracking}
+                checked={newIssueTracking && !newMutualAid}
+                disabled={newMutualAid}
                 onChange={(e) => setNewIssueTracking(e.target.checked)}
                 className="accent-[var(--color-terracotta)]"
               />
@@ -217,11 +273,21 @@ export default function AdminSectionsPage() {
             <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer pb-1">
               <input
                 type="checkbox"
-                checked={newTenantOnly}
+                checked={newTenantOnly || newMutualAid}
+                disabled={newMutualAid}
                 onChange={(e) => setNewTenantOnly(e.target.checked)}
                 className="accent-[var(--color-terracotta)]"
               />
               {t("sections_tenant_only_label")}
+            </label>
+            <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer pb-1">
+              <input
+                type="checkbox"
+                checked={newMutualAid}
+                onChange={(e) => setNewMutualAid(e.target.checked)}
+                className="accent-[var(--color-sage)]"
+              />
+              {t("sections_mutual_aid_label")}
             </label>
             <button
               type="submit"

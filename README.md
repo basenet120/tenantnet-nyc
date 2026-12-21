@@ -95,7 +95,7 @@ and host it prints before running anything else against it.
 npx prisma db seed
 ```
 
-Creates one building (449 West 125th Street) with 17 units and 5 sections, and two admins:
+Creates one building (449 West 125th Street) with 17 units and 6 sections (the sixth, Mutual Aid, only when the seed creates the building), and two admins:
 a system admin with the address in `ADMIN_EMAIL`, and a tenant rep, `rep@tenantnet.nyc`.
 Both get `ADMIN_PASSWORD`. It can be run again: it adds what is missing and leaves
 existing passwords alone.

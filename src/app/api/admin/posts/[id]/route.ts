@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { afterResponse } from "@/lib/after-response";
 import { audited } from "@/lib/audit-log";
 import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { notifyStatusChange } from "@/lib/notifications";
 import { canViewPost } from "@/lib/post-filters";
 import { PostStatus } from "@/generated/prisma/client";
@@ -45,6 +46,12 @@ export async function PATCH(
   }
 
   const newStatus = data.status;
+
+  // A post in a mutual-aid section never has a status: an offer or a request between
+  // neighbours is not an issue for anyone to acknowledge or fix.
+  if (newStatus && (await prisma.post.count({ where: { id, section: { mutualAid: true } } })) > 0) {
+    return NextResponse.json({ error: "Posts in a mutual-aid section have no status" }, { status: 409 });
+  }
 
   const { post, before } = await audited(session, async (tx, record) => {
     // Read first, so that a pin or a status set to what it already was is neither recorded
