@@ -5,7 +5,7 @@
   "gov_mode_association": "Tenant association",
   "gov_mode_coop": "Co-op board",
   "gov_mode_condo": "Condo board",
-  "gov_mode_note": "The building's admin log records the change. Choosing nothing hides the meetings and motions and deletes none of them. An association cannot become a board, or a board an association, once it has a meeting or a motion.",
+  "gov_mode_note": "The building's admin log records the change. Choosing nothing hides the meetings and motions and deletes none of them. An association cannot become a board, or a board an association, once it has an open meeting or a motion. With a board, property management may read open meetings with their minutes and the results of motions voted at them; of an association it is told nothing.",
   "gov_mode_save": "Save",
   "gov_mode_saved": "Saved",
   "gov_mode_error": "That did not work. Please try again."

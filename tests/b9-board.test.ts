@@ -270,6 +270,15 @@ describe("a board member", () => {
     expect(elementsNamed(await GovernancePage(), "MeetingForm")).toEqual([expect.objectContaining({ audience: "closed" })]);
   });
 
+  it("who also writes motions is told that the session does not exist when attaching one", async () => {
+    const s = await scene();
+    await signInAsAdmin(await createAdminWithRole(await createRole({ permissions: ["board", "association"] }), s.building.id));
+    const answer = await writeDraft(request("POST", { title: "Mine", anonymous: false, meetingId: s.upcoming.id }));
+    expect([answer.status, await answer.text()]).toEqual([404, '{"error":"Meeting not found"}']);
+    // Nor is it offered.
+    for (const form of elementsNamed(await GovernancePage(), "MotionForm")) expect(JSON.stringify(form)).not.toContain(SECRET);
+  });
+
   it("who does not hold `association` keeps no open meeting", async () => {
     const s = await scene();
     await signInAsAdmin(s.member);

@@ -2297,6 +2297,18 @@ Posts
 Admins
 4
 Sections
+<h2>Association or board</h2>
+<form>
+<label>How this building governs itself</label>
+<select>
+<option value="none" selected>Nothing: the pages do not exist</option>
+<option value="association">Tenant association</option>
+<option value="coop">Co-op board</option>
+<option value="condo">Condo board</option>
+</select>
+The building&#x27;s admin log records the change. Choosing nothing hides the meetings and motions and deletes none of them. An association cannot become a board, or a board an association, once it has an open meeting or a motion. With a board, property management may read open meetings with their minutes and the results of motions voted at them; of an association it is told nothing.
+<button type="submit" disabled>Save</button>
+</form>
 <h2>Admins</h2>
 <li>
 Rita Rep
@@ -2439,6 +2451,18 @@ Posts
 Admins
 2
 Sections
+<h2>Association or board</h2>
+<form>
+<label>How this building governs itself</label>
+<select>
+<option value="none" selected>Nothing: the pages do not exist</option>
+<option value="association">Tenant association</option>
+<option value="coop">Co-op board</option>
+<option value="condo">Condo board</option>
+</select>
+The building&#x27;s admin log records the change. Choosing nothing hides the meetings and motions and deletes none of them. An association cannot become a board, or a board an association, once it has an open meeting or a motion. With a board, property management may read open meetings with their minutes and the results of motions voted at them; of an association it is told nothing.
+<button type="submit" disabled>Save</button>
+</form>
 <h2>Admins</h2>
 <li>
 Otherside rep
