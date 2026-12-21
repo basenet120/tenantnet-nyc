@@ -316,8 +316,10 @@ route uses them. A route in which an admin changes or removes something does it 
 ## Audit log
 
 What an admin did, when, and in which role: the table `audit_log` (model `AuditLogEntry`),
-written and read only through `src/lib/audit-log.ts`. The tenant side of a building reads
-it at `/audit-log`, to check what its admins do with tenants' posts.
+written only through `src/lib/audit-log.ts`, which also decides what each reader is shown
+of it. (`nextAccountStart()` reads the date of the newest entry about a unit, and shows
+nothing.) The tenant side of a building reads it at `/audit-log`, to check what its admins
+do with tenants' posts.
 
 **A route in which an admin changes or removes something does it inside `audited()`.** The
 work and its entries are one transaction: an entry that cannot be written undoes the
