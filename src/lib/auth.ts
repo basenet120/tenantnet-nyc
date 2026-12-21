@@ -39,7 +39,7 @@ async function currentSessionRow() {
     where: { token: sessionToken },
     include: {
       unit: { select: { id: true, label: true, buildingId: true, isRegistered: true, qrTokenCreatedAt: true } },
-      admin: { select: { id: true, email: true, name: true, isSystemAdmin: true, memberships: { select: MEMBERSHIP_ROLE } } },
+      admin: { select: { id: true, email: true, name: true, isSystemAdmin: true } },
     },
   });
 
@@ -84,7 +84,11 @@ export async function getSession(): Promise<SessionData> {
     // now. Without a role there it has no session: the role was taken away, the building
     // was deleted, or the session names no building. Code that scopes by building must
     // never read a missing building as "every building", so there is no session to read.
-    const membership = session.buildingId ? admin.memberships.find((held) => held.buildingId === session.buildingId) : undefined;
+    // Only the role it has in this building is read: what it is in another one is not part
+    // of this request.
+    const membership = session.buildingId
+      ? await prisma.adminMembership.findUnique({ where: { adminId_buildingId: { adminId: admin.id, buildingId: session.buildingId } }, select: MEMBERSHIP_ROLE })
+      : null;
     if (!membership) return null;
     return as(resolveRole(membership), membership.buildingId);
   }
