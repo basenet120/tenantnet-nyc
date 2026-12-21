@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PATCH as moderatePost } from "@/app/api/admin/posts/[id]/moderate/route";
 import { PATCH as updatePost } from "@/app/api/admin/posts/[id]/route";
 import { POST as addSection, PUT as updateSection } from "@/app/api/admin/sections/route";
 import { POST as onboard } from "@/app/api/admin/system/onboard/route";
@@ -287,20 +288,21 @@ describe("a post in a mutual-aid section", () => {
     expect((await postColumns(session!, { ...input, section: { ...input.section, mutualAid: false } })).status).toBe("reported");
   });
 
-  // PATCH /api/admin/posts/[id] is not this phase's file: it sets whatever status it is
-  // sent, in any section. The moderation pages offer no status where a section does not
-  // track issues, so this is reached only by a request written by hand. The change is under
-  // "Needs from the lead" in the pull request; remove `.fails` when it is applied.
+  // The two routes that set a status are not this phase's files: they set whatever status
+  // they are sent, in any section. The moderation pages offer no status where a section
+  // does not track issues, so this is reached only by a request written by hand. The change
+  // is under "Needs from the lead" in the pull request; remove `.fails` when it is applied.
   it.fails("is not given a status by an admin either", async () => {
     const w = await scene();
     await w.signInAs.tenantRep();
+    const at = { params: Promise.resolve({ id: w.offer.id }) };
 
-    const response = await updatePost(apiRequest(`/api/admin/posts/${w.offer.id}`, { method: "PATCH", body: { status: "acknowledged" } }), {
-      params: Promise.resolve({ id: w.offer.id }),
-    });
+    const direct = await updatePost(apiRequest(`/api/admin/posts/${w.offer.id}`, { method: "PATCH", body: { status: "acknowledged" } }), at);
+    const moderated = await moderatePost(apiRequest(`/api/admin/posts/${w.offer.id}/moderate`, { method: "PATCH", body: { action: "status", value: "fixed" } }), at);
 
-    expect(response.status).toBe(409);
+    expect([direct.status, moderated.status]).toEqual([409, 409]);
     expect((await prisma.post.findUniqueOrThrow({ where: { id: w.offer.id } })).status).toBeNull();
+    expect(await auditEntries()).toEqual([]);
   });
 
   it("keeps the four levels: the tenant rep only, chosen units, and a draft", async () => {
