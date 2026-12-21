@@ -108,7 +108,7 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
         {own.map((image, index) => (
           <figure key={image.id} className="print-record-photo">
             {/* eslint-disable-next-line @next/next/no-img-element -- next/image would pass tenants' photos through Vercel's image optimizer: billed usage, and another place the photos go. */}
-            <img src={image.url} alt="" />
+            <img src={image.url} alt={t("photo_print_alt")} />
             <figcaption>
               {t("print_photo")
                 .replace("{n}", String(index + 1))
@@ -157,7 +157,7 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
         post.section.tenantOnly && <TenantOnlyNotice badge={t("tenant_only_badge")} notice={t("tenant_only_notice")} discovery={t("tenant_only_discovery")} />
       }
     >
-      <h2 className="print-record-title" dir="auto">
+      <h2 className="print-record-title" lang={post.language} dir="auto">
         {post.title}
       </h2>
       <dl className="print-record-fields">
@@ -180,7 +180,7 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
       </dl>
 
       <h2>{t("print_text")}</h2>
-      <div className="print-record-text" dir="auto">
+      <div className="print-record-text" lang={post.language} dir="auto">
         {post.body}
       </div>
       {english(post, [post.titleEn, post.bodyEn])}
@@ -227,7 +227,7 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
               <p className="print-record-when">
                 <strong>{authorText(comment, t)}</strong> · {when(comment.createdAt)}
               </p>
-              <div className="print-record-text" dir="auto">
+              <div className="print-record-text" lang={comment.language} dir="auto">
                 {comment.body}
               </div>
               {english(comment, [comment.bodyEn])}

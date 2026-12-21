@@ -7,10 +7,13 @@ import { EnterBuildingButton } from "@/components/enter-building-button";
 import { GovernanceModeForm } from "@/components/governance-mode-form";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { getAppStrings } from "@/lib/get-app-strings";
 import { accessOf, can, roleStamp, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 import { membersOf } from "@/lib/roles";
+import { newYorkDay } from "@/lib/new-york-time";
 import { adminTitled } from "@/lib/page-title";
+import { roleText } from "@/lib/role-wording";
 
 export const generateMetadata = adminTitled("building_info");
 
@@ -54,7 +57,7 @@ export default async function BuildingDetailPage({
     prisma.buildingGovernance.findUnique({ where: { buildingId }, select: { mode: true } }),
   ]);
 
-  const { t } = await getAdminStrings();
+  const [{ t, lang }, app] = await Promise.all([getAdminStrings(), getAppStrings()]);
 
   return (
     <div className="container-wide py-8">
@@ -66,7 +69,7 @@ export default async function BuildingDetailPage({
       <SystemAdminNav current="/admin/system/buildings" pendingSignups={pendingSignups} access={accessOf(session)} />
 
       {/* Quick Actions */}
-      <div className="mt-6 flex gap-3">
+      <div className="mt-6 flex flex-wrap gap-3">
         <EnterBuildingButton buildingId={building.id} target="admin" />
         <EnterBuildingButton buildingId={building.id} target="forum" />
       </div>
@@ -74,7 +77,7 @@ export default async function BuildingDetailPage({
       {/* Building Info */}
       <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-6">
         <div className="card-dark">
-          <h3 className="font-display text-sm uppercase tracking-widest text-terracotta mb-4">{t("building_info")}</h3>
+          <h2 style={{ fontSize: "0.875rem" }} className="font-display text-sm uppercase tracking-widest text-terracotta mb-4">{t("building_info")}</h2>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
               <dt className="text-[var(--color-text-secondary)]">{t("building_address")}</dt>
@@ -106,23 +109,23 @@ export default async function BuildingDetailPage({
         </div>
 
         <div className="card-dark">
-          <h3 className="font-display text-sm uppercase tracking-widest text-terracotta mb-4">{t("building_stats")}</h3>
+          <h2 style={{ fontSize: "0.875rem" }} className="font-display text-sm uppercase tracking-widest text-terracotta mb-4">{t("building_stats")}</h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-2xl font-display text-offwhite">{building._count.units}</p>
-              <p className="text-xs text-[var(--color-text-secondary)] uppercase">Units</p>
+              <p className="text-xs text-[var(--color-text-secondary)] uppercase">{t("building_units")}</p>
             </div>
             <div>
               <p className="text-2xl font-display text-offwhite">{building._count.posts}</p>
-              <p className="text-xs text-[var(--color-text-secondary)] uppercase">Posts</p>
+              <p className="text-xs text-[var(--color-text-secondary)] uppercase">{t("admin_posts")}</p>
             </div>
             <div>
               <p className="text-2xl font-display text-offwhite">{building._count.memberships}</p>
-              <p className="text-xs text-[var(--color-text-secondary)] uppercase">Admins</p>
+              <p className="text-xs text-[var(--color-text-secondary)] uppercase">{t("building_admins")}</p>
             </div>
             <div>
               <p className="text-2xl font-display text-offwhite">{building._count.sections}</p>
-              <p className="text-xs text-[var(--color-text-secondary)] uppercase">Sections</p>
+              <p className="text-xs text-[var(--color-text-secondary)] uppercase">{t("building_sections")}</p>
             </div>
           </div>
         </div>
@@ -145,11 +148,11 @@ export default async function BuildingDetailPage({
                   {admin.name || admin.email}
                 </p>
                 <p className="text-xs text-[var(--color-text-secondary)]">
-                  {admin.email} &middot; <span className="text-terracotta-light capitalize">{roleStamp(admin.role).replace("_", " ")}</span>
+                  {admin.email} &middot; <span className="text-terracotta-light">{roleText(roleStamp(admin.role), app.t, admin.role.side)}</span>
                 </p>
               </div>
               <time className="text-xs text-[var(--color-text-secondary)]">
-                {admin.createdAt.toLocaleDateString()}
+                {newYorkDay(admin.createdAt, lang)}
               </time>
             </li>
           ))}
@@ -178,16 +181,16 @@ export default async function BuildingDetailPage({
                   className="flex items-baseline justify-between py-3 no-underline hover:bg-[var(--color-charcoal-light)] -mx-2 px-2 transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-offwhite truncate">
+                    <p className="text-sm font-semibold text-offwhite truncate" lang={post.language} dir="auto">
                       {post.title}
                     </p>
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      {post.unit?.label ?? post.admin?.name ?? post.admin?.email ?? "Unknown"} in{" "}
+                      {post.unit?.label ?? post.admin?.name ?? post.admin?.email ?? t("admin_unknown_author")} {t("mod_in")}{" "}
                       <span className="text-terracotta-light">{post.section.name}</span>
                     </p>
                   </div>
                   <time className="ms-4 shrink-0 text-xs text-[var(--color-text-secondary)]">
-                    {post.createdAt.toLocaleDateString()}
+                    {newYorkDay(post.createdAt, lang)}
                   </time>
                 </Link>
               </li>

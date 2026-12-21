@@ -65,10 +65,10 @@ export default function AdminSectionsPage() {
         ),
       );
       toast.success(
-        `Issue tracking ${section.hasIssueTracking ? "disabled" : "enabled"} for ${section.name}`,
+        (section.hasIssueTracking ? t("sections_tracking_disabled") : t("sections_tracking_enabled")).replace("{section}", section.name),
       );
     } else {
-      toast.error("Failed to toggle issue tracking");
+      toast.error(t("sections_tracking_failed"));
     }
   }
 
@@ -141,9 +141,9 @@ export default function AdminSectionsPage() {
       setNewIssueTracking(false);
       setNewTenantOnly(false);
       setNewMutualAid(false);
-      toast.success(`Section "${section.name}" added`);
+      toast.success(t("sections_added").replace("{section}", section.name));
     } else {
-      toast.error("Failed to add section");
+      toast.error(t("sections_add_failed"));
     }
     setAdding(false);
   }
@@ -182,7 +182,7 @@ export default function AdminSectionsPage() {
       {/* Section List */}
       <div className="mt-8">
         {loading ? (
-          <p className="text-sm text-[var(--color-text-secondary)]">{t("sections_loading")}</p>
+          <p role="status" className="text-sm text-[var(--color-text-secondary)]">{t("sections_loading")}</p>
         ) : sections.length === 0 ? (
           <p className="text-sm text-[var(--color-text-secondary)]">{t("sections_none")}</p>
         ) : (
@@ -190,7 +190,7 @@ export default function AdminSectionsPage() {
             {sections.map((section) => (
               <li
                 key={section.id}
-                className="flex items-center justify-between py-4"
+                className="flex flex-wrap items-center justify-between gap-3 py-4"
               >
                 <div>
                   <p className="text-sm font-semibold text-offwhite">
@@ -202,9 +202,10 @@ export default function AdminSectionsPage() {
                     /{section.slug}
                   </p>
                 </div>
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => toggleMutualAid(section)}
+                    aria-label={`${section.mutualAid ? t("sections_mutual_aid_on") : t("sections_mutual_aid_off")}, ${section.name}`}
                     className={`btn btn-sm ${
                       section.mutualAid ? "btn-primary" : "btn-outline"
                     }`}
@@ -215,6 +216,7 @@ export default function AdminSectionsPage() {
                       neither can be switched until mutual aid is off. */}
                   <button
                     onClick={() => toggleTenantOnly(section)}
+                    aria-label={`${section.tenantOnly ? t("sections_tenant_only_on") : t("sections_tenant_only_off")}, ${section.name}`}
                     disabled={section.mutualAid}
                     title={section.mutualAid ? t("sections_mutual_aid_locked") : undefined}
                     className={`btn btn-sm ${
@@ -225,6 +227,7 @@ export default function AdminSectionsPage() {
                   </button>
                   <button
                     onClick={() => toggleIssueTracking(section)}
+                    aria-label={`${section.hasIssueTracking ? t("sections_tracking_on") : t("sections_tracking_off")}, ${section.name}`}
                     disabled={section.mutualAid}
                     title={section.mutualAid ? t("sections_mutual_aid_locked") : undefined}
                     className={`btn btn-sm ${
@@ -246,8 +249,9 @@ export default function AdminSectionsPage() {
         <form onSubmit={addSection} className="card-dark">
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex-1 min-w-[200px]">
-              <label>{t("sections_name")}</label>
+              <label htmlFor="section-name">{t("sections_name")}</label>
               <input
+                id="section-name"
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
@@ -256,7 +260,7 @@ export default function AdminSectionsPage() {
               />
               {newName.trim() && (
                 <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                  Slug: <span className="text-terracotta-light">{generateSlug(newName)}</span>
+                  {t("sections_slug")} <span className="text-terracotta-light">{generateSlug(newName)}</span>
                 </p>
               )}
             </div>

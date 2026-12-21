@@ -8,7 +8,7 @@ import { useSend } from "./use-send";
 
 /** The look of the site's inputs, for the two kinds globals.css does not name. */
 export const DATE_INPUT =
-  "w-full rounded-[calc(var(--radius)*0.75)] border-[length:var(--border-width)] border-[var(--color-border)] bg-[var(--color-charcoal-light)] px-3.5 py-2.5 text-[0.9375rem] text-offwhite [color-scheme:dark]";
+  "w-full rounded-[calc(var(--radius)*0.75)] border-[length:var(--border-width)] border-[var(--color-control)] bg-[var(--color-charcoal-light)] px-3.5 py-2.5 text-[0.9375rem] text-offwhite [color-scheme:dark]";
 
 export type MeetingFields = { title: string; startsAt: string; place: string; agenda: string };
 

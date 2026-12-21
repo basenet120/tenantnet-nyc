@@ -39,11 +39,11 @@ export function WrittenText({ children }: { children: string }) {
   );
 }
 
-/** A form that is folded away until it is wanted. */
-export function Folded({ label, children }: { label: string; children: ReactNode }) {
+/** A form that is folded away until it is wanted. `about`: what it changes, where a page has several with one label. */
+export function Folded({ label, about, children }: { label: string; about?: string; children: ReactNode }) {
   return (
     <details>
-      <summary className="btn btn-outline btn-sm">{label}</summary>
+      <summary className="btn btn-outline btn-sm" aria-label={about ? `${label}: ${about}` : undefined}>{label}</summary>
       <div className="card-dark mt-4">{children}</div>
     </details>
   );

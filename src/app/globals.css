@@ -305,6 +305,10 @@ a {
   transition: color var(--duration-fast) var(--ease-out);
 }
 
+/* The rule above is in no layer, so the utility cannot undo it. A link inside a sentence is
+   underlined: its colour alone does not tell it from the words around it. */
+a.underline { text-decoration: underline; }
+
 a:hover {
   color: var(--color-terracotta-text);
   text-decoration: underline;

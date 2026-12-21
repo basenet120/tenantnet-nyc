@@ -7,6 +7,7 @@ import { InviteMgmtForm } from "@/components/invite-mgmt-form";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { newYorkDay } from "@/lib/new-york-time";
 import { adminTitled } from "@/lib/page-title";
 
 export const generateMetadata = adminTitled("building_title");
@@ -14,6 +15,7 @@ export const generateMetadata = adminTitled("building_title");
 type RecentPost = {
   id: string;
   title: string;
+  language: string;
   createdAt: Date;
   section: { name: string };
   unit: { label: string } | null;
@@ -58,7 +60,7 @@ export default async function AdminDashboardPage() {
     }) as Promise<RecentPost[]>,
   ]);
 
-  const { t } = await getAdminStrings();
+  const { t, lang } = await getAdminStrings();
 
   return (
     <div className="container-wide py-8">
@@ -92,16 +94,16 @@ export default async function AdminDashboardPage() {
                   className="flex items-baseline justify-between py-3 no-underline hover:bg-[var(--color-charcoal-light)] -mx-2 px-2 transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-offwhite">
+                    <p className="truncate text-sm font-semibold text-offwhite" lang={post.language} dir="auto">
                       {post.title}
                     </p>
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      {post.unit?.label ?? post.admin?.name ?? post.admin?.email ?? "Unknown"} in{" "}
+                      {post.unit?.label ?? post.admin?.name ?? post.admin?.email ?? t("admin_unknown_author")} {t("mod_in")}{" "}
                       <span className="text-terracotta-light">{post.section.name}</span>
                     </p>
                   </div>
                   <time className="ms-4 shrink-0 text-xs text-[var(--color-text-secondary)]">
-                    {post.createdAt.toLocaleDateString()}
+                    {newYorkDay(post.createdAt, lang)}
                   </time>
                 </Link>
               </li>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BuildingSignupForm } from "@/components/building-signup-form";
 import { LanguagePicker } from "@/components/language-picker";
 import { LandingSkyline } from "@/components/landing-skyline-wrapper";
+import { HeroMotionArea, HeroMotionButton } from "@/components/hero-motion";
 import { HeroStarfield } from "@/components/hero-starfield";
 import { getLang } from "@/lib/get-lang";
 import { can } from "@/lib/permissions";
@@ -42,7 +43,7 @@ export default async function Home() {
       {/* ═══════════════════════════════════════════
           HERO
           ═══════════════════════════════════════════ */}
-      <section className="relative min-h-[100dvh] flex flex-col justify-center overflow-hidden isolate">
+      <HeroMotionArea className="relative min-h-[100dvh] flex flex-col justify-center overflow-hidden isolate">
         {/* Starfield — deepest layer. Static + twinkling dots in the upper
             sky, with an occasional shooting star streaking diagonally. */}
         <div className="absolute inset-0 z-0">
@@ -140,13 +141,15 @@ export default async function Home() {
             <span className="text-[0.5625rem] uppercase tracking-[0.2em]">{t("hero_scroll")}</span>
             <div className="w-[1px] h-8 bg-[var(--color-border-light)] relative overflow-hidden">
               <div
-                className="absolute inset-x-0 h-4 bg-terracotta"
+                className="hero-scroll-pulse absolute inset-x-0 h-4 bg-terracotta"
                 style={{ animation: "scrollPulse 2s ease-in-out infinite" }}
               />
             </div>
           </div>
         </div>
-      </section>
+
+        <HeroMotionButton pause={t("hero_motion_pause")} play={t("hero_motion_play")} />
+      </HeroMotionArea>
 
       {/* ═══════════════════════════════════════════
           WHAT IS TENANTNET
@@ -343,12 +346,29 @@ export default async function Home() {
           </div>
 
           <div className="max-w-lg mx-auto">
-            <BuildingSignupForm />
+            <BuildingSignupForm
+              text={{
+                address: t("signup_form_address"),
+                borough: t("signup_form_borough"),
+                choose: t("signup_form_choose"),
+                zip: t("signup_form_zip"),
+                name: t("signup_form_name"),
+                email: t("signup_form_email"),
+                phone: t("signup_form_phone"),
+                units: t("signup_form_units"),
+                message: t("signup_form_message"),
+                submit: t("signup_form_submit"),
+                submitting: t("signup_form_submitting"),
+                failed: t("signup_form_failed"),
+                doneTitle: t("signup_form_done_title"),
+                doneText: t("signup_form_done_text"),
+              }}
+            />
           </div>
 
           <p className="text-center text-sm text-[var(--color-text-secondary)] mt-10">
             {t("signup_contact")}{" "}
-            <a href="mailto:hello@tenantnet.nyc" className="text-terracotta-light hover:text-terracotta-text">
+            <a href="mailto:hello@tenantnet.nyc" className="underline text-terracotta-light">
               hello@tenantnet.nyc
             </a>
           </p>
@@ -361,7 +381,7 @@ export default async function Home() {
       <footer className="border-t-2 border-[var(--color-border)] py-12">
         <div className="container-wide">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <span className="font-display text-lg uppercase tracking-tight text-offwhite">
                 TENANTNET<span className="text-terracotta">.NYC</span>
               </span>
@@ -369,7 +389,7 @@ export default async function Home() {
                 {t("footer_tagline")}
               </span>
             </div>
-            <div className="flex items-center gap-6 text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               <a href="mailto:hello@tenantnet.nyc" className="hover:text-offwhite transition-colors no-underline">{t("footer_contact")}</a>
               <Link href="/login" className="hover:text-offwhite transition-colors no-underline">{t("footer_login")}</Link>
               <a href="#how-it-works" className="hover:text-offwhite transition-colors no-underline">{t("footer_how")}</a>
@@ -384,6 +404,9 @@ export default async function Home() {
         @keyframes scrollPulse {
           0%, 100% { top: 0; }
           50% { top: 100%; }
+        }
+        [data-still] .hero-scroll-pulse {
+          animation-play-state: paused;
         }
         .hero-text-shadow,
         .hero-text-shadow * {

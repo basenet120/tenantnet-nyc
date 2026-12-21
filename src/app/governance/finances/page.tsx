@@ -62,7 +62,7 @@ export default async function FinancesPage() {
                           {t("gov_figure_changed").replace("{when}", newYorkTime(line.updatedAt, lang)).replace("{role}", () => roleText(line.updatedByRole, t))}
                         </p>
                         {keeps && (
-                          <Folded label={t("gov_change")}>
+                          <Folded label={t("gov_change")} about={line.name}>
                             <FigureForm
                               key={line.updatedAt.getTime()}
                               year={year}

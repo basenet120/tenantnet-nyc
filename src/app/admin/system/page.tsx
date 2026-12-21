@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { newYorkDay } from "@/lib/new-york-time";
 import { adminTitled } from "@/lib/page-title";
 
 export const generateMetadata = adminTitled("system_title");
@@ -31,7 +32,7 @@ export default async function SystemDashboardPage() {
     }),
   ]);
 
-  const { t } = await getAdminStrings();
+  const { t, lang } = await getAdminStrings();
 
   return (
     <div className="container-wide py-8">
@@ -79,11 +80,12 @@ export default async function SystemDashboardPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-offwhite truncate">{b.name}</p>
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      {b._count.units} units &middot; {b._count.posts} posts &middot; {b._count.memberships} admins
+                      {t("admin_count_units").replace("{count}", String(b._count.units))} &middot; {t("admin_count_posts").replace("{count}", String(b._count.posts))} &middot;{" "}
+                      {t("admin_count_admins").replace("{count}", String(b._count.memberships))}
                     </p>
                   </div>
                   <time className="ms-4 shrink-0 text-xs text-[var(--color-text-secondary)]">
-                    {b.createdAt.toLocaleDateString()}
+                    {newYorkDay(b.createdAt, lang)}
                   </time>
                 </Link>
               </li>
@@ -95,7 +97,7 @@ export default async function SystemDashboardPage() {
             href="/admin/system/buildings"
             className="mt-4 block text-sm text-terracotta-light hover:text-terracotta-text"
           >
-            View all buildings &rarr;
+            {t("system_all_buildings")} <span aria-hidden="true">&rarr;</span>
           </Link>
         )}
       </div>

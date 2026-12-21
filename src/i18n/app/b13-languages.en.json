@@ -31,5 +31,6 @@
   "settings_role": "Role",
   "report_email_label": "Email address to send it to",
   "report_sent_to": "Your report was sent to {email}.",
-  "report_choose_recipient": "Choose who the report goes to."
+  "report_choose_recipient": "Choose who the report goes to.",
+  "photo_print_alt": "Photo with no description"
 }

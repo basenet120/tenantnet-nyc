@@ -69,7 +69,7 @@ export default async function OfficesPage() {
               </p>
               <p className="text-sm text-[var(--color-text-secondary)]">{committee.units.length > 0 ? committee.units.map((unit) => unit.label).join(", ") : t("gov_committee_nobody")}</p>
               {keeps && (
-                <Folded label={t("gov_change")}>
+                <Folded label={t("gov_change")} about={committee.name}>
                   <CommitteeForm committee={{ id: committee.id, name: committee.name, unitIds: committee.units.map((unit) => unit.id) }} units={units} />
                 </Folded>
               )}

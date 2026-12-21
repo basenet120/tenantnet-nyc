@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAdminI18n } from "@/components/admin-i18n-provider";
@@ -63,6 +63,13 @@ export default function OnboardWizardPage() {
     t("onboard_step_review"),
   ];
   const [step, setStep] = useState(0);
+  // The fields are replaced by those of another step: the reader is taken to its heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(0);
+  useEffect(() => {
+    if (shown.current !== step) heading.current?.focus();
+    shown.current = step;
+  }, [step]);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState<FormData>({
     address: "", borough: "manhattan", zip: "", name: "",
@@ -132,7 +139,7 @@ export default function OnboardWizardPage() {
       }
 
       const data = await res.json();
-      toast.success(`${data.buildingName} onboarded! ${data.unitCount} units, ${data.recordCount} NYC records.`);
+      toast.success(t("onboard_done").replace("{units}", String(data.unitCount)).replace("{records}", String(data.recordCount)).replace("{building}", () => data.buildingName));
       // The tenant rep's address had an admin account: it was not given a second one.
       if (data.existingAccount) toast.info(t("onboard_existing_account"), { duration: 15000 });
       router.push("/admin/system/buildings");
@@ -152,43 +159,57 @@ export default function OnboardWizardPage() {
 
       {/* Step indicator */}
       <div className="flex gap-1 mb-8">
-        {STEP_TITLES.map((title, i) => (
-          <button
-            key={i}
-            onClick={() => i < step && setStep(i)}
-            className={`flex-1 h-1 transition-colors ${
-              i <= step ? "bg-terracotta" : "bg-[var(--color-border)]"
-            } ${i < step ? "cursor-pointer" : "cursor-default"}`}
-            aria-label={`Step ${i + 1}: ${title}`}
-          />
-        ))}
+        {STEP_TITLES.map((title, i) => {
+          const bar = <span className={`block h-1 w-full transition-colors ${i <= step ? "bg-terracotta" : "bg-[var(--color-border)]"}`} />;
+          // A step that is behind is a button back to it, tall enough to hit; the others only show how far along this is.
+          return i < step ? (
+            <button
+              key={title}
+              type="button"
+              onClick={() => setStep(i)}
+              className="flex h-6 flex-1 cursor-pointer items-center"
+              aria-label={t("onboard_step").replace("{step}", String(i + 1)).replace("{total}", String(STEP_TITLES.length)).replace("{title}", title)}
+            >
+              {bar}
+            </button>
+          ) : (
+            <span key={title} aria-hidden="true" className="flex h-6 flex-1 items-center">
+              {bar}
+            </span>
+          );
+        })}
       </div>
-      <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mb-6">
-        Step {step + 1} of {STEP_TITLES.length}: {STEP_TITLES[step]}
-      </p>
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="mb-6 text-[var(--color-text-secondary)]"
+        style={{ fontFamily: "var(--font-body)", fontSize: "0.75rem", letterSpacing: "0.15em", lineHeight: 1.6 }}
+      >
+        {t("onboard_step").replace("{step}", String(step + 1)).replace("{total}", String(STEP_TITLES.length)).replace("{title}", STEP_TITLES[step])}
+      </h2>
 
       {/* Step content */}
       <div className="card-dark space-y-5">
         {step === 0 && (
           <>
             <div>
-              <label>{t("onboard_building_name")}</label>
-              <input type="text" value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="e.g. 449 West 125th Street" />
+              <label htmlFor="onboard-name">{t("onboard_building_name")}</label>
+              <input id="onboard-name" type="text" value={form.name} onChange={(e) => update("name", e.target.value)} />
             </div>
             <div>
-              <label>{t("onboard_address")} *</label>
-              <input type="text" value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="449 West 125th Street" required />
+              <label htmlFor="onboard-address">{t("onboard_address")} *</label>
+              <input id="onboard-address" type="text" value={form.address} onChange={(e) => update("address", e.target.value)} required />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label>{t("onboard_borough")} *</label>
-                <select value={form.borough} onChange={(e) => update("borough", e.target.value)} required>
-                  {BOROUGHS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+                <label htmlFor="onboard-borough">{t("onboard_borough")} *</label>
+                <select id="onboard-borough" value={form.borough} onChange={(e) => update("borough", e.target.value)} required>
+                  {BOROUGHS.map((b) => <option key={b.value} value={b.value} lang="en">{b.label}</option>)}
                 </select>
               </div>
               <div>
-                <label>{t("onboard_zip")} *</label>
-                <input type="text" value={form.zip} onChange={(e) => update("zip", e.target.value)} placeholder="10027" required />
+                <label htmlFor="onboard-zip">{t("onboard_zip")} *</label>
+                <input id="onboard-zip" type="text" value={form.zip} onChange={(e) => update("zip", e.target.value)} required />
               </div>
             </div>
           </>
@@ -196,31 +217,31 @@ export default function OnboardWizardPage() {
 
         {step === 1 && (
           <>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label>{t("onboard_floors")} *</label>
-                <input type="number" value={form.floors} onChange={(e) => update("floors", e.target.value)} min="1" required />
+                <label htmlFor="onboard-floors">{t("onboard_floors")} *</label>
+                <input id="onboard-floors" type="number" value={form.floors} onChange={(e) => update("floors", e.target.value)} min="1" required />
               </div>
               <div>
-                <label>{t("onboard_units")} *</label>
-                <input type="number" value={form.totalUnits} onChange={(e) => update("totalUnits", e.target.value)} min="1" required />
+                <label htmlFor="onboard-totalUnits">{t("onboard_units")} *</label>
+                <input id="onboard-totalUnits" type="number" value={form.totalUnits} onChange={(e) => update("totalUnits", e.target.value)} min="1" required />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label>{t("onboard_year")}</label>
-                <input type="number" value={form.yearBuilt} onChange={(e) => update("yearBuilt", e.target.value)} placeholder="1920" />
+                <label htmlFor="onboard-yearBuilt">{t("onboard_year")}</label>
+                <input id="onboard-yearBuilt" type="number" value={form.yearBuilt} onChange={(e) => update("yearBuilt", e.target.value)} />
               </div>
               <div>
-                <label>{t("onboard_type")}</label>
-                <select value={form.buildingType} onChange={(e) => update("buildingType", e.target.value)}>
-                  {BUILDING_TYPES.map((bt) => <option key={bt.value} value={bt.value}>{bt.label}</option>)}
+                <label htmlFor="onboard-buildingType">{t("onboard_type")}</label>
+                <select id="onboard-buildingType" value={form.buildingType} onChange={(e) => update("buildingType", e.target.value)}>
+                  {BUILDING_TYPES.map((bt) => <option key={bt.value} value={bt.value} lang="en">{bt.label}</option>)}
                 </select>
               </div>
             </div>
             <div>
-              <label>{t("onboard_pattern")}</label>
-              <select value={form.unitPattern} onChange={(e) => update("unitPattern", e.target.value)}>
+              <label htmlFor="onboard-unitPattern">{t("onboard_pattern")}</label>
+              <select id="onboard-unitPattern" value={form.unitPattern} onChange={(e) => update("unitPattern", e.target.value)}>
                 <option value="floor_letter">{t("onboard_pattern_floor")}</option>
                 <option value="sequential">{t("onboard_pattern_seq")}</option>
               </select>
@@ -247,7 +268,7 @@ export default function OnboardWizardPage() {
                     onChange={() => toggleAmenity(amenity)}
                     className="accent-[var(--color-terracotta)]"
                   />
-                  {amenity}
+                  <span lang="en">{amenity}</span>
                 </label>
               ))}
             </div>
@@ -257,17 +278,17 @@ export default function OnboardWizardPage() {
         {step === 4 && (
           <>
             <div>
-              <label>{t("onboard_mgmt_company")}</label>
-              <input type="text" value={form.managementCompany} onChange={(e) => update("managementCompany", e.target.value)} />
+              <label htmlFor="onboard-managementCompany">{t("onboard_mgmt_company")}</label>
+              <input id="onboard-managementCompany" type="text" value={form.managementCompany} onChange={(e) => update("managementCompany", e.target.value)} />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label>{t("onboard_mgmt_phone")}</label>
-                <input type="tel" value={form.managementPhone} onChange={(e) => update("managementPhone", e.target.value)} />
+                <label htmlFor="onboard-managementPhone">{t("onboard_mgmt_phone")}</label>
+                <input id="onboard-managementPhone" type="tel" value={form.managementPhone} onChange={(e) => update("managementPhone", e.target.value)} />
               </div>
               <div>
-                <label>{t("onboard_mgmt_email")}</label>
-                <input type="email" value={form.managementEmail} onChange={(e) => update("managementEmail", e.target.value)} />
+                <label htmlFor="onboard-managementEmail">{t("onboard_mgmt_email")}</label>
+                <input id="onboard-managementEmail" type="email" value={form.managementEmail} onChange={(e) => update("managementEmail", e.target.value)} />
               </div>
             </div>
           </>
@@ -279,51 +300,51 @@ export default function OnboardWizardPage() {
               {t("onboard_rep_desc")}
             </p>
             <div>
-              <label>{t("onboard_rep_name")}</label>
-              <input type="text" value={form.tenantRepName} onChange={(e) => update("tenantRepName", e.target.value)} />
+              <label htmlFor="onboard-tenantRepName">{t("onboard_rep_name")}</label>
+              <input id="onboard-tenantRepName" type="text" value={form.tenantRepName} onChange={(e) => update("tenantRepName", e.target.value)} />
             </div>
             <div>
-              <label>{t("onboard_rep_email")} *</label>
-              <input type="email" value={form.tenantRepEmail} onChange={(e) => update("tenantRepEmail", e.target.value)} required />
+              <label htmlFor="onboard-tenantRepEmail">{t("onboard_rep_email")} *</label>
+              <input id="onboard-tenantRepEmail" type="email" autoComplete="off" value={form.tenantRepEmail} onChange={(e) => update("tenantRepEmail", e.target.value)} required />
             </div>
             <div>
-              <label>{t("onboard_rep_password")} *</label>
-              <input type="password" value={form.tenantRepPassword} onChange={(e) => update("tenantRepPassword", e.target.value)} required minLength={8} />
+              <label htmlFor="onboard-tenantRepPassword">{t("onboard_rep_password")} *</label>
+              <input id="onboard-tenantRepPassword" type="password" autoComplete="new-password" value={form.tenantRepPassword} onChange={(e) => update("tenantRepPassword", e.target.value)} required minLength={8} />
             </div>
           </>
         )}
 
         {step === 6 && (
           <>
-            <h3 className="font-display text-lg uppercase text-offwhite">{t("onboard_review_title")}</h3>
+            <h3 className="font-display uppercase text-offwhite">{t("onboard_review_title")}</h3>
             <div className="space-y-3 text-sm">
-              <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+              <div className="flex flex-wrap justify-between gap-x-4 border-b border-[var(--color-border)] pb-2">
                 <span className="text-[var(--color-text-secondary)]">{t("onboard_review_address")}</span>
                 <span className="text-offwhite">{form.address}</span>
               </div>
-              <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+              <div className="flex flex-wrap justify-between gap-x-4 border-b border-[var(--color-border)] pb-2">
                 <span className="text-[var(--color-text-secondary)]">{t("onboard_review_borough_zip")}</span>
                 <span className="text-offwhite">{BOROUGHS.find((b) => b.value === form.borough)?.label}, {form.zip}</span>
               </div>
-              <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+              <div className="flex flex-wrap justify-between gap-x-4 border-b border-[var(--color-border)] pb-2">
                 <span className="text-[var(--color-text-secondary)]">{t("onboard_review_floors")}</span>
-                <span className="text-offwhite">{form.floors} floors, {form.totalUnits} units</span>
+                <span className="text-offwhite">{form.floors} / {form.totalUnits}</span>
               </div>
               {(form.block || form.lot || form.bin) && (
-                <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                <div className="flex flex-wrap justify-between gap-x-4 border-b border-[var(--color-border)] pb-2">
                   <span className="text-[var(--color-text-secondary)]">{t("onboard_review_nyc")}</span>
                   <span className="text-offwhite">
-                    {[form.block && `Block ${form.block}`, form.lot && `Lot ${form.lot}`, form.bin && `BIN ${form.bin}`].filter(Boolean).join(", ")}
+                    {[form.block && `${t("onboard_block")} ${form.block}`, form.lot && `${t("onboard_lot")} ${form.lot}`, form.bin && `${t("onboard_bin")} ${form.bin}`].filter(Boolean).join(", ")}
                   </span>
                 </div>
               )}
               {form.managementCompany && (
-                <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                <div className="flex flex-wrap justify-between gap-x-4 border-b border-[var(--color-border)] pb-2">
                   <span className="text-[var(--color-text-secondary)]">{t("onboard_review_mgmt")}</span>
                   <span className="text-offwhite">{form.managementCompany}</span>
                 </div>
               )}
-              <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+              <div className="flex flex-wrap justify-between gap-x-4 border-b border-[var(--color-border)] pb-2">
                 <span className="text-[var(--color-text-secondary)]">{t("onboard_review_rep")}</span>
                 <span className="text-offwhite">{form.tenantRepEmail}</span>
               </div>
@@ -398,7 +419,7 @@ function NycIdentifiersStep({
       if (data.totalUnits && !form.totalUnits) update("totalUnits", String(data.totalUnits));
       if (data.numFloors && !form.floors) update("floors", String(data.numFloors));
       setLookupDone(true);
-      toast.success(`Found: Block ${data.block}, Lot ${data.lot}${data.bin ? `, BIN ${data.bin}` : ""}`);
+      toast.success(t("onboard_found").replace("{block}", data.block ?? "-").replace("{lot}", data.lot ?? "-").replace("{bin}", data.bin ?? "-"));
     } catch {
       toast.error(t("onboard_lookup_failed"));
     } finally {
@@ -429,18 +450,18 @@ function NycIdentifiersStep({
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label>Block</label>
-          <input type="text" value={form.block} onChange={(e) => update("block", e.target.value)} placeholder="e.g. 1966" />
+          <label htmlFor="onboard-block">{t("onboard_block")}</label>
+          <input id="onboard-block" type="text" value={form.block} onChange={(e) => update("block", e.target.value)} />
         </div>
         <div>
-          <label>Lot</label>
-          <input type="text" value={form.lot} onChange={(e) => update("lot", e.target.value)} placeholder="e.g. 46" />
+          <label htmlFor="onboard-lot">{t("onboard_lot")}</label>
+          <input id="onboard-lot" type="text" value={form.lot} onChange={(e) => update("lot", e.target.value)} />
         </div>
         <div>
-          <label>BIN</label>
-          <input type="text" value={form.bin} onChange={(e) => update("bin", e.target.value)} placeholder="e.g. 1059535" />
+          <label htmlFor="onboard-bin">{t("onboard_bin")}</label>
+          <input id="onboard-bin" type="text" value={form.bin} onChange={(e) => update("bin", e.target.value)} />
         </div>
       </div>
 

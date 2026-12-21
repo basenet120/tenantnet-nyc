@@ -8,6 +8,8 @@ import { POST_STATUS } from "@/lib/constants";
 import { stampedRole } from "@/lib/permissions";
 import { useAdminContext } from "@/lib/use-admin-context";
 import { useAdminI18n } from "@/components/admin-i18n-provider";
+import { useI18n } from "@/components/i18n-provider";
+import { newYorkDay } from "@/lib/new-york-time";
 
 type Section = {
   id: string;
@@ -21,6 +23,7 @@ type Post = {
   id: string;
   title: string;
   body: string;
+  language: string;
   isPinned: boolean;
   status: string | null;
   createdAt: string;
@@ -31,7 +34,9 @@ type Post = {
 
 export default function ModerationPage() {
   const { access, buildingName } = useAdminContext();
-  const { t } = useAdminI18n();
+  const { t, lang } = useAdminI18n();
+  // The words for a status are the ones a post itself shows.
+  const { t: tApp } = useI18n();
   const [posts, setPosts] = useState<Post[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,7 +113,7 @@ export default function ModerationPage() {
     }
   }
 
-  async function changeStatus(postId: string, status: string) {
+  async function changeStatus(postId: string, status: (typeof POST_STATUS)[number]) {
     const res = await fetch(`/api/admin/posts/${postId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -118,7 +123,7 @@ export default function ModerationPage() {
       setPosts((prev) =>
         prev.map((p) => (p.id === postId ? { ...p, status } : p)),
       );
-      toast.success(t("mod_status_changed").replace("{status}", status));
+      toast.success(t("mod_status_changed").replace("{status}", tApp(`audit_value_${status}`)));
     } else {
       toast.error(t("mod_status_failed"));
     }
@@ -154,7 +159,7 @@ export default function ModerationPage() {
           <h1 className="text-3xl tracking-tight">{t("mod_title")}</h1>
         </div>
         <AdminNav current="/admin/moderation" access={access} buildingName={buildingName} />
-        <p className="mt-8 text-sm text-[var(--color-text-secondary)]">{t("mod_loading")}</p>
+        <p role="status" className="mt-8 text-sm text-[var(--color-text-secondary)]">{t("mod_loading")}</p>
       </div>
     );
   }
@@ -176,8 +181,9 @@ export default function ModerationPage() {
         </h2>
         <form onSubmit={handleCreateBulletin} className="space-y-4">
           <div>
-            <label>{t("mod_bulletin_title")}</label>
+            <label htmlFor="bulletin-title">{t("mod_bulletin_title")}</label>
             <input
+              id="bulletin-title"
               type="text"
               value={bulletinTitle}
               onChange={(e) => setBulletinTitle(e.target.value)}
@@ -186,8 +192,9 @@ export default function ModerationPage() {
             />
           </div>
           <div>
-            <label>{t("mod_bulletin_body")}</label>
+            <label htmlFor="bulletin-body">{t("mod_bulletin_body")}</label>
             <textarea
+              id="bulletin-body"
               value={bulletinBody}
               onChange={(e) => setBulletinBody(e.target.value)}
               rows={3}
@@ -196,8 +203,9 @@ export default function ModerationPage() {
             />
           </div>
           <div>
-            <label>{t("mod_bulletin_section")}</label>
+            <label htmlFor="bulletin-section">{t("mod_bulletin_section")}</label>
             <select
+              id="bulletin-section"
               value={bulletinSectionId}
               onChange={(e) => setBulletinSectionId(e.target.value)}
               required
@@ -233,16 +241,16 @@ export default function ModerationPage() {
                 key={post.id}
                 className={`card-dark ${post.isPinned ? "pinned-accent" : ""}`}
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
                   <Link
                     href={`/post/${post.id}`}
-                    className="min-w-0 flex-1 no-underline hover:opacity-80 transition-opacity"
+                    className="min-w-0 flex-1 basis-48 no-underline hover:opacity-80 transition-opacity"
                   >
                     <div className="flex items-center gap-2">
                       {post.isPinned && (
                         <span className="badge badge-amber">{t("mod_pinned_badge")}</span>
                       )}
-                      <p className="text-sm font-semibold text-offwhite truncate hover:text-terracotta-text transition-colors">
+                      <p className="text-sm font-semibold text-offwhite truncate hover:text-terracotta-text transition-colors" lang={post.language} dir="auto">
                         {post.title}
                       </p>
                     </div>
@@ -251,7 +259,7 @@ export default function ModerationPage() {
                       <span className="text-terracotta-light">{post.section.name}</span>
                       {post.section.tenantOnly && <span className="badge badge-sage ms-2">{t("mod_tenant_only")}</span>}
                       {" "}&middot;{" "}
-                      {new Date(post.createdAt).toLocaleDateString()}
+                      {newYorkDay(post.createdAt, lang)}
                     </p>
                   </Link>
 
@@ -259,6 +267,7 @@ export default function ModerationPage() {
                   <div className="flex shrink-0 gap-2">
                     <button
                       onClick={() => togglePin(post)}
+                      aria-label={`${post.isPinned ? t("mod_unpin") : t("mod_pin")}: ${post.title}`}
                       className={`btn btn-sm ${
                         post.isPinned ? "btn-warning" : "btn-outline"
                       }`}
@@ -267,6 +276,7 @@ export default function ModerationPage() {
                     </button>
                     <button
                       onClick={() => deletePost(post.id)}
+                      aria-label={`${t("mod_delete")}: ${post.title}`}
                       className="btn btn-danger btn-sm"
                     >
                       {t("mod_delete")}
@@ -276,10 +286,11 @@ export default function ModerationPage() {
 
                 {/* Status buttons for issue-tracking sections */}
                 {post.section.hasIssueTracking && (
-                  <div className="mt-3 flex flex-wrap gap-0 border-2 border-[var(--color-border)] inline-flex">
+                  <div role="group" aria-label={t("mod_status_label").replace("{post}", post.title)} className="mt-3 flex flex-wrap gap-0 border-2 border-[var(--color-border)] inline-flex">
                     {POST_STATUS.map((s) => (
                       <button
                         key={s}
+                        aria-pressed={post.status === s}
                         onClick={() => changeStatus(post.id, s)}
                         className={`px-3 py-1.5 text-xs font-display uppercase tracking-wider transition-colors ${
                           post.status === s
@@ -287,7 +298,7 @@ export default function ModerationPage() {
                             : "text-[var(--color-text-secondary)] hover:text-offwhite hover:bg-charcoal-lighter"
                         } ${s !== POST_STATUS[0] ? "border-l-2 border-[var(--color-border)]" : ""}`}
                       >
-                        {s}
+                        {tApp(`audit_value_${s}`)}
                       </button>
                     ))}
                   </div>

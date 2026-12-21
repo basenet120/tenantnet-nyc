@@ -50,7 +50,7 @@ export default function SystemAdminNav({
           {t(item.key)}
           {item.key === "system_signups" && pendingSignups > 0 && (
             <span className="ms-2 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-[0.625rem] font-bold bg-[var(--color-danger)] text-offwhite rounded-full">
-              {pendingSignups}
+              {t("system_pending_label").replace("{count}", String(pendingSignups))}
             </span>
           )}
         </Link>
