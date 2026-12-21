@@ -348,7 +348,7 @@ export default async function Home() {
 
           <p className="text-center text-sm text-[var(--color-text-secondary)] mt-10">
             {t("signup_contact")}{" "}
-            <a href="mailto:hello@tenantnet.nyc" className="text-terracotta-light hover:text-terracotta">
+            <a href="mailto:hello@tenantnet.nyc" className="text-terracotta-light hover:text-terracotta-text">
               hello@tenantnet.nyc
             </a>
           </p>
@@ -409,7 +409,7 @@ export default async function Home() {
 function FeatureCard({ number, title, description }: { number: string; title: string; description: string }) {
   return (
     <div className="bg-[var(--color-charcoal-light)] p-6 group">
-      <span className="font-display text-2xl text-[var(--color-border-light)] group-hover:text-terracotta transition-colors duration-300">
+      <span className="font-display text-2xl text-[var(--color-control)] group-hover:text-terracotta-text transition-colors duration-300">
         {number}
       </span>
       <h3 className="font-display text-base uppercase tracking-wide text-offwhite mt-2 mb-2">{title}</h3>
@@ -424,7 +424,7 @@ function StepCard({ step, title, description, isFirst, isLast }: { step: string;
       {!isFirst && (
         <div className="hidden md:block absolute -left-[2px] top-1/2 -translate-y-1/2 w-[2px] h-8 bg-terracotta" />
       )}
-      <span className="font-display text-5xl text-[var(--color-charcoal-lighter)]">{step}</span>
+      <span className="font-display text-5xl text-[var(--color-control)]">{step}</span>
       <h3 className="font-display text-lg uppercase tracking-wide text-offwhite mt-3 mb-3">{title}</h3>
       <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">{description}</p>
     </div>

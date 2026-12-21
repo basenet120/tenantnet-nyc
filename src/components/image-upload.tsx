@@ -46,7 +46,7 @@ export function ImageUpload({ maxImages, onImagesChange }: ImageUploadProps) {
         const res = await fetch("/api/upload", { method: "POST", body: formData });
         if (!res.ok) {
           const data = await res.json();
-          throw new Error(data.error || "Upload failed");
+          throw new Error(data.error || t("upload_failed"));
         }
 
         const data = await res.json();
@@ -81,15 +81,16 @@ export function ImageUpload({ maxImages, onImagesChange }: ImageUploadProps) {
               {/* eslint-disable-next-line @next/next/no-img-element -- next/image would pass tenants' photos through Vercel's image optimizer: billed usage, and another place the photos go. */}
               <img
                 src={url}
-                alt={`Upload ${i + 1}`}
+                alt={t("upload_photo").replace("{number}", String(i + 1))}
                 className="h-24 w-24 border-2 border-border object-cover"
               />
               <button
                 type="button"
                 onClick={() => removeImage(i)}
+                aria-label={t("upload_remove").replace("{number}", String(i + 1))}
                 className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center bg-danger text-[0.625rem] font-bold text-offwhite hover:bg-[#a33535] transition-colors"
               >
-                x
+                ×
               </button>
             </div>
           ))}
@@ -97,7 +98,7 @@ export function ImageUpload({ maxImages, onImagesChange }: ImageUploadProps) {
       )}
 
       {urls.length < maxImages && (
-        <label className="btn btn-outline cursor-pointer text-[0.75rem]">
+        <label className="btn btn-outline cursor-pointer text-[0.75rem] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-terracotta)]">
           {uploading ? t("upload_uploading") : t("upload_add")}
           <input
             ref={fileInputRef}
@@ -106,10 +107,13 @@ export function ImageUpload({ maxImages, onImagesChange }: ImageUploadProps) {
             multiple
             disabled={uploading}
             onChange={handleFileChange}
-            className="hidden"
+            className="sr-only"
           />
         </label>
       )}
+      <p role="status" className="sr-only">
+        {uploading ? t("upload_uploading") : urls.length > 0 ? t("upload_count").replace("{count}", String(urls.length)) : ""}
+      </p>
     </div>
   );
 }

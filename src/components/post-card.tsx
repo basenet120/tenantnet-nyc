@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { newYorkDay } from "@/lib/new-york-time";
 import { StatusBadge } from "./status-badge";
 import { TranslatedText } from "./translated-text";
 import { useI18n } from "./i18n-provider";
@@ -26,6 +27,8 @@ type PostCardProps = {
   lang?: string;
   titleEn?: string | null;
   bodyEn?: string | null;
+  /** The language the post was written in. */
+  language: string;
 };
 
 export function PostCard({
@@ -46,6 +49,7 @@ export function PostCard({
   lang = "en",
   titleEn,
   bodyEn,
+  language,
 }: PostCardProps) {
   const { t } = useI18n();
   const shouldTranslate = lang !== "en";
@@ -75,7 +79,7 @@ export function PostCard({
               </span>
             )}
             {/* An offer or a request is not an issue: no status is shown, whatever is stored. */}
-            {status && !mutualAid && <StatusBadge status={status} />}
+            {status && !mutualAid && <StatusBadge status={status} t={t} />}
           </div>
         </div>
 
@@ -83,15 +87,18 @@ export function PostCard({
         {shouldTranslate ? (
           <TranslatedText
             as="h3"
-            className="font-display text-lg uppercase leading-tight mb-1 truncate group-hover:text-terracotta transition-colors"
+            className="font-display text-lg uppercase leading-tight mb-1 truncate group-hover:text-terracotta-text transition-colors"
             text={translationTitle}
             lang={lang}
+            textLang={titleEn ? "en" : language}
             sourceType="post_title"
             sourceId={id}
           />
         ) : (
           <h3
-            className="font-display text-lg uppercase leading-tight mb-1 truncate group-hover:text-terracotta transition-colors"
+            lang={language}
+            dir="auto"
+            className="font-display text-lg uppercase leading-tight mb-1 truncate group-hover:text-terracotta-text transition-colors"
             style={{ color: "var(--color-charcoal)" }}
           >
             {title}
@@ -105,11 +112,12 @@ export function PostCard({
             className="text-sm leading-relaxed line-clamp-2 mb-3"
             text={translationBody}
             lang={lang}
+            textLang={bodyEn ? "en" : language}
             sourceType="post_body"
             sourceId={id}
           />
         ) : (
-          <p className="text-sm leading-relaxed line-clamp-2 mb-3" style={{ color: "var(--color-charcoal-lighter)" }}>
+          <p lang={language} dir="auto" className="text-sm leading-relaxed line-clamp-2 mb-3" style={{ color: "var(--color-charcoal-lighter)" }}>
             {body}
           </p>
         )}
@@ -127,7 +135,7 @@ export function PostCard({
           )}
           <span>{authorLabel}</span>
           <span aria-hidden="true" className="text-border-light">|</span>
-          <span>{new Date(createdAt).toLocaleDateString()}</span>
+          <span>{newYorkDay(createdAt, lang)}</span>
           {commentCount > 0 && (
             <>
               <span aria-hidden="true" className="text-border-light">|</span>
@@ -143,7 +151,7 @@ export function PostCard({
           {isPinned && (
             <>
               <span aria-hidden="true" className="text-border-light">|</span>
-              <span className="text-amber-dark font-bold uppercase">{t("post_pinned")}</span>
+              <span className="text-amber-ink font-bold uppercase">{t("post_pinned")}</span>
             </>
           )}
         </div>

@@ -5,14 +5,14 @@
 
 /* With .btn, in place of .btn-primary. */
 :global(.btn).button {
-  background: linear-gradient(180deg, var(--color-sage-light) 0%, var(--color-sage) 100%);
+  background: linear-gradient(180deg, var(--color-sage-fill) 0%, var(--color-sage-deep) 100%);
   color: var(--color-offwhite);
   border-color: var(--color-sage);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 1px 3px rgba(0, 0, 0, 0.2), 0 2px 8px rgba(122, 140, 110, 0.15);
 }
 
 :global(.btn).button:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--color-sage) 0%, var(--color-sage-dark) 100%);
+  background: linear-gradient(180deg, var(--color-sage-deep) 0%, var(--color-sage-deep) 100%);
   color: var(--color-offwhite);
   border-color: var(--color-sage-dark);
   text-decoration: none;
@@ -50,7 +50,7 @@
 }
 
 .way:hover {
-  background: var(--color-sage-dark);
+  background: var(--color-sage-fill);
   border-color: var(--color-sage-light);
   color: var(--color-offwhite);
   text-decoration: none;

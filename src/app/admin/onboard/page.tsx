@@ -423,7 +423,7 @@ function NycIdentifiersStep({
 
       {lookupDone && (
         <div className="border-2 border-[var(--color-sage)]/30 bg-[var(--color-sage)]/5 px-4 py-3">
-          <p className="text-xs text-[var(--color-sage)]">
+          <p className="text-xs text-[var(--color-sage-text)]">
             {t("onboard_lookup_success")}
           </p>
         </div>

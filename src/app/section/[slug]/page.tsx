@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
@@ -30,6 +31,12 @@ function authorLabel(post: { admin: { email: string; name: string | null } | nul
 function roleBadgeLabel(session: NonNullable<Awaited<ReturnType<typeof getSession>>>, t: Translate) {
   if (session.type === "unit") return `${t("common_unit")} ${session.unitLabel}`;
   return roleText(session.role, t, session.side);
+}
+
+// The words of the address, as in the breadcrumb: a title that came from the section itself
+// would tell a management rep that a tenant-only one exists.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  return { title: (await params).slug.replace(/-/g, " ") };
 }
 
 export default async function SectionFeedPage({
@@ -92,13 +99,14 @@ export default async function SectionFeedPage({
           <Link
             href="/dashboard"
             className="text-[var(--color-text-secondary)] hover:text-offwhite transition-colors"
-            aria-label="Back to dashboard"
+            aria-label={t("nav_back_dashboard")}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5"
+              className="h-5 w-5 rtl:-scale-x-100"
               viewBox="0 0 20 20"
               fill="currentColor"
+              aria-hidden="true"
             >
               <path
                 fillRule="evenodd"
@@ -125,7 +133,7 @@ export default async function SectionFeedPage({
         </div>
       </header>
 
-      <main className="container-narrow py-8">
+      <div className="container-narrow py-8">
         {/* What a mutual-aid section is for, and the ways to the directory and the list. A
             management rep never gets this far: the section is tenant-only. */}
         {section.mutualAid && (
@@ -149,7 +157,7 @@ export default async function SectionFeedPage({
 
         {/* Status filter pills. Never in a mutual-aid section: it cannot track issues. */}
         {section.hasIssueTracking && (
-          <div className="flex flex-wrap gap-2 pb-6">
+          <nav aria-label={t("a11y_status_filter")} className="flex flex-wrap gap-2 pb-6">
             {STATUS_OPTIONS.map((option) => {
               const isActive =
                 option === "all"
@@ -163,9 +171,10 @@ export default async function SectionFeedPage({
                       ? `/section/${slug}`
                       : `/section/${slug}?status=${option}`
                   }
+                  aria-current={isActive ? "true" : undefined}
                   className={`px-4 py-2 text-xs font-display uppercase tracking-[0.08em] border-2 whitespace-nowrap no-underline transition-colors ${
                     isActive
-                      ? "bg-terracotta border-terracotta text-offwhite"
+                      ? "bg-terracotta-fill border-terracotta text-offwhite"
                       : "bg-transparent border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-light)]"
                   }`}
                 >
@@ -173,7 +182,7 @@ export default async function SectionFeedPage({
                 </Link>
               );
             })}
-          </div>
+          </nav>
         )}
 
         {/* New Post button, for whoever may post (a management rep reads and comments; POST /api/posts refuses it) */}
@@ -187,6 +196,7 @@ export default async function SectionFeedPage({
         )}
 
         {/* Post list */}
+        <h2 className="sr-only">{t("a11y_posts")}</h2>
         <div className="space-y-3">
           {posts.length === 0 ? (
             <div className="text-center py-16">
@@ -203,6 +213,7 @@ export default async function SectionFeedPage({
                 body={post.body}
                 titleEn={post.titleEn}
                 bodyEn={post.bodyEn}
+                language={post.language}
                 authorLabel={authorLabel(post, t)}
                 sectionName={post.section.name}
                 status={section.mutualAid ? null : (post.status ?? null)}
@@ -218,7 +229,7 @@ export default async function SectionFeedPage({
             ))
           )}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

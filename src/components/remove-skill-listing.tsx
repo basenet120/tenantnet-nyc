@@ -9,7 +9,7 @@ import { useI18n } from "./i18n-provider";
  * Takes one unit's entry out of the skills directory. Shown to the tenant side's admins;
  * DELETE /api/admin/skills/[id] decides again who may, and records it.
  */
-export function RemoveSkillListing({ id }: { id: string }) {
+export function RemoveSkillListing({ id, unit }: { id: string; unit: string }) {
   const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export function RemoveSkillListing({ id }: { id: string }) {
   }
 
   return (
-    <button type="button" disabled={busy} onClick={remove} className="btn btn-outline btn-sm">
+    <button type="button" disabled={busy} onClick={remove} className="btn btn-outline btn-sm" aria-label={`${t("skills_admin_remove")}: ${t("common_unit")} ${unit}`}>
       {t("skills_admin_remove")}
     </button>
   );

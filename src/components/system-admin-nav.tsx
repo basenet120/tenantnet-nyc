@@ -35,11 +35,12 @@ export default function SystemAdminNav({
   const read = useAdminContext();
   const navItems = systemNavItems(access === undefined ? read.access : access);
   return (
-    <nav className="flex flex-wrap items-center gap-0 border-b-2 border-border">
+    <nav aria-label={t("a11y_nav_system")} className="flex flex-wrap items-center gap-0 border-b-2 border-border">
       {navItems.map((item) => (
         <Link
           key={item.href}
           href={item.href}
+          aria-current={current === item.href ? "page" : undefined}
           className={`relative px-5 py-3 font-display text-[0.8125rem] tracking-[0.08em] uppercase no-underline transition-colors duration-150 ${
             current === item.href
               ? "text-terracotta border-b-[3px] border-b-terracotta -mb-[2px]"

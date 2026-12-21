@@ -4,6 +4,7 @@ import { ToasterProvider } from "@/components/toaster-provider";
 import { I18nProvider } from "@/components/i18n-provider";
 import { AppFooter } from "@/components/app-footer";
 import { Breadcrumb } from "@/components/breadcrumb";
+import { FocusKeeper } from "@/components/focus-keeper";
 import { NavigationCursor } from "@/components/navigation-cursor";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { getSession } from "@/lib/auth";
@@ -88,7 +89,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { strings, lang, dir } = await getAppStrings();
+  const { t, strings, lang, dir } = await getAppStrings();
   // The footer lists the links this visitor can use: it is told what kind of account is
   // looking and, for an admin, what its role holds. A layout is not rendered again on
   // navigation, so whatever signs someone in or out calls router.refresh() to have this
@@ -107,14 +108,17 @@ export default async function RootLayout({
       </head>
       <body>
         <I18nProvider strings={strings} lang={lang}>
+          <a href="#content" className="skip-link">{t("a11y_skip")}</a>
           <NavigationCursor />
+          <FocusKeeper />
           <Breadcrumb />
-          <div className="pb-16">
+          {/* The one <main> of every page: a page does not draw its own. */}
+          <main id="content" tabIndex={-1} className="pb-16">
             {children}
-          </div>
+          </main>
           <AppFooter access={access} />
+          <ToasterProvider />
         </I18nProvider>
-        <ToasterProvider />
       </body>
     </html>
   );

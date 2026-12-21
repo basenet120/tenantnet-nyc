@@ -38,3 +38,6 @@ export function calendarDay(day: unknown): Date | null {
 
 /** A calendar day (midnight UTC, as calendarDay() gives it) in the reader's language. */
 export const dayText = (day: Date, lang: string): string => new Intl.DateTimeFormat([lang, "en"], { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }).format(day);
+
+/** The day in New York on which something was written, in the reader's language: the date on a post. */
+export const newYorkDay = (at: Date | string, lang: string): string => new Intl.DateTimeFormat([lang, "en"], { timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric" }).format(new Date(at));

@@ -6,6 +6,9 @@ import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("system_buildings");
 
 export default async function BuildingsListPage() {
   const session = await getSession();

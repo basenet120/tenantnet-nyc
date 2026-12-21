@@ -176,7 +176,7 @@ export function VaultDocuments({
 
               {document.audience && manage && (
                 <select
-                  aria-label={t("vault_audience_label")}
+                  aria-label={`${t("vault_audience_label")}: ${document.title}`}
                   // The site's own rule makes every select as wide as its row.
                   style={{ width: "auto" }}
                   value={document.audience}
@@ -194,11 +194,11 @@ export function VaultDocuments({
               <div className="flex items-center gap-2">
                 {/* Not a link to the file: a request to this site, which checks who is asking and
                     answers with a download. */}
-                <a href={`/api/vault/${document.id}`} className="btn btn-outline btn-sm no-underline">
+                <a href={`/api/vault/${document.id}`} className="btn btn-outline btn-sm no-underline" aria-label={`${t("vault_download")}: ${document.title}`}>
                   {t("vault_download")}
                 </a>
                 {manage && (
-                  <button type="button" className="btn btn-danger btn-sm" disabled={busy === document.id} onClick={() => remove(document.id)}>
+                  <button type="button" className="btn btn-danger btn-sm" aria-label={`${t("vault_delete")}: ${document.title}`} disabled={busy === document.id} onClick={() => remove(document.id)}>
                     {t("vault_delete")}
                   </button>
                 )}
@@ -226,7 +226,7 @@ export function VaultDocuments({
                   className="sr-only"
                 />
               </label>
-              <span className="text-sm text-[var(--color-text-secondary)] break-all">{file ? file.name : t("vault_no_file")}</span>
+              <span role="status" className="text-sm text-[var(--color-text-secondary)] break-all">{file ? file.name : t("vault_no_file")}</span>
             </div>
             <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
               {t("vault_file_hint")} {t("vault_largest_label")}: <span dir="ltr">{formatBytes(VAULT_LIMITS.maxFileBytes)}</span>

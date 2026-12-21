@@ -7,6 +7,9 @@ import { getSession, signedOutPath } from "@/lib/auth";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { agentText, roleText, senderText } from "@/lib/report-wording";
 import { readReport } from "@/lib/reports";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("breadcrumb_report");
 
 /**
  * One sent report: what was sent, to whom and when, and what has happened to it since.
@@ -45,7 +48,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         </div>
       </header>
 
-      <main className="container-narrow py-8">
+      <div className="container-narrow py-8">
         <article className="card" style={{ backgroundColor: "var(--color-surface)", color: "var(--color-text-on-surface)" }}>
           <div className="flex flex-wrap items-center gap-3">
             <ReportStatusBadge status={report.status} t={t} />
@@ -128,7 +131,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             ))}
           </ol>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

@@ -242,7 +242,7 @@ export default function ModerationPage() {
                       {post.isPinned && (
                         <span className="badge badge-amber">{t("mod_pinned_badge")}</span>
                       )}
-                      <p className="text-sm font-semibold text-offwhite truncate hover:text-terracotta transition-colors">
+                      <p className="text-sm font-semibold text-offwhite truncate hover:text-terracotta-text transition-colors">
                         {post.title}
                       </p>
                     </div>
@@ -283,7 +283,7 @@ export default function ModerationPage() {
                         onClick={() => changeStatus(post.id, s)}
                         className={`px-3 py-1.5 text-xs font-display uppercase tracking-wider transition-colors ${
                           post.status === s
-                            ? "bg-terracotta text-offwhite"
+                            ? "bg-terracotta-fill text-offwhite"
                             : "text-[var(--color-text-secondary)] hover:text-offwhite hover:bg-charcoal-lighter"
                         } ${s !== POST_STATUS[0] ? "border-l-2 border-[var(--color-border)]" : ""}`}
                       >

@@ -1,4 +1,7 @@
 import { ForgotPasswordForm } from "./forgot-password-form";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("forgot_title");
 
 export default async function ForgotPasswordPage({
   searchParams,

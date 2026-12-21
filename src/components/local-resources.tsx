@@ -99,10 +99,10 @@ export function LocalResources({ resources, manage }: { resources: LocalResource
                     <h3 className="min-w-0 flex-1 basis-40 font-display text-base uppercase tracking-tight text-offwhite break-words">{resource.name}</h3>
                     {manage && (
                       <div className="flex shrink-0 gap-2">
-                        <button type="button" disabled={busy} onClick={() => setEditing(resource.id)} className="btn btn-outline btn-sm">
+                        <button type="button" disabled={busy} onClick={() => setEditing(resource.id)} className="btn btn-outline btn-sm" aria-label={`${t("resources_edit")}: ${resource.name}`}>
                           {t("resources_edit")}
                         </button>
-                        <button type="button" disabled={busy} onClick={() => remove(resource.id)} className="btn btn-outline btn-sm">
+                        <button type="button" disabled={busy} onClick={() => remove(resource.id)} className="btn btn-outline btn-sm" aria-label={`${t("resources_remove")}: ${resource.name}`}>
                           {t("resources_remove")}
                         </button>
                       </div>

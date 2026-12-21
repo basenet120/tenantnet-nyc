@@ -34,8 +34,8 @@ export default async function PublicBuildingPage({ params }: Props) {
 
   const { t, lang, dir } = await getAppStrings();
   return (
-    <main className="container-narrow py-8" dir={dir}>
+    <div className="container-narrow py-8" dir={dir}>
       <PublicBuilding page={page} t={t} lang={lang} />
-    </main>
+    </div>
   );
 }

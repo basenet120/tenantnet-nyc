@@ -75,11 +75,13 @@ export function BuildingRecordsBrowser({ records, buildingId }: { records: Build
   return (
     <div>
       {/* Tab bar */}
-      <div className="flex flex-wrap gap-0 border-b-2 border-[var(--color-border)]">
+      <div role="group" aria-label={t("records_choose")} className="flex flex-wrap gap-0 border-b-2 border-[var(--color-border)]">
         {availableTabs.map((tab) => (
           <button
             key={tab.key}
+            type="button"
             onClick={() => setActiveTab(tab.key)}
+            aria-pressed={activeTab === tab.key}
             className={`px-4 py-2.5 font-display text-[0.6875rem] tracking-[0.08em] uppercase transition-colors duration-150 ${
               activeTab === tab.key
                 ? "text-terracotta border-b-[3px] border-b-terracotta -mb-[2px]"
@@ -116,11 +118,11 @@ function ResourceLinks({ records }: { records: BuildingRecord[] }) {
           rel="noopener noreferrer"
           className="card-dark group no-underline hover:border-l-4 hover:border-l-terracotta transition-all duration-150 flex items-start gap-3"
         >
-          <span className="shrink-0 w-8 h-8 flex items-center justify-center bg-[var(--color-charcoal-lighter)] text-terracotta font-display text-sm font-bold">
+          <span className="shrink-0 w-8 h-8 flex items-center justify-center bg-[var(--color-charcoal)] text-terracotta font-display text-sm font-bold" aria-hidden="true">
             {RECORD_ICONS[record.recordType] ?? "*"}
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-offwhite group-hover:text-terracotta transition-colors flex items-center gap-1">
+            <p className="text-sm font-semibold text-offwhite group-hover:text-terracotta-text transition-colors flex items-center gap-1">
               {record.label}
               <ExternalLinkIcon />
             </p>
@@ -136,7 +138,7 @@ function ResourceLinks({ records }: { records: BuildingRecord[] }) {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function RentStabilizationTab({ externalUrl, buildingId }: { externalUrl?: string; buildingId?: string }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -174,7 +176,7 @@ function RentStabilizationTab({ externalUrl, buildingId }: { externalUrl?: strin
   if (loading) {
     return (
       <div className="text-center py-10">
-        <p className="text-sm text-[var(--color-text-secondary)] animate-pulse">
+        <p role="status" className="text-sm text-[var(--color-text-secondary)] animate-pulse">
           {t("records_loading_stab")}
         </p>
       </div>
@@ -219,7 +221,7 @@ function RentStabilizationTab({ externalUrl, buildingId }: { externalUrl?: strin
               <div className="flex justify-between">
                 <dt className="text-[var(--color-text-secondary)]">{t("records_stab_last_reg")}</dt>
                 <dd className="text-offwhite">
-                  {new Date(reg.lastregistrationdate).toLocaleDateString("en-US", {
+                  {new Date(reg.lastregistrationdate).toLocaleDateString([lang, "en"], {
                     month: "short", day: "numeric", year: "numeric",
                   })}
                 </dd>
@@ -229,7 +231,7 @@ function RentStabilizationTab({ externalUrl, buildingId }: { externalUrl?: strin
               <div className="flex justify-between">
                 <dt className="text-[var(--color-text-secondary)]">{t("records_stab_expires")}</dt>
                 <dd className="text-offwhite">
-                  {new Date(reg.registrationenddate).toLocaleDateString("en-US", {
+                  {new Date(reg.registrationenddate).toLocaleDateString([lang, "en"], {
                     month: "short", day: "numeric", year: "numeric",
                   })}
                 </dd>
@@ -256,10 +258,10 @@ function RentStabilizationTab({ externalUrl, buildingId }: { externalUrl?: strin
         </h3>
         <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
           {t("records_stab_check_desc")}{" "}
-          <strong className="text-offwhite">718-739-6400</strong> or{" "}
+          <strong className="text-offwhite">718-739-6400</strong> {t("records_or")}{" "}
           <a
             href="mailto:RentAdmin@hcr.ny.gov"
-            className="text-terracotta-light hover:text-terracotta"
+            className="text-terracotta-light hover:text-terracotta-text"
           >
             RentAdmin@hcr.ny.gov
           </a>.
@@ -271,7 +273,7 @@ function RentStabilizationTab({ externalUrl, buildingId }: { externalUrl?: strin
           href={externalUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="block text-center text-xs text-terracotta-light hover:text-terracotta"
+          className="block text-center text-xs text-terracotta-light hover:text-terracotta-text"
         >
           {t("records_stab_view_hpd")} <ExternalLinkIcon />
         </a>
@@ -296,14 +298,14 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
       const res = await fetch(`/api/building-records?${params}`);
       if (!res.ok) {
         const err = await res.json();
-        setError(err.error || "Failed to load data");
+        setError(err.error || t("records_failed"));
         return;
       }
       const json = await res.json();
       setData(json);
       setLoaded(true);
     } catch {
-      setError("Failed to connect to NYC Open Data");
+      setError(t("records_failed"));
     } finally {
       setLoading(false);
     }
@@ -323,7 +325,7 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
             href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="block mt-3 text-xs text-terracotta-light hover:text-terracotta"
+            className="block mt-3 text-xs text-terracotta-light hover:text-terracotta-text"
           >
             {t("records_or_view")} <ExternalLinkIcon />
           </a>
@@ -335,7 +337,7 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
   if (loading) {
     return (
       <div className="text-center py-10">
-        <p className="text-sm text-[var(--color-text-secondary)] animate-pulse">
+        <p role="status" className="text-sm text-[var(--color-text-secondary)] animate-pulse">
           {t("records_loading")}
         </p>
       </div>
@@ -345,7 +347,7 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
   if (error) {
     return (
       <div className="text-center py-10">
-        <p className="text-sm text-[var(--color-danger)] mb-3">{error}</p>
+        <p role="alert" className="text-sm text-[var(--color-danger-text)] mb-3">{error}</p>
         <button onClick={loadData} className="btn btn-outline btn-sm">
           {t("records_retry")}
         </button>
@@ -354,7 +356,7 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
             href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="block mt-3 text-xs text-terracotta-light hover:text-terracotta"
+            className="block mt-3 text-xs text-terracotta-light hover:text-terracotta-text"
           >
             {t("records_view_instead")} <ExternalLinkIcon />
           </a>
@@ -366,7 +368,7 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
   if (!data || data.length === 0) {
     return (
       <div className="text-center py-10">
-        <p className="text-sm text-[var(--color-sage)]">
+        <p role="status" className="text-sm text-[var(--color-sage-text)]">
           {t("records_none")}
         </p>
         {externalUrl && (
@@ -374,7 +376,7 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
             href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="block mt-3 text-xs text-terracotta-light hover:text-terracotta"
+            className="block mt-3 text-xs text-terracotta-light hover:text-terracotta-text"
           >
             {t("records_verify")} <ExternalLinkIcon />
           </a>
@@ -386,7 +388,7 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs text-[var(--color-text-secondary)]">
+        <p role="status" className="text-xs text-[var(--color-text-secondary)]">
           {data.length} {t("records_found")}
           {data.length === 50 && ` ${t("records_showing_50")}`}
         </p>
@@ -395,14 +397,14 @@ function ViolationsList({ type, externalUrl, buildingId }: { type: string; exter
             href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-terracotta-light hover:text-terracotta flex items-center gap-1"
+            className="text-xs text-terracotta-light hover:text-terracotta-text flex items-center gap-1"
           >
             {t("records_view_nyc")} <ExternalLinkIcon />
           </a>
         )}
       </div>
 
-      <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+      <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1" tabIndex={0} role="group" aria-label={t("records_list")}>
         {data.map((item: any, i: number) => (
           <RecordRow key={i} type={type} item={item} externalUrl={externalUrl} />
         ))}
@@ -437,13 +439,14 @@ function getExternalSiteName(url: string): string {
 function RecordRow({ type, item, externalUrl }: { type: string; item: any; externalUrl?: string }) {
   const { t } = useI18n();
   const url = getRecordUrl(type, item, externalUrl);
-  const content = <RecordRowContent type={type} item={item} />;
+  // The city's own record, in English whatever the reader's language.
+  const content = <div lang="en" dir="ltr"><RecordRowContent type={type} item={item} /></div>;
 
   function handleClick(e: React.MouseEvent) {
     if (!url) return;
     e.preventDefault();
     const siteName = getExternalSiteName(url);
-    toast.info(`Opening ${siteName} — you're leaving TENANTNET.NYC`, {
+    toast.info(t("records_leaving").replace("{site}", siteName), {
       duration: 3000,
     });
     setTimeout(() => {
@@ -644,6 +647,7 @@ function ExternalLinkIcon() {
       className="inline h-3 w-3 text-[var(--color-text-secondary)]"
       viewBox="0 0 20 20"
       fill="currentColor"
+      aria-hidden="true"
     >
       <path d="M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z" />
       <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z" />

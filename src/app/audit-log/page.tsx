@@ -5,6 +5,9 @@ import { auditWording, newYorkTime, readAuditLog } from "@/lib/audit-log";
 import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("audit_title");
 
 /** The page asked for: 1 unless the address carries a plain page number. */
 function pageNumber(value: string | string[] | undefined): number {
@@ -62,7 +65,7 @@ export default async function AuditLogPage({
         </div>
       </header>
 
-      <main className="container-narrow py-8">
+      <div className="container-narrow py-8">
         <p className="text-sm text-[var(--color-text-secondary)] mb-1">{buildingId ? t("audit_intro") : t("audit_intro_system")}</p>
         <p className="text-xs text-[var(--color-text-secondary)] mb-8">{t("audit_times")}</p>
 
@@ -85,9 +88,9 @@ export default async function AuditLogPage({
                     <p className="mt-1 text-sm">
                       <Link href={`/post/${line.post.id}`}>
                         {lang === "en" ? (
-                          line.post.title
+                          <span lang={line.post.language} dir="auto">{line.post.title}</span>
                         ) : (
-                          <TranslatedText text={line.post.titleEn || line.post.title} lang={lang} sourceType="post_title" sourceId={line.post.id} />
+                          <TranslatedText text={line.post.titleEn || line.post.title} lang={lang} textLang={line.post.titleEn ? "en" : line.post.language} sourceType="post_title" sourceId={line.post.id} />
                         )}
                       </Link>
                     </p>
@@ -121,7 +124,7 @@ export default async function AuditLogPage({
             )}
           </nav>
         )}
-      </main>
+      </div>
     </div>
   );
 }

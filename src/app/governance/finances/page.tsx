@@ -9,6 +9,9 @@ import { openGovernancePage } from "@/lib/governance-page";
 import { newYorkLocal } from "@/lib/new-york-time";
 import { can } from "@/lib/permissions";
 import { roleText } from "@/lib/role-wording";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("gov_finances_title");
 
 /** The figures a board has typed in, by year. For the tenant side of a co-op or a condo. */
 export default async function FinancesPage() {

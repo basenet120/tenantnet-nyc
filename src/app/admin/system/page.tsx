@@ -6,6 +6,9 @@ import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("system_title");
 
 export default async function SystemDashboardPage() {
   const session = await getSession();
@@ -90,7 +93,7 @@ export default async function SystemDashboardPage() {
         {recentBuildings.length > 0 && (
           <Link
             href="/admin/system/buildings"
-            className="mt-4 block text-sm text-terracotta-light hover:text-terracotta"
+            className="mt-4 block text-sm text-terracotta-light hover:text-terracotta-text"
           >
             View all buildings &rarr;
           </Link>

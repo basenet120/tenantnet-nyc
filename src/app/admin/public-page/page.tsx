@@ -9,6 +9,9 @@ import { getAppStrings } from "@/lib/get-app-strings";
 import { accessOf, can } from "@/lib/permissions";
 import { MIN_SHOWN, readPublicPageSettings } from "@/lib/public-page";
 import { getSiteUrl } from "@/lib/site-url";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("public_page_title");
 
 /**
  * Where the building's public page is opened and closed, with what will be public shown

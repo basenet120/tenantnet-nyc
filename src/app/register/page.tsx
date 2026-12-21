@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useEffect, useRef, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LanguagePicker } from "@/components/language-picker";
 import { useI18n } from "@/components/i18n-provider";
@@ -29,6 +29,14 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [unitLabel, setUnitLabel] = useState("");
 
+  // Each step has a heading, and a new step starts at it: the button that led there is gone.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef<Step>(1);
+  useEffect(() => {
+    if (shown.current !== step) heading.current?.focus();
+    shown.current = step;
+  }, [step]);
+
   function goTo(next: Step) {
     setDirection(next > step ? "forward" : "back");
     setStep(next);
@@ -51,6 +59,9 @@ export default function RegisterPage() {
       errors.confirmPassword = t("register_error_confirm");
 
     setFieldErrors(errors);
+    // To the first field that has to be corrected, in the order they are shown.
+    const first = ["firstName", "email", "username", "password", "confirmPassword"].find((field) => errors[field]);
+    if (first) document.getElementById(`register-${first}`)?.focus();
     return Object.keys(errors).length === 0;
   }
 
@@ -93,6 +104,14 @@ export default function RegisterPage() {
     }
   }
 
+  /** What ties an input to its label and to the error under it. */
+  const field = (name: string, required = false) => ({
+    id: `register-${name}`,
+    "aria-required": required || undefined,
+    "aria-invalid": fieldErrors[name] ? true : undefined,
+    "aria-describedby": fieldErrors[name] ? `register-${name}-error` : undefined,
+  });
+
   return (
     <div className="min-h-screen flex items-center justify-center px-5 sm:px-6 py-12">
       <div className="fixed top-4 left-4 z-50">
@@ -100,7 +119,8 @@ export default function RegisterPage() {
       </div>
       <div className="w-full max-w-lg">
         {/* Progress indicator */}
-        <div className="flex items-center gap-0 mb-10">
+        <p className="sr-only">{t("register_step").replace("{step}", String(step)).replace("{total}", "3")}</p>
+        <div className="flex items-center gap-0 mb-10" aria-hidden="true">
           {[1, 2, 3].map((s) => (
             <div key={s} className="flex-1 flex items-center">
               <div
@@ -128,12 +148,15 @@ export default function RegisterPage() {
           >
             <div className="text-center mb-8">
               <h1
-                className="font-display text-3xl sm:text-5xl uppercase tracking-tight leading-[0.95]"
-                style={{ color: "var(--color-offwhite)" }}
+                ref={heading}
+                tabIndex={-1}
+                className="font-display uppercase tracking-tight"
+                // As large as the site's other headings, or as wide as a phone allows.
+                style={{ color: "var(--color-offwhite)", fontSize: "clamp(1.5rem, 9.5vw, 2.5rem)" }}
               >
                 {t("register_welcome")}
                 <br />
-                TenantNet<span style={{ color: "var(--color-terracotta)" }}>.NYC</span>
+                TenantNet<span style={{ color: "var(--color-terracotta-text)" }}>.NYC</span>
               </h1>
               <div
                 className="mt-4 h-[2px] w-20 mx-auto"
@@ -199,12 +222,14 @@ export default function RegisterPage() {
             }}
           >
             <div className="text-center mb-8">
-              <h2
-                className="font-display text-2xl sm:text-3xl uppercase tracking-tight"
-                style={{ color: "var(--color-offwhite)" }}
+              <h1
+                ref={heading}
+                tabIndex={-1}
+                className="font-display uppercase tracking-tight"
+                style={{ color: "var(--color-offwhite)", fontSize: "2rem" }}
               >
                 {t("register_create_title")}
-              </h2>
+              </h1>
               <div
                 className="mt-3 h-[2px] w-16 mx-auto"
                 style={{ backgroundColor: "var(--color-terracotta)" }}
@@ -213,11 +238,12 @@ export default function RegisterPage() {
 
             {error && (
               <div
+                role="alert"
                 className="mb-6 px-4 py-3 text-sm"
                 style={{
                   border: "2px solid var(--color-danger)",
                   backgroundColor: "rgba(196, 64, 64, 0.1)",
-                  color: "var(--color-danger)",
+                  color: "var(--color-danger-text)",
                 }}
               >
                 {error}
@@ -227,41 +253,45 @@ export default function RegisterPage() {
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* First Name */}
               <Field
+                id="register-firstName"
                 label={t("register_first_name")}
                 required
                 error={fieldErrors.firstName}
               >
                 <input
                   type="text"
+                  {...field("firstName", true)}
+                  autoComplete="given-name"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Your first name"
                   maxLength={ACCOUNT_LIMITS.name}
                 />
               </Field>
 
               {/* Email */}
-              <Field label={t("register_email")} required error={fieldErrors.email}>
+              <Field id="register-email" label={t("register_email")} required error={fieldErrors.email}>
                 <input
                   type="email"
+                  {...field("email", true)}
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="your@email.com"
                   maxLength={ACCOUNT_LIMITS.email}
                 />
               </Field>
 
               {/* Username */}
-              <Field label={t("register_username")} required error={fieldErrors.username}>
+              <Field id="register-username" label={t("register_username")} required error={fieldErrors.username}>
                 <input
                   type="text"
+                  {...field("username", true)}
+                  autoComplete="username"
                   value={username}
                   onChange={(e) =>
                     setUsername(
                       e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "")
                     )
                   }
-                  placeholder="your_username"
                   minLength={3}
                   maxLength={20}
                 />
@@ -274,27 +304,33 @@ export default function RegisterPage() {
               </Field>
 
               {/* Password */}
-              <Field label={t("register_password")} required error={fieldErrors.password}>
+              <Field id="register-password" label={t("register_password")} required error={fieldErrors.password}>
                 <input
                   type="password"
+                  {...field("password", true)}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
                   maxLength={PASSWORD_MAX_LENGTH}
                 />
+                <p className="mt-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+                  {t("reset_password_help")}
+                </p>
               </Field>
 
               {/* Confirm Password */}
               <Field
+                id="register-confirmPassword"
                 label={t("register_confirm_password")}
                 required
                 error={fieldErrors.confirmPassword}
               >
                 <input
                   type="password"
+                  {...field("confirmPassword", true)}
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter your password"
                 />
               </Field>
 
@@ -317,20 +353,23 @@ export default function RegisterPage() {
               </div>
 
               {/* Last Name */}
-              <Field label={t("register_last_name")}>
+              <Field id="register-lastName" label={t("register_last_name")}>
                 <input
                   type="text"
+                  {...field("lastName")}
+                  autoComplete="family-name"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Your last name"
                   maxLength={ACCOUNT_LIMITS.name}
                 />
               </Field>
 
               {/* Phone */}
-              <Field label={t("register_phone")}>
+              <Field id="register-phone" label={t("register_phone")}>
                 <input
                   type="tel"
+                  {...field("phone")}
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="(555) 555-5555"
@@ -371,7 +410,7 @@ export default function RegisterPage() {
               className="w-14 h-14 mx-auto mb-6 flex items-center justify-center"
               style={{
                 border: "2px solid var(--color-sage)",
-                color: "var(--color-sage)",
+                color: "var(--color-sage-text)",
               }}
             >
               <svg
@@ -382,30 +421,33 @@ export default function RegisterPage() {
                 stroke="currentColor"
                 strokeWidth="2.5"
                 strokeLinecap="square"
+                aria-hidden="true"
               >
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
 
-            <h2
-              className="font-display text-2xl sm:text-3xl uppercase tracking-tight mb-4"
-              style={{ color: "var(--color-offwhite)" }}
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="font-display uppercase tracking-tight mb-4"
+              style={{ color: "var(--color-offwhite)", fontSize: "2rem" }}
             >
               {t("register_success")} {firstName}!
-            </h2>
+            </h1>
 
             {unitLabel && (
               <p
                 className="text-sm mb-6"
                 style={{ color: "var(--color-text-secondary)" }}
               >
-                {t("register_unit_info")} <strong style={{ color: "var(--color-offwhite)" }}>Unit {unitLabel}</strong>.
+                {t("register_unit_info")} <strong style={{ color: "var(--color-offwhite)" }}>{t("common_unit")} {unitLabel}</strong>.
                 {" "}{t("register_home_info")}
               </p>
             )}
 
             <div
-              className="text-left p-5 mb-8"
+              className="text-start p-5 mb-8"
               style={{
                 border: "2px solid var(--color-border)",
                 backgroundColor: "var(--color-charcoal-light)",
@@ -476,11 +518,13 @@ export default function RegisterPage() {
 }
 
 function Field({
+  id,
   label,
   required,
   error,
   children,
 }: {
+  id: string;
   label: string;
   required?: boolean;
   error?: string;
@@ -489,6 +533,7 @@ function Field({
   return (
     <div>
       <label
+        htmlFor={id}
         className="font-display"
         style={{
           borderBottom: "none",
@@ -502,11 +547,11 @@ function Field({
         }}
       >
         {label}{" "}
-        {required && <span style={{ color: "var(--color-terracotta)" }}>*</span>}
+        {required && <span aria-hidden="true" style={{ color: "var(--color-terracotta-text)" }}>*</span>}
       </label>
       {children}
       {error && (
-        <p className="mt-1 text-xs" style={{ color: "var(--color-danger)" }}>
+        <p id={`${id}-error`} className="mt-1 text-xs" style={{ color: "var(--color-danger-text)" }}>
           {error}
         </p>
       )}

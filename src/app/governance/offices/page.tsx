@@ -8,6 +8,9 @@ import { OFFICES } from "@/lib/governance-limits";
 import { openGovernancePage } from "@/lib/governance-page";
 import { keepsMeetings } from "@/lib/meetings";
 import { dayText } from "@/lib/new-york-time";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("gov_offices_title");
 
 /** Who holds each office and who sits on each committee, by unit. Neither grants anything, and the management side is shown neither. */
 export default async function OfficesPage() {

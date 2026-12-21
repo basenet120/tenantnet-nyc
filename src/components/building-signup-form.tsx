@@ -61,7 +61,7 @@ export function BuildingSignupForm() {
   if (submitted) {
     return (
       <div className="border-2 border-[var(--color-sage)] p-6 text-center">
-        <p className="font-display text-lg uppercase text-[var(--color-sage)]">Request Received</p>
+        <p className="font-display text-lg uppercase text-[var(--color-sage-text)]">Request Received</p>
         <p className="text-sm text-[var(--color-text-secondary)] mt-2">
           We&apos;ll review your submission and reach out soon.
         </p>
@@ -73,7 +73,7 @@ export function BuildingSignupForm() {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
-          Building Address <span style={{ color: "var(--color-terracotta)" }}>*</span>
+          Building Address <span style={{ color: "var(--color-terracotta-text)" }}>*</span>
         </label>
         <input
           type="text"
@@ -103,13 +103,13 @@ export function BuildingSignupForm() {
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
-            Your Name <span style={{ color: "var(--color-terracotta)" }}>*</span>
+            Your Name <span style={{ color: "var(--color-terracotta-text)" }}>*</span>
           </label>
           <input type="text" value={contactName} onChange={(e) => setContactName(e.target.value)} required />
         </div>
         <div>
           <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
-            Email <span style={{ color: "var(--color-terracotta)" }}>*</span>
+            Email <span style={{ color: "var(--color-terracotta-text)" }}>*</span>
           </label>
           <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} required />
         </div>

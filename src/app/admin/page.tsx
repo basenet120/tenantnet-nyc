@@ -7,6 +7,9 @@ import { InviteMgmtForm } from "@/components/invite-mgmt-form";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("building_title");
 
 type RecentPost = {
   id: string;

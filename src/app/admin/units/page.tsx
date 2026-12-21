@@ -54,7 +54,7 @@ function RotateQrDialog({
         className="border-2 border-[var(--color-danger)] bg-[var(--color-charcoal)] rounded-lg max-h-[calc(100dvh-9rem)] overflow-y-auto"
       >
         <AlertDialogHeader>
-          <AlertDialogTitle ref={title} tabIndex={-1} className="font-display text-xl uppercase text-[var(--color-danger)] outline-none">
+          <AlertDialogTitle ref={title} tabIndex={-1} className="font-display text-xl uppercase text-[var(--color-danger-text)] outline-none">
             {t("units_rotate_title")}
           </AlertDialogTitle>
           <div className="h-[2px] w-10 bg-[var(--color-danger)] mt-1" />
@@ -194,7 +194,7 @@ export default function AdminUnitsPage() {
               onClick={() => changeDensity(d)}
               className={`px-3 py-1.5 text-[0.625rem] font-display uppercase tracking-wider transition-colors ${
                 density === d
-                  ? "bg-terracotta text-offwhite"
+                  ? "bg-terracotta-fill text-offwhite"
                   : "text-[var(--color-text-secondary)] hover:text-offwhite"
               } ${i > 0 ? "border-l-2 border-[var(--color-border)]" : ""}`}
             >
@@ -256,7 +256,7 @@ export default function AdminUnitsPage() {
                       {density === "compact" && (
                         <button
                           onClick={() => setConfirmUnit(unit)}
-                          className="mt-1 w-full text-[0.5625rem] font-display uppercase tracking-wider text-[var(--color-danger)] hover:text-offwhite transition-colors"
+                          className="mt-1 w-full text-[0.5625rem] font-display uppercase tracking-wider text-[var(--color-danger-text)] hover:text-offwhite transition-colors"
                         >
                           {t("units_rotate_qr")}
                         </button>
@@ -277,7 +277,7 @@ export default function AdminUnitsPage() {
                           <a
                             href={qrImages[unit.id]}
                             download={`qr-${unit.label}.png`}
-                            className="mt-2 block text-[0.625rem] text-terracotta-light hover:text-terracotta"
+                            className="mt-2 block text-[0.625rem] text-terracotta-light hover:text-terracotta-text"
                           >
                             {t("units_download_qr")}
                           </a>

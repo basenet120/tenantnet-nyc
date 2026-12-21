@@ -41,7 +41,7 @@ export function ForgotPasswordForm({ signInHref }: { signInHref: string }) {
     <AccountPage title={t("forgot_title")}>
       {sent ? (
         <div role="status" className="border-2 border-[var(--color-sage)] p-6 text-center">
-          <p className="font-display text-lg uppercase text-[var(--color-sage)]">{t("forgot_sent_title")}</p>
+          <p className="font-display text-lg uppercase text-[var(--color-sage-text)]">{t("forgot_sent_title")}</p>
           <p className="text-sm text-[var(--color-text-secondary)] mt-2">{t("forgot_sent_desc")}</p>
           <p className="text-sm text-[var(--color-text-secondary)] mt-4">{t("forgot_sent_hint")}</p>
         </div>

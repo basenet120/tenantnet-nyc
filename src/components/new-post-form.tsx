@@ -146,9 +146,9 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
         </div>
       </header>
 
-      <main className="container-narrow py-8">
+      <div className="container-narrow py-8">
         {error && (
-          <div role="alert" className="mb-6 border-2 border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-3 text-sm text-[var(--color-danger)]">
+          <div role="alert" className="mb-6 border-2 border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-3 text-sm text-[var(--color-danger-text)]">
             {error}
           </div>
         )}
@@ -299,7 +299,7 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
               : submitting ? t("new_post_posting") : t("new_post_create")}
           </button>
         </form>
-      </main>
+      </div>
     </div>
   );
 }

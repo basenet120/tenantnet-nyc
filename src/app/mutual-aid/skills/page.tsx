@@ -8,6 +8,9 @@ import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { currentSkillListings, mutualAidReader } from "@/lib/mutual-aid";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("skills_title");
 
 /**
  * The skills directory of the viewer's building: the households that chose to say what
@@ -63,7 +66,7 @@ export default async function SkillsPage() {
         </div>
       </header>
 
-      <main className="container-narrow py-8 space-y-10">
+      <div className="container-narrow py-8 space-y-10">
         <div className={styles.band}>
           <p className="text-sm text-offwhite">{t("skills_intro")}</p>
           <p className="mt-3 text-xs text-[var(--color-text-secondary)]">{t("skills_who_sees")}</p>
@@ -89,7 +92,7 @@ export default async function SkillsPage() {
                     <h3 className="font-display text-base uppercase tracking-tight text-offwhite">
                       {t("common_unit")} {listing.unitLabel}
                     </h3>
-                    {reader === "keeper" && <RemoveSkillListing id={listing.id} />}
+                    {reader === "keeper" && <RemoveSkillListing id={listing.id} unit={listing.unitLabel} />}
                   </div>
                   <ul className="mt-3 flex flex-wrap gap-2">
                     {listing.skills.map((skill) => (
@@ -110,7 +113,7 @@ export default async function SkillsPage() {
           label={t("mutual_aid_more_label")}
           ways={[{ href: RESOURCES_PATH, title: t("resources_title"), description: t("resources_link_desc") }]}
         />
-      </main>
+      </div>
     </div>
   );
 }

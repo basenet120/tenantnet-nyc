@@ -7,6 +7,9 @@ import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can } from "@/lib/permissions";
 import { sectionVisibilityWhere } from "@/lib/post-filters";
 import { ownMembership } from "@/lib/roles";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("building_notifications");
 
 export default async function AdminNotificationsPage() {
   const session = await getSession();

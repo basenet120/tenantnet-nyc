@@ -3,8 +3,10 @@
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LanguagePicker } from "@/components/language-picker";
 import { useI18n } from "@/components/i18n-provider";
+import { AccountPage, AccountPageError, AccountPageFooter } from "../auth/account-page";
+
+const LABEL = { marginBottom: "0.5rem", fontSize: "0.7rem", letterSpacing: "0.12em", textTransform: "uppercase" } as const;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,7 +30,7 @@ export default function LoginPage() {
 
       if (!res.ok) {
         const data = await res.json();
-        setError(data.error || "Login failed");
+        setError(data.error || t("login_error"));
         setLoading(false);
         return;
       }
@@ -43,128 +45,57 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-5 sm:px-6 py-12">
-      <div className="fixed top-4 left-4 z-50">
-        <LanguagePicker />
-      </div>
-      <div className="w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-10">
-          <h1
-            className="font-display text-4xl sm:text-5xl uppercase tracking-tight leading-[0.95]"
-            style={{ color: "var(--color-offwhite)" }}
-          >
-            Tenant
-            <br />
-            Net<span style={{ color: "var(--color-terracotta)" }}>.NYC</span>
-          </h1>
-          <div
-            className="mt-4 h-[2px] w-16 mx-auto"
-            style={{ backgroundColor: "var(--color-terracotta)" }}
+    <AccountPage title={t("login_title")}>
+      {error && <AccountPageError>{error}</AccountPageError>}
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div>
+          <label htmlFor="login-username" className="font-display" style={LABEL}>
+            {t("login_username_label")}
+          </label>
+          <input
+            id="login-username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={username}
+            onChange={(e) => setUsername(e.target.value.toLowerCase())}
+            required
           />
-          <p
-            className="mt-4 text-sm"
-            style={{ color: "var(--color-text-secondary)" }}
-          >
-            {t("login_title")}
-          </p>
         </div>
 
-        {/* Error */}
-        {error && (
-          <div
-            className="mb-6 px-4 py-3 text-sm"
-            style={{
-              border: "2px solid var(--color-danger)",
-              backgroundColor: "rgba(196, 64, 64, 0.1)",
-              color: "var(--color-danger)",
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label
-              className="font-display"
-              style={{
-                borderBottom: "none",
-                paddingBottom: 0,
-                marginBottom: "0.5rem",
-                display: "block",
-                fontSize: "0.7rem",
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                color: "var(--color-text-secondary)",
-              }}
-            >
-              {t("login_username_label")}
-            </label>
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value.toLowerCase())}
-              placeholder="your_username or email@example.com"
-              required
-            />
-          </div>
-
-          <div>
-            <label
-              className="font-display"
-              style={{
-                borderBottom: "none",
-                paddingBottom: 0,
-                marginBottom: "0.5rem",
-                display: "block",
-                fontSize: "0.7rem",
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                color: "var(--color-text-secondary)",
-              }}
-            >
-              {t("login_password_label")}
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Your password"
-              required
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn btn-primary w-full mt-6"
-          >
-            {loading ? t("login_signing_in") : t("login_sign_in")}
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-sm">
-          <Link href="/auth/forgot-password" style={{ color: "var(--color-terracotta-light)" }}>
-            {t("login_forgot_password")}
-          </Link>
-        </p>
-
-        {/* Footer link */}
-        <div
-          className="mt-8 pt-6 text-center text-sm"
-          style={{
-            borderTop: "1px solid var(--color-border)",
-            color: "var(--color-text-secondary)",
-          }}
-        >
-          {t("login_first_time")}{" "}
-          <Link href="/" style={{ color: "var(--color-terracotta-light)" }}>
-            {t("login_scan_qr")}
-          </Link>
+        <div>
+          <label htmlFor="login-password" className="font-display" style={LABEL}>
+            {t("login_password_label")}
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
         </div>
-      </div>
-    </div>
+
+        <button type="submit" disabled={loading} className="btn btn-primary w-full mt-6">
+          {loading ? t("login_signing_in") : t("login_sign_in")}
+        </button>
+      </form>
+
+      <p className="mt-5 text-center text-sm">
+        <Link href="/auth/forgot-password" style={{ color: "var(--color-terracotta-light)" }}>
+          {t("login_forgot_password")}
+        </Link>
+      </p>
+
+      <AccountPageFooter>
+        {t("login_first_time")}{" "}
+        <Link href="/" className="underline" style={{ color: "var(--color-terracotta-light)" }}>
+          {t("login_scan_qr")}
+        </Link>
+      </AccountPageFooter>
+    </AccountPage>
   );
 }

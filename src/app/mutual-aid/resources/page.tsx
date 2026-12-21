@@ -7,6 +7,9 @@ import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { mutualAidReader } from "@/lib/mutual-aid";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("resources_title");
 
 /**
  * The list of local resources of the viewer's building: businesses and services nearby
@@ -65,7 +68,7 @@ export default async function ResourcesPage() {
         </div>
       </header>
 
-      <main className="container-narrow py-8 space-y-10">
+      <div className="container-narrow py-8 space-y-10">
         <div className={styles.band}>
           <p className="text-sm text-offwhite">{t("resources_intro")}</p>
           <p className="mt-3 text-xs text-[var(--color-text-secondary)]">{t("resources_who_sees")}</p>
@@ -77,7 +80,7 @@ export default async function ResourcesPage() {
           label={t("mutual_aid_more_label")}
           ways={[{ href: SKILLS_PATH, title: t("skills_title"), description: t("skills_link_desc") }]}
         />
-      </main>
+      </div>
     </div>
   );
 }

@@ -8,6 +8,9 @@ import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { senderText } from "@/lib/report-wording";
 import { canSeeReports, listReports, listReportThreads, REPORT_LIST_LIMIT, type ReportSummary, type ReportThreadName } from "@/lib/reports";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("reports_title");
 
 const STATUSES = ["sent", "opened", "replied", "resolved", "unresolved"] as const;
 
@@ -55,7 +58,7 @@ export default async function ReportsPage() {
         )}
         {t("report_field_to")}: <span className="text-offwhite">{report.recipient}</span>
       </p>
-      {isInbox && <ReportThreadControl reportId={report.id} threadId={report.thread?.id ?? null} threads={threads} />}
+      {isInbox && <ReportThreadControl reportId={report.id} subject={report.subject} threadId={report.thread?.id ?? null} threads={threads} />}
     </li>
   );
 
@@ -86,7 +89,7 @@ export default async function ReportsPage() {
         </div>
       </header>
 
-      <main className="container-narrow py-8">
+      <div className="container-narrow py-8">
         <p className="text-sm text-[var(--color-text-secondary)] mb-1">{isInbox ? t("reports_intro_inbox") : t("reports_intro_unit")}</p>
         <p className="text-xs text-[var(--color-text-secondary)] mb-8">{t("audit_times")}</p>
 
@@ -132,7 +135,7 @@ export default async function ReportsPage() {
         )}
 
         {reports.length >= REPORT_LIST_LIMIT && <p className="mt-6 text-xs text-[var(--color-text-secondary)]">{t("reports_limit_note")}</p>}
-      </main>
+      </div>
     </div>
   );
 }

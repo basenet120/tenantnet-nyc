@@ -10,6 +10,9 @@ import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can, roleStamp, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 import { membersOf } from "@/lib/roles";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("building_info");
 
 export default async function BuildingDetailPage({
   params,

@@ -14,10 +14,13 @@ const NEW = "new";
  */
 export function ReportThreadControl({
   reportId,
+  subject,
   threadId,
   threads,
 }: {
   reportId: string;
+  /** The report's subject: a list has one of these controls for every report. */
+  subject: string;
   threadId: string | null;
   threads: { id: string; title: string }[];
 }) {
@@ -58,6 +61,7 @@ export function ReportThreadControl({
       <label className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
         <span className="uppercase tracking-wider">{t("reports_thread_label")}</span>
         <select
+          aria-label={`${t("reports_thread_label")}: ${subject}`}
           value={naming ? NEW : (threadId ?? NONE)}
           onChange={(event) => choose(event.target.value)}
           disabled={saving}

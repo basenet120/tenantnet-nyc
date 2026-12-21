@@ -17,8 +17,8 @@ const SECTION_ICONS: Record<string, string> = {
 const MUTUAL_AID_ICON = "\uD83E\uDD1D";
 
 // A mutual-aid section is told apart on the way in: sage where the others are terracotta.
-const TILE = "border-border hover:bg-terracotta hover:border-terracotta";
-const MUTUAL_AID_TILE = "border-sage-dark hover:bg-sage-dark hover:border-sage";
+const TILE = "border-border hover:bg-terracotta-fill hover:border-terracotta";
+const MUTUAL_AID_TILE = "border-sage-dark hover:bg-sage-fill hover:border-sage";
 
 export function SectionNav({ sections, tenantOnlyLabel }: SectionNavProps) {
   return (

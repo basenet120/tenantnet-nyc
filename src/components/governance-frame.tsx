@@ -25,7 +25,7 @@ export function GovernanceFrame({ title, building, back, dir, children }: { titl
           </div>
         </div>
       </header>
-      <main className="container-narrow py-8 space-y-10">{children}</main>
+      <div className="container-narrow py-8 space-y-10">{children}</div>
     </div>
   );
 }

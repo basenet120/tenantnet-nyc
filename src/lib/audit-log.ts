@@ -201,7 +201,7 @@ export type AuditLine = {
   /** Null when this reader is told only that it happened. */
   details: AuditDetails | null;
   /** The post it is about, when this reader may open that post now. */
-  post: { id: string; title: string; titleEn: string | null } | null;
+  post: { id: string; title: string; titleEn: string | null; language: string } | null;
 };
 
 /**
@@ -241,7 +241,7 @@ export async function readAuditLog(viewer: Session, page = 1): Promise<{ lines: 
   const openPosts = postIds.length
     ? await prisma.post.findMany({
         where: { AND: [{ id: { in: postIds } }, postVisibilityWhere(viewer)] },
-        select: { id: true, title: true, titleEn: true },
+        select: { id: true, title: true, titleEn: true, language: true },
       })
     : [];
   const openPost = new Map(openPosts.map((post) => [post.id, post]));
@@ -351,7 +351,7 @@ export async function readPostHistory(viewer: Session, postId: string): Promise<
 
   const post = await prisma.post.findFirst({
     where: { AND: [{ id: postId, buildingId }, postVisibilityWhere(viewer)] },
-    select: { id: true, title: true, titleEn: true },
+    select: { id: true, title: true, titleEn: true, language: true },
   });
   if (!post) return null;
 

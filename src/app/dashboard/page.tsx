@@ -15,6 +15,9 @@ import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters"
 import { postLevelsFor } from "@/lib/post-input";
 import { roleText } from "@/lib/role-wording";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("nav_dashboard");
 
 type PostWithRelations = {
   id: string;
@@ -22,6 +25,7 @@ type PostWithRelations = {
   body: string;
   titleEn: string | null;
   bodyEn: string | null;
+  language: string;
   isPinned: boolean;
   status: string | null;
   visibility: string;
@@ -106,7 +110,7 @@ export default async function DashboardPage() {
     <div className="min-h-dvh" dir={dir}>
       {/* Header */}
       <header className="border-b-2 border-[var(--color-border)] px-5 sm:px-6 py-5">
-        <div className="container-narrow flex items-center justify-between">
+        <div className="container-narrow flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-xl uppercase tracking-tight text-offwhite">
               {building?.name ?? "Building"}
@@ -158,7 +162,7 @@ export default async function DashboardPage() {
         </div>
       </header>
 
-      <main className="container-narrow py-8 space-y-10">
+      <div className="container-narrow py-8 space-y-10">
         {/* The tenants are told that anyone can read about their building. */}
         {building?.publicSlug && (!isAdmin || onTenantSide(session)) && <PublicPageNotice slug={building.publicSlug} t={t} />}
 
@@ -175,6 +179,7 @@ export default async function DashboardPage() {
                   body={post.body}
                   titleEn={post.titleEn}
                   bodyEn={post.bodyEn}
+                  language={post.language}
                   authorLabel={authorLabel(post, t)}
                   sectionName={post.section.name}
                   status={post.status}
@@ -214,6 +219,7 @@ export default async function DashboardPage() {
                   body={post.body}
                   titleEn={post.titleEn}
                   bodyEn={post.bodyEn}
+                  language={post.language}
                   authorLabel={authorLabel(post, t)}
                   sectionName={post.section.name}
                   status={post.status}
@@ -262,6 +268,7 @@ export default async function DashboardPage() {
                 body={post.body}
                 titleEn={post.titleEn}
                 bodyEn={post.bodyEn}
+                language={post.language}
                 authorLabel={authorLabel(post, t)}
                 sectionName={post.section.name}
                 status={post.status}
@@ -283,7 +290,7 @@ export default async function DashboardPage() {
             )}
           </div>
         </section>
-      </main>
+      </div>
 
       {/* Rent stabilization notice for tenants */}
       {!isAdmin && building?.buildingType && (
