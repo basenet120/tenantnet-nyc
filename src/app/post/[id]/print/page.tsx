@@ -24,7 +24,7 @@ function authorText(by: { unit: { label: string } | null; admin: { role: AdminRo
   return by.unit ? `${t("common_unit")} ${by.unit.label}` : t("post_unknown_author");
 }
 
-/** A language's name in the reader's language: "Spanish" for "es". The code itself if it has none. */
+/** A language's name in the reader's language, worked out from its code. The code itself if it has none. */
 function languageName(code: string, lang: string): string {
   try {
     return new Intl.DisplayNames([lang], { type: "language" }).of(code) ?? code;
