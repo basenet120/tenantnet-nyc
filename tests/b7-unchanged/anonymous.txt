@@ -1,0 +1,1043 @@
+# What a visitor with no session is answered
+
+## Who the server takes this visitor for
+null
+
+## /
+the landing page
+
+## /dashboard
+sent to /
+
+## /section/issues
+sent to /
+
+## /section/community
+sent to /
+
+## /section/organizing
+sent to /
+
+## /section/mutual-aid
+sent to /
+
+## /section/no-such-section
+sent to /
+
+## /section/issues?status=reported
+sent to /
+
+## /post/<post.open>
+sent to /
+
+## /post/<post.bulletin>
+sent to /
+
+## /post/<post.organizing>
+sent to /
+
+## /post/<post.mutualAid>
+sent to /
+
+## /post/<post.adminOnly>
+sent to /
+
+## /post/<post.repAdminOnly>
+sent to /
+
+## /post/<post.toUnits>
+sent to /
+
+## /post/<post.draft>
+sent to /
+
+## /post/<post.old>
+sent to /
+
+## /post/<post.spanish>
+sent to /
+
+## /post/<other.post.open>
+sent to /
+
+## /post/<other.post.adminOnly>
+sent to /
+
+## /post/<other.post.organizing>
+sent to /
+
+## /post/<post.open>/print
+sent to /
+
+## /post/<post.organizing>/print
+sent to /
+
+## /post/<post.adminOnly>/print
+sent to /
+
+## /post/<post.toUnits>/print
+sent to /
+
+## /post/<post.draft>/print
+sent to /
+
+## /post/<other.post.open>/print
+sent to /
+
+## /new-post
+sent to /
+
+## /new-post?section=organizing
+sent to /
+
+## /new-post?draft=<post.draft>
+sent to /
+
+## /reports
+sent to /
+
+## /reports/<report.unitA>
+sent to /
+
+## /reports/<report.unitB>
+sent to /
+
+## /reports/<report.rep>
+sent to /
+
+## /reports/<report.system>
+sent to /
+
+## /reports/<other.report>
+sent to /
+
+## /reports/<report.unitA>/print
+sent to /
+
+## /reports/<report.rep>/print
+sent to /
+
+## /reports/<other.report>/print
+sent to /
+
+## /vault
+sent to /
+
+## /audit-log
+sent to /
+
+## /audit-log?page=2
+sent to /
+
+## /mutual-aid/skills
+sent to /
+
+## /mutual-aid/resources
+sent to /
+
+## /admin
+sent to /admin/login
+
+## /admin/notifications
+sent to /admin/login
+
+## /admin/system
+sent to /admin/login
+
+## /admin/system/buildings
+sent to /admin/login
+
+## /admin/system/buildings/<home>
+sent to /admin/login
+
+## /admin/system/buildings/<other>
+sent to /admin/login
+
+## /settings
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Settings
+<button type="button" aria-label="Change language">
+EN
+</button>
+Loading...
+
+## /send-report
+<!DOCTYPE html>
+<a href="/dashboard">Dashboard</a>
+/
+Send Report
+<button type="button" aria-label="Change language">
+EN
+</button>
+<a href="/dashboard"></a>
+<h1>Send Report</h1>
+<a href="/reports">Sent Reports</a>
+Send a report to your landlord, management company, HPD, 311, or any email address. Replies go to you and your building&#x27;s tenant rep.
+<form>
+<label>Send To</label>
+<button type="button">
+Building Management
+</button>
+<button type="button">
+HPD Complaints
+complaints@hpd.nyc.gov
+</button>
+<button type="button">
+NYC 311
+311@nyc.gov
+</button>
+<button type="button">
+Custom Email
+</button>
+<label>Subject</label>
+<input type="text" placeholder="e.g. Heat complaint — Unit 3B, 449 W 125th St" value>
+<label>Message</label>
+<textarea placeholder="Describe the issue in detail. Include dates, unit number, and any prior communication..."></textarea>
+<label>
+<input type="checkbox" checked>
+Also send a copy to my building&#x27;s tenant representative
+Keep your tenant rep in the loop so they can follow up if needed.
+</label>
+How it works:
+This email is sent from your building&#x27;s TENANTNET.NYC address. You get your own copy by email, and the report is kept under Sent Reports. When the recipient replies, the reply goes to you and the tenant representative.
+This report is tracked
+The recipient&#x27;s copy carries an invisible image, and the links in your message pass through TENANTNET.NYC. When the image is loaded or a link is followed, we record the time, the approximate region (a state or a country) and the kind of program that did it. No IP address is kept. You, your tenant rep and the system admin see this on the report&#x27;s page. The recipient is not told. The copies sent to you and to your tenant rep are not tracked.
+<button type="submit" disabled>Send Report</button>
+</form>
+
+## /admin/units
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Units
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>UNIT MANAGEMENT</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Density
+<button>Compact</button>
+<button>Comfortable</button>
+<button>Expanded</button>
+Loading units...
+
+## /admin/moderation
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Moderation
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>MODERATION</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Loading...
+
+## /admin/sections
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Sections
+<button type="button" aria-label="Change language">
+EN
+</button>
+Building Admin
+<h1>SECTIONS</h1>
+<a href="/admin">Dashboard</a>
+<a href="/admin/units">Units</a>
+<a href="/admin/moderation">Moderation</a>
+<a href="/admin/notifications">Notifications</a>
+<a href="/audit-log">Admin Log</a>
+<a href="/reports">Reports</a>
+<a href="/vault">Documents</a>
+Tenant-only
+A tenant-only section is hidden from the management rep: the section itself, every post and comment in it, and every count and email about them. Units, the tenant rep and a system admin use it like any other section.
+Tenant-only keeps this section away from the management rep&#x27;s account. It does not keep it away from a court. TENANTNET.NYC stores what is posted here, and if a court orders it, for example with a subpoena or during discovery in a lawsuit, the platform may have to hand these records over, and the landlord&#x27;s lawyers may then read them.
+Mutual aid
+A mutual-aid section is for offers, requests and invitations between neighbors. Its posts have no status, it is shown in its own colors, and it is always tenant-only: the management rep never sees it. A section cannot track issues and be a mutual-aid section.
+The building&#x27;s list of local resources, which tenants read next to the mutual-aid section, is kept on its own page.
+<a href="/mutual-aid/resources">Local Resources List</a>
+Loading sections...
+<h2>Add Section</h2>
+<form>
+<label>Name</label>
+<input type="text" placeholder="Section name" value>
+<label>
+<input type="checkbox">Issue Tracking</label>
+<label>
+<input type="checkbox">Tenant-only</label>
+<label>
+<input type="checkbox">Mutual aid</label>
+<button type="submit">Add Section</button>
+</form>
+
+## /admin/system/signups
+<!DOCTYPE html>
+<a href="/admin/system">System</a>
+/
+Signups
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>BUILDING SIGNUPS</h1>
+<a href="/admin/system">Dashboard</a>
+<a href="/admin/system/buildings">Buildings</a>
+<a href="/admin/system/signups">Signups</a>
+<a href="/audit-log">Admin Log</a>
+<button>
+Jump to building...
+</button>
+<a href="/admin/onboard">+ Onboard Building</a>
+Loading...
+
+## /admin/onboard
+<!DOCTYPE html>
+<a href="/admin">Building</a>
+/
+Onboard
+<button type="button" aria-label="Change language">
+EN
+</button>
+System Administration
+<h1>ONBOARD BUILDING</h1>
+<button aria-label="Step 1: Address"></button>
+<button aria-label="Step 2: Building Details"></button>
+<button aria-label="Step 3: NYC Identifiers"></button>
+<button aria-label="Step 4: Amenities"></button>
+<button aria-label="Step 5: Management"></button>
+<button aria-label="Step 6: Tenant Rep"></button>
+<button aria-label="Step 7: Review"></button>
+Step 1 of 7: Address
+<label>Building Name (optional)</label>
+<input type="text" placeholder="e.g. 449 West 125th Street" value>
+<label>Street Address *</label>
+<input type="text" placeholder="449 West 125th Street" value>
+<label>Borough *</label>
+<select>
+<option value="manhattan" selected>Manhattan</option>
+<option value="bronx">Bronx</option>
+<option value="brooklyn">Brooklyn</option>
+<option value="queens">Queens</option>
+<option value="staten_island">Staten Island</option>
+</select>
+<label>ZIP Code *</label>
+<input type="text" placeholder="10027" value>
+<button disabled>Back</button>
+<button disabled>Next</button>
+
+## /admin/login
+<!DOCTYPE html>
+<button type="button" aria-label="Change language">
+EN
+</button>
+TENANTNET.NYC
+<h1>MANAGER SIGN IN</h1>
+<form>
+<label>Email</label>
+<input type="email" placeholder="admin@tenantnet.nyc" value>
+<label>Password</label>
+<input type="password" placeholder="Enter password" value>
+<button type="submit">Sign In</button>
+</form>
+<a href="/auth/forgot-password?from=admin">Forgot your password?</a>
+Authorized personnel only
+
+## /login
+<!DOCTYPE html>
+<button type="button" aria-label="Change language">
+EN
+</button>
+<h1>Tenant
+Net
+.NYC
+</h1>
+Sign in to your building forum
+<form>
+<label>Username or Email</label>
+<input type="text" placeholder="your_username or email@example.com" value>
+<label>Password</label>
+<input type="password" placeholder="Your password" value>
+<button type="submit">Sign In</button>
+</form>
+<a href="/auth/forgot-password">Forgot your password?</a>
+First time?
+<a href="/">Scan the QR code on your apartment door</a>
+
+## POST /api/auth/admin as the tenant rep
+200
+{"success":true,"role":"tenant_rep"}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<tenantRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+
+## POST /api/auth/admin as the management rep
+200
+{"success":true,"role":"mgmt_rep"}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<mgmtRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+
+## POST /api/auth/admin as a system admin
+200
+{"success":true,"role":"system_admin"}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemInside>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":null}
+
+## POST /api/auth/admin with a wrong password
+401
+{"error":"Invalid email or password"}
+
+## POST /api/auth/admin with a unit's address
+401
+{"error":"Invalid email or password"}
+
+## POST /api/auth/tenant as unit 1A, by username
+200
+{"success":true}
++ sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+
+## POST /api/auth/tenant as unit 1A, by address
+200
+{"success":true}
++ sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+
+## POST /api/auth/tenant as the tenant rep, by address
+200
+{"success":true}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<tenantRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+
+## POST /api/auth/tenant as the management rep, by address
+200
+{"success":true}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<mgmtRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+
+## POST /api/auth/tenant as a system admin, by address
+200
+{"success":true}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemOutside>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":null}
+
+## POST /api/auth/tenant with a wrong password
+401
+{"error":"Invalid credentials"}
+
+## POST /api/auth/forgot-password for a unit
+200
+{"success":true}
++ password_reset_tokens {"token_hash":"<token>","unit_id":"<unitA>","admin_id":null,"expires_at":"2026-12-15T18:00:00.000Z","created_at":"2026-12-15T17:00:00.000Z"}
+email to unit-1a@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Reset your TENANTNET.NYC password
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Reset Your Password
+</h2>
+Someone asked to reset the password of the TENANTNET.NYC account that signs in with this email address. If that was you, choose a new password here:
+<a href="https://tenants.example.test/auth/reset-password#token=<token>">
+Reset Password
+</a>
+The link works once and expires in 1 hour. If you did not ask for it, ignore this email: your password stays as it is.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/auth/forgot-password for the tenant rep
+200
+{"success":true}
++ password_reset_tokens {"token_hash":"<token>","unit_id":null,"admin_id":"<tenantRep>","expires_at":"2026-12-15T18:00:00.000Z","created_at":"2026-12-15T17:00:00.000Z"}
+email to rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Reset your TENANTNET.NYC password
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Reset Your Password
+</h2>
+Someone asked to reset the password of the TENANTNET.NYC account that signs in with this email address. If that was you, choose a new password here:
+<a href="https://tenants.example.test/auth/reset-password#token=<token>">
+Reset Password
+</a>
+The link works once and expires in 1 hour. If you did not ask for it, ignore this email: your password stays as it is.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/auth/forgot-password for the management rep
+200
+{"success":true}
++ password_reset_tokens {"token_hash":"<token>","unit_id":null,"admin_id":"<mgmtRep>","expires_at":"2026-12-15T18:00:00.000Z","created_at":"2026-12-15T17:00:00.000Z"}
+email to mgmt@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Reset your TENANTNET.NYC password
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Reset Your Password
+</h2>
+Someone asked to reset the password of the TENANTNET.NYC account that signs in with this email address. If that was you, choose a new password here:
+<a href="https://tenants.example.test/auth/reset-password#token=<token>">
+Reset Password
+</a>
+The link works once and expires in 1 hour. If you did not ask for it, ignore this email: your password stays as it is.
+You received this because you are associated with TENANTNET.NYC.
+
+## POST /api/auth/forgot-password for nobody
+200
+{"success":true}
+
+## GET /api/cron/weekly-digest without the secret
+401
+{"error":"Unauthorized"}
+
+## GET /api/cron/weekly-digest with the secret
+200
+{"sent":4}
+email to mgmt@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Weekly Digest — Home House (3 posts)
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Weekly Digest
+</h2>
+Home House — 3 new posts this week
+<td>
+<a href="https://tenants.example.test/post/<post.bulletin>">Home meeting Thursday</a>
+Home community &middot; 12/13/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<post.open>">Home hallway light</a>
+Home issues &middot; 12/12/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<post.spanish>">Fiesta en casa</a>
+Home community &middot; 12/11/2026
+</td>
+<a href="https://tenants.example.test/dashboard">
+Go to Dashboard
+</a>
+You receive this because the weekly digest is on for your account.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to otherside-mgmt@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Weekly Digest — Otherside Towers (1 posts)
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Weekly Digest
+</h2>
+Otherside Towers — 1 new post this week
+<td>
+<a href="https://tenants.example.test/post/<other.post.open>">Otherside lobby door</a>
+Otherside issues &middot; 12/12/2026
+</td>
+<a href="https://tenants.example.test/dashboard">
+Go to Dashboard
+</a>
+You receive this because the weekly digest is on for your account.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to otherside-rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Weekly Digest — Otherside Towers (3 posts)
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Weekly Digest
+</h2>
+Otherside Towers — 3 new posts this week
+<td>
+<a href="https://tenants.example.test/post/<other.post.organizing>">Otherside meeting</a>
+Otherside organizing &middot; 12/14/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<other.post.adminOnly>">Otherside rent strike</a>
+Otherside issues &middot; 12/13/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<other.post.open>">Otherside lobby door</a>
+Otherside issues &middot; 12/12/2026
+</td>
+<a href="https://tenants.example.test/dashboard">
+Go to Dashboard
+</a>
+You receive this because the weekly digest is on for your account.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+email to rep@example.test from TENANTNET.NYC <notifications@tenantnet.nyc>: Weekly Digest — Home House (7 posts)
+<!DOCTYPE html>
+<h1>
+TENANTNET.NYC
+</h1>
+<h2>
+Weekly Digest
+</h2>
+Home House — 7 new posts this week
+<td>
+<a href="https://tenants.example.test/post/<post.repAdminOnly>">Home note among reps</a>
+Home community &middot; 12/14/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<post.adminOnly>">Home leak, for the rep only</a>
+Home issues &middot; 12/14/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<post.mutualAid>">Home soup to share</a>
+Home mutual aid &middot; 12/13/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<post.organizing>">Home rent strike plan</a>
+Home organizing &middot; 12/13/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<post.bulletin>">Home meeting Thursday</a>
+Home community &middot; 12/13/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<post.open>">Home hallway light</a>
+Home issues &middot; 12/12/2026
+</td>
+<td>
+<a href="https://tenants.example.test/post/<post.spanish>">Fiesta en casa</a>
+Home community &middot; 12/11/2026
+</td>
+<a href="https://tenants.example.test/dashboard">
+Go to Dashboard
+</a>
+You receive this because the weekly digest is on for your account.
+<a href="https://tenants.example.test/admin/notifications">Change your notification settings</a>
+.
+You received this because you are associated with TENANTNET.NYC.
+
+## GET /api/settings
+401
+{"error":"Unauthorized"}
+
+## GET /api/sections
+401
+{"error":"Unauthorized"}
+
+## GET /api/building-records?type=hpd_violations
+401
+{"error":"Unauthorized"}
+
+## GET /api/building-records?type=rent_stabilization&buildingId=<other>
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/posts
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/units
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/system/buildings-list
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/system/stats
+401
+{"error":"Unauthorized"}
+
+## GET /api/admin/system/signups
+401
+{"error":"Unauthorized"}
+
+## GET /api/vault/<doc.unitA>
+401
+{"error":"Unauthorized"}
+
+## GET /api/vault/<doc.unitB>
+401
+{"error":"Unauthorized"}
+
+## GET /api/vault/<doc.reps>
+401
+{"error":"Unauthorized"}
+
+## GET /api/vault/<doc.tenants>
+401
+{"error":"Unauthorized"}
+
+## GET /api/vault/<doc.everyone>
+401
+{"error":"Unauthorized"}
+
+## GET /api/vault/<doc.pendingRep>
+401
+{"error":"Unauthorized"}
+
+## GET /api/vault/<other.doc.everyone>
+401
+{"error":"Unauthorized"}
+
+## POST /api/posts in an open section
+401
+{"error":"Unauthorized"}
+
+## POST /api/posts for the tenant rep only
+401
+{"error":"Unauthorized"}
+
+## POST /api/posts in a tenant-only section
+401
+{"error":"Unauthorized"}
+
+## POST /api/posts in a mutual-aid section
+401
+{"error":"Unauthorized"}
+
+## POST /api/posts for unit 3C
+401
+{"error":"Unauthorized"}
+
+## POST /api/posts as a draft
+401
+{"error":"Unauthorized"}
+
+## POST /api/posts in the building next door
+401
+{"error":"Unauthorized"}
+
+## PUT /api/posts/<post.draft> to post it
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/posts/<post.draft>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/posts/<post.open>
+401
+{"error":"Unauthorized"}
+
+## POST /api/comments on <post.open>
+401
+{"error":"Unauthorized"}
+
+## POST /api/comments on <post.organizing>
+401
+{"error":"Unauthorized"}
+
+## POST /api/comments on <post.adminOnly>
+401
+{"error":"Unauthorized"}
+
+## POST /api/comments on <post.toUnits>
+401
+{"error":"Unauthorized"}
+
+## POST /api/comments on <post.draft>
+401
+{"error":"Unauthorized"}
+
+## POST /api/comments on <other.post.open>
+401
+{"error":"Unauthorized"}
+
+## POST /api/translate post_title of <post.adminOnly> to en
+401
+{"error":"Unauthorized"}
+
+## POST /api/translate post_title of <post.organizing> to en
+401
+{"error":"Unauthorized"}
+
+## POST /api/translate post_body of <post.spanish> to fr
+401
+{"error":"Unauthorized"}
+
+## POST /api/translate comment_body of <comment.mgmt> to en
+401
+{"error":"Unauthorized"}
+
+## POST /api/translate comment_body of <comment.onAdminOnly> to en
+401
+{"error":"Unauthorized"}
+
+## POST /api/translate post_title of <other.post.open> to en
+401
+{"error":"Unauthorized"}
+
+## POST /api/upload without a file
+401
+{"error":"Unauthorized"}
+
+## POST /api/send-report
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/reports/<report.unitA> unresolved
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/reports/<report.rep> replied
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/reports/<other.report> replied
+401
+{"error":"Unauthorized"}
+
+## PUT /api/skills
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/skills
+401
+{"error":"Unauthorized"}
+
+## POST /api/vault/uploads
+401
+{"error":"Unauthorized"}
+
+## POST /api/vault/<doc.pendingRep>/complete
+401
+{"error":"Unauthorized"}
+
+## POST /api/vault/<doc.pendingUnitA>/complete
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/vault/<doc.reps> for everyone
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/vault/<doc.unitA> for everyone
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/vault/<doc.tenants>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/vault/<doc.reps>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/vault/<doc.unitA>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/vault/<other.doc.everyone>
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/settings a phone number
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/settings a new password
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.open> {"isPinned":true}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.open> {"status":"acknowledged"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.adminOnly> {"status":"fixed"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.mutualAid> {"status":"fixed"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.toUnits> {"isPinned":true}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<other.post.open> {"isPinned":false}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"pin"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"status","value":"unresolved"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/posts/<post.old>/moderate {"action":"delete"}
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/posts/<post.organizing>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/comments/<comment.mgmt>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/comments/<comment.onAdminOnly>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/comments/<comment.onToUnits>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/comments/<other.comment>
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/bulletin
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/bulletin in a tenant-only section
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/sections {"id":"<home.community>","name":"Home community hall"}
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/sections {"id":"<home.issues>","tenantOnly":true}
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/sections {"id":"<home.organizing>","tenantOnly":false}
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/sections {"id":"<other.issues>","name":"Taken over"}
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/sections {"name":"Parking","slug":"parking"}
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/sections {"name":"Legal fund","slug":"legal-fund","tenantOnly":true}
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/sections {"name":"Swap shelf","slug":"swap-shelf","mutualAid":true}
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/units/<unitA>/rotate
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/units/<other.unit>/rotate
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/invite-mgmt a new address
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/invite-mgmt the address of the building's management rep
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/invite-mgmt the address of a system admin
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/notification-settings {"autoForwardPosts":false}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/notification-settings {"autoForwardSections":["<home.issues>"]}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/notification-settings {"autoForwardSections":["<home.organizing>"]}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/notification-settings {"notifyDigest":false}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/reports/<report.unitB>/thread {"title":"Mold"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/reports/<report.unitB>/thread {"threadId":"<thread.heat>"}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/reports/<report.unitA>/thread {"threadId":null}
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/reports/<other.report>/thread {"title":"Taken over"}
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/skills/<skill.unitA>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/skills/<other.skill>
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/resources
+401
+{"error":"Unauthorized"}
+
+## PUT /api/admin/resources/<resource.hardware>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/resources/<resource.hardware>
+401
+{"error":"Unauthorized"}
+
+## DELETE /api/admin/resources/<other.resource>
+401
+{"error":"Unauthorized"}
+
+## PATCH /api/admin/system/signups
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/lookup-bbl
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/onboard
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/switch-building the building next door
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/switch-building the building
+401
+{"error":"Unauthorized"}
+
+## POST /api/admin/system/switch-building no building
+401
+{"error":"Unauthorized"}
+
+## POST /api/auth/logout
+200
+{"success":true}
+
