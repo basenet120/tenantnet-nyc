@@ -12,8 +12,13 @@ export const DATE_INPUT =
 
 export type MeetingFields = { title: string; startsAt: string; place: string; agenda: string };
 
-/** Calls a meeting or, with `meeting`, changes one. */
-export function MeetingForm({ meeting }: { meeting?: { id: string } & MeetingFields }) {
+/** Who will read what is written: an association, a board's building with its management, or a board alone. */
+export type Audience = "association" | "board" | "closed";
+const MEETING_NOTE = { association: "gov_meeting_form_note", board: "gov_board_meeting_form_note", closed: "gov_closed_form_note" } as const;
+const MINUTES_NOTE = { association: "gov_minutes_form_note", board: "gov_board_minutes_note", closed: "gov_closed_minutes_note" } as const;
+
+/** Calls a meeting (a closed session, for the audience "closed") or, with `meeting`, changes one. */
+export function MeetingForm({ audience, meeting }: { audience: Audience; meeting?: { id: string } & MeetingFields }) {
   const { t } = useI18n();
   const router = useRouter();
   const { busy, send } = useSend();
@@ -27,33 +32,33 @@ export function MeetingForm({ meeting }: { meeting?: { id: string } & MeetingFie
       await send(`${path}/${meeting.id}`, "PUT", fields, t("gov_saved"));
       return;
     }
-    const called = await send(path, "POST", fields, t("gov_meeting_called"));
+    const called = await send(path, "POST", { ...fields, closed: audience === "closed" }, t("gov_meeting_called"));
     if (called) router.push(`/governance/meetings/${called.id}`);
   }
 
   return (
     <form onSubmit={save} className="space-y-4">
       <div>
-        <label htmlFor="meeting-title">{t("gov_title_label")}</label>
-        <input id="meeting-title" type="text" value={fields.title} onChange={set("title")} maxLength={GOVERNANCE_LIMITS.meetingTitle} required dir="auto" />
+        <label htmlFor={`${audience}-meeting-title`}>{t("gov_title_label")}</label>
+        <input id={`${audience}-meeting-title`} type="text" value={fields.title} onChange={set("title")} maxLength={GOVERNANCE_LIMITS.meetingTitle} required dir="auto" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="meeting-starts">{t("gov_starts_label")}</label>
-          <input id="meeting-starts" type="datetime-local" value={fields.startsAt} onChange={set("startsAt")} required className={DATE_INPUT} />
+          <label htmlFor={`${audience}-meeting-starts`}>{t("gov_starts_label")}</label>
+          <input id={`${audience}-meeting-starts`} type="datetime-local" value={fields.startsAt} onChange={set("startsAt")} required className={DATE_INPUT} />
         </div>
         <div>
-          <label htmlFor="meeting-place">{t("gov_place_label")}</label>
-          <input id="meeting-place" type="text" value={fields.place} onChange={set("place")} maxLength={GOVERNANCE_LIMITS.meetingPlace} dir="auto" />
+          <label htmlFor={`${audience}-meeting-place`}>{t("gov_place_label")}</label>
+          <input id={`${audience}-meeting-place`} type="text" value={fields.place} onChange={set("place")} maxLength={GOVERNANCE_LIMITS.meetingPlace} dir="auto" />
         </div>
       </div>
       <div>
-        <label htmlFor="meeting-agenda">{t("gov_agenda_label")}</label>
-        <textarea id="meeting-agenda" value={fields.agenda} onChange={set("agenda")} maxLength={GOVERNANCE_LIMITS.agenda} rows={6} dir="auto" />
+        <label htmlFor={`${audience}-meeting-agenda`}>{t("gov_agenda_label")}</label>
+        <textarea id={`${audience}-meeting-agenda`} value={fields.agenda} onChange={set("agenda")} maxLength={GOVERNANCE_LIMITS.agenda} rows={6} dir="auto" />
       </div>
-      <p className="text-xs text-[var(--color-text-secondary)]">{t("gov_meeting_form_note")}</p>
+      <p className="text-xs text-[var(--color-text-secondary)]">{t(MEETING_NOTE[audience])}</p>
       <button type="submit" disabled={busy} className="btn btn-primary">
-        {meeting ? t("gov_save") : t("gov_meeting_call")}
+        {meeting ? t("gov_save") : audience === "closed" ? t("gov_closed_new") : t("gov_meeting_call")}
       </button>
     </form>
   );
@@ -78,7 +83,7 @@ export function RemoveMeeting({ id }: { id: string }) {
 }
 
 /** Writes minutes, or a correction to published ones: saved as a draft, then published for good. */
-export function MinutesForm({ id, draft, correction }: { id: string; draft: string; correction: boolean }) {
+export function MinutesForm({ id, audience, draft, correction }: { id: string; audience: Audience; draft: string; correction: boolean }) {
   const { t } = useI18n();
   const { busy, send } = useSend();
   const [body, setBody] = useState(draft);
@@ -96,7 +101,7 @@ export function MinutesForm({ id, draft, correction }: { id: string; draft: stri
         <label htmlFor="minutes-body">{correction ? t("gov_correction_label") : t("gov_minutes_label")}</label>
         <textarea id="minutes-body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={GOVERNANCE_LIMITS.minutes} rows={10} required dir="auto" />
       </div>
-      <p className="text-xs text-[var(--color-text-secondary)]">{t("gov_minutes_form_note")}</p>
+      <p className="text-xs text-[var(--color-text-secondary)]">{t(MINUTES_NOTE[audience])}</p>
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={busy || !body.trim()} className="btn btn-primary">
           {correction ? t("gov_correction_publish") : t("gov_minutes_publish")}

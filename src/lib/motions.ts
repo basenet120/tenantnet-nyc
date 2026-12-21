@@ -2,16 +2,18 @@ import type { Prisma } from "@/generated/prisma/client";
 import { audited } from "./audit-log";
 import type { SessionData } from "./auth";
 import { prisma } from "./db";
-import { Refused, meetingWhere, modeWhileWriting, motionWhere, namesRow, textOf, type AdminSession } from "./governance";
+import { Refused, meetingWhere, modeWhileWriting, motionWhere, namesRow, readsAsTenantSide, textOf, type AdminSession } from "./governance";
 import { GOVERNANCE_LIMITS, type ActiveMode, type Choice, type Majority } from "./governance-limits";
 import { accountStart, type PostViewer } from "./post-filters";
-import { fromWeight, outcomeOf, toWeight, type Counted, type Outcome, type Weight } from "./votes";
+import { fromWeight, outcomeOf, toWeight, type Counted, type Outcome } from "./votes";
+import { votersIn } from "./weights";
 
 // Opening a motion, voting on it and closing it, and what each viewer is told of a vote.
 //
 // 1. OPENING freezes everything the result depends on: who may vote (motion_seats: each
-//    registered unit, its account and its weight at that moment) and the rules. A unit that
-//    registers later, a rotated door code or a changed rule moves nothing.
+//    registered unit, its account and its weight at that moment: ./weights.ts) and the
+//    rules. A unit that registers later, a rotated door code, a changed weight or a changed
+//    rule moves nothing.
 // 2. A SEAT is an account's. The household that registers a unit after its door code was
 //    rotated cannot vote in the seat of the one before it, and is not told that it had one.
 // 3. ONE VOTE a seat, for good: motion_votes.seat_id is unique in the database. Voting takes
@@ -56,19 +58,15 @@ export function motionInput(body: Record<string, unknown>) {
   };
 }
 
-/** Whether a motion may belong to the meeting `meetingId`: none, or one the writer is shown. */
+/**
+ * Whether a motion may belong to the meeting `meetingId`: none, or one the writer is shown.
+ * Never a closed session, which is answered as a meeting that does not exist: the units
+ * vote on a motion, and are not told of that session.
+ */
 export const mayAttach = async (db: Db, viewer: PostViewer, meetingId: string | null): Promise<boolean> =>
-  meetingId === null || (await db.meeting.count({ where: { AND: [{ id: meetingId }, meetingWhere(viewer)] } })) > 0;
+  meetingId === null || (await db.meeting.count({ where: { AND: [{ id: meetingId, closed: false }, meetingWhere(viewer)] } })) > 0;
 
-/** Who may vote if a motion were opened now: the registered units of the building, each with its weight. */
-async function votersNow(db: Db, buildingId: string): Promise<{ unitId: string; unitLabel: string; accountSince: Date; weight: Weight }[]> {
-  const units = await db.unit.findMany({ where: { buildingId, isRegistered: true }, select: { id: true, label: true, qrTokenCreatedAt: true } });
-  return units.map((unit) => ({ unitId: unit.id, unitLabel: unit.label, accountSince: unit.qrTokenCreatedAt, weight: BigInt(10000) }));
-}
-
-const sum = (weights: Weight[]): Weight => weights.reduce((total, weight) => total + weight, BigInt(0));
-
-export type Opened = { opened: true } | { refused: "not_found" | "not_a_draft" | "nobody" };
+export type Opened = { opened: true } | { refused: "not_found" | "not_a_draft" | "nobody" | "unequal" };
 
 /** Opens a draft for voting: freezes who may vote and the rules. */
 export async function openMotion(session: AdminSession, buildingId: string, id: string): Promise<Opened> {
@@ -78,8 +76,12 @@ export async function openMotion(session: AdminSession, buildingId: string, id: 
     if (!rules || !motion) return { refused: "not_found" };
     if (motion.status !== "draft") return { refused: "not_a_draft" };
 
-    const voters = await votersNow(tx, buildingId);
+    const { voters, voting } = await votersIn(tx, buildingId, rules.mode);
     if (voters.length === 0) return { refused: "nobody" };
+    // The total of unequal weights is arithmetic away from who voted how: 251 shares for a
+    // motion are the units whose shares add up to 251. So an anonymous vote counts units, and
+    // only where every unit weighs the same.
+    if (motion.anonymous && voters.some((voter) => voter.weight !== voters[0].weight)) return { refused: "unequal" };
 
     await tx.motionSeat.createMany({ data: voters.map(({ weight, ...voter }) => ({ ...voter, motionId: id, weight: fromWeight(weight) })) });
     if (motion.anonymous) await tx.motionTally.create({ data: { motionId: id } });
@@ -93,7 +95,7 @@ export async function openMotion(session: AdminSession, buildingId: string, id: 
         quorumPercent: rules.quorumPercent,
         majorityRule: rules.majorityRule,
         eligibleUnits: voters.length,
-        eligibleWeight: fromWeight(sum(voters.map((voter) => voter.weight))),
+        eligibleWeight: fromWeight(voting),
       },
     });
     await record({ kind: "motion_opened", buildingId, subjectId: id, details: { type: { code: motion.anonymous ? "vote_anonymous" : "vote_roll_call" }, units: String(voters.length) } });
@@ -208,20 +210,24 @@ export async function listMotions(viewer: PostViewer, meetingId?: string): Promi
   return rows.sort((a, b) => order[a.status] - order[b.status]);
 }
 
-/** A count: how many units, and what they weigh together. */
-export type Count = { units: number; weight: string };
+/**
+ * A count: how many units, and what they weigh together. The weight is null for the
+ * management side: a managing agent knows each unit's shares, and could work out from a
+ * total of them which units make it up.
+ */
+export type Count = { units: number; weight: string | null };
 
 export type ShownMotion = MotionLine & {
   mode: ActiveMode;
   body: string;
   meeting: { id: string; title: string } | null;
-  /** Null for a draft. */
+  /** Null for a draft, and for the management side. */
   vote: {
     openedAt: Date;
     quorumPercent: number;
     majorityRule: Majority;
     /** Who may vote, all together. */
-    eligible: Count;
+    eligible: { units: number; weight: string };
     /** How many have voted. */
     voted: number;
     /** A roll call: the units that voted, and how once it is closed. Null for an anonymous vote. */
@@ -230,7 +236,7 @@ export type ShownMotion = MotionLine & {
   /** Null until it is closed. */
   result: ({ closedAt: Date; outcome: Outcome } & Record<Choice, Count>) | null;
   /** The viewer's own unit: not on the list, or whether it voted and, in a roll call, how. Null for an admin. */
-  own: { listed: false } | { listed: true; voted: boolean; choice: Choice | null } | null;
+  own: { listed: false } | { listed: true; voted: boolean; choice: Choice | null; weight: string } | null;
 };
 
 /** One motion as `viewer` is shown it, or null. Every page that shows a motion reads it here. */
@@ -266,7 +272,10 @@ export async function readMotion(viewer: PostViewer, id: string): Promise<ShownM
 
   let vote: ShownMotion["vote"] = null;
   let own: ShownMotion["own"] = null;
-  if (motion.status !== "draft" && motion.openedAt && motion.quorumPercent && motion.majorityRule && motion.eligibleUnits !== null && motion.eligibleWeight) {
+  // The management side is told the result, as totals, and nothing else of a vote: not even
+  // how many could vote, which is how many units have registered.
+  const tenantSide = readsAsTenantSide(viewer);
+  if (tenantSide && motion.status !== "draft" && motion.openedAt && motion.quorumPercent && motion.majorityRule && motion.eligibleUnits !== null && motion.eligibleWeight) {
     const cast = { seat: { motionId: id } };
     const votes = motion.anonymous ? null : await prisma.motionVote.findMany({ where: cast, select: { choice: motion.status === "closed", seat: { select: { unitLabel: true, weight: true } } } });
     vote = {
@@ -283,12 +292,12 @@ export async function readMotion(viewer: PostViewer, id: string): Promise<ShownM
     };
     const since = viewer.type === "unit" ? accountStart(viewer) : null;
     if (viewer.type === "unit") {
-      const seat = since && (await prisma.motionSeat.findFirst({ where: { motionId: id, unitId: viewer.unitId, accountSince: since }, select: { vote: { select: { choice: true } } } }));
-      own = seat ? { listed: true, voted: seat.vote !== null, choice: seat.vote?.choice ?? null } : { listed: false };
+      const seat = since && (await prisma.motionSeat.findFirst({ where: { motionId: id, unitId: viewer.unitId, accountSince: since }, select: { weight: true, vote: { select: { choice: true } } } }));
+      own = seat ? { listed: true, voted: seat.vote !== null, choice: seat.vote?.choice ?? null, weight: seat.weight.toString() } : { listed: false };
     }
   }
 
-  const count = (units: number | null, weight: { toString(): string } | null): Count => ({ units: units ?? 0, weight: weight?.toString() ?? "0" });
+  const count = (units: number | null, weight: { toString(): string } | null): Count => ({ units: units ?? 0, weight: tenantSide ? (weight?.toString() ?? "0") : null });
   return {
     id: motion.id,
     title: motion.title,

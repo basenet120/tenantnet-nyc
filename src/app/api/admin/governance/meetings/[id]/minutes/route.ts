@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 
 /** Saves minutes, or a correction, that are still being written: `{ body }`. Only their keepers see them, and nothing is recorded. */
 export async function PUT(request: Request, { params }: Context) {
-  const who = await governanceKeeper("association");
+  const who = await governanceKeeper("association", "board");
   if ("refusal" in who) return who.refusal;
   const { session } = who;
 
@@ -18,11 +18,14 @@ export async function PUT(request: Request, { params }: Context) {
 
   const { id } = await params;
   const saved = await audited(session, async (tx) => {
-    if (!(await lockMeeting(tx, session, id))) return false;
+    const meeting = await lockMeeting(tx, session, id);
+    if (!meeting) return "not_found";
+    if (!meeting.keeps) return "not_theirs";
     await tx.meeting.update({ where: { id }, data: { minutesDraft: read.input } });
-    return true;
+    return "saved";
   });
-  return saved ? NextResponse.json({ ok: true }) : notFoundResponse("Meeting");
+  if (saved === "not_found") return notFoundResponse("Meeting");
+  return saved === "saved" ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Forbidden" }, { status: 403 });
 }
 
 /**
@@ -31,7 +34,7 @@ export async function PUT(request: Request, { params }: Context) {
  * someone else published in the meantime, a second text does not go out unnoticed.
  */
 export async function POST(request: Request, { params }: Context) {
-  const who = await governanceKeeper("association");
+  const who = await governanceKeeper("association", "board");
   if ("refusal" in who) return who.refusal;
   const { session, buildingId } = who;
 
@@ -46,13 +49,15 @@ export async function POST(request: Request, { params }: Context) {
   const result = await audited(session, async (tx, record) => {
     const meeting = await lockMeeting(tx, session, id);
     if (!meeting) return "not_found";
+    if (!meeting.keeps) return "not_theirs";
     if (meeting.published !== correction) return "moved_on";
     await tx.meetingMinutes.create({ data: { meetingId: id, body, publishedByRole: session.role }, select: { id: true } });
     await tx.meeting.update({ where: { id }, data: { minutesDraft: "" } });
-    await record({ kind: correction ? "minutes_corrected" : "minutes_published", buildingId, subjectId: id, details: { date: newYorkLocal(meeting.startsAt).slice(0, 10) } });
+    await record({ kind: correction ? meeting.kinds.corrected : meeting.kinds.published, buildingId, subjectId: id, details: { date: newYorkLocal(meeting.startsAt).slice(0, 10) } });
     return "published";
   });
   if (result === "not_found") return notFoundResponse("Meeting");
+  if (result === "not_theirs") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (result === "moved_on") {
     return NextResponse.json({ error: correction ? "No minutes of this meeting are published yet" : "Minutes of this meeting were published already. Load the page again to publish a correction." }, { status: 409 });
   }

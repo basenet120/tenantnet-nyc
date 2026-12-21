@@ -1,15 +1,18 @@
+import { notFound } from "next/navigation";
 import { Folded, GovernanceFrame } from "@/components/governance-frame";
 import { CommitteeForm, OfficeForm, VacateOffice } from "@/components/office-forms";
 import { listCommittees, listOffices } from "@/lib/committees";
 import { prisma } from "@/lib/db";
+import { readsAsTenantSide } from "@/lib/governance";
 import { OFFICES } from "@/lib/governance-limits";
 import { openGovernancePage } from "@/lib/governance-page";
 import { keepsMeetings } from "@/lib/meetings";
 import { dayText } from "@/lib/new-york-time";
 
-/** Who holds each office and who sits on each committee, by unit. Neither grants anything. */
+/** Who holds each office and who sits on each committee, by unit. Neither grants anything, and the management side is shown neither. */
 export default async function OfficesPage() {
   const { session, governance, t, lang, dir } = await openGovernancePage();
+  if (!readsAsTenantSide(session)) notFound();
   const keeps = keepsMeetings(session);
   const [offices, committees, units] = await Promise.all([
     listOffices(session),

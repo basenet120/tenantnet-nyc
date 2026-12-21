@@ -31,7 +31,7 @@ export type RoleSide = "tenant" | "management";
 
 /** The roles every installation has. Their permissions are in PERMISSIONS, under `builtIn`. */
 export const BUILT_IN_ROLES = {
-  /** The platform's own operator: belongs to no building, and holds everything in the one it has entered. */
+  /** The platform's own operator: belongs to no building, and holds everything but "board" in the one it has entered. */
   system_admin: { side: "tenant" },
   tenant_rep: { side: "tenant" },
   mgmt_rep: { side: "management" },
@@ -78,6 +78,13 @@ export const PERMISSIONS = {
   public_page: { holds: "tenant side", builtIn: ["system_admin", "tenant_rep"] },
   /** Call meetings, publish their minutes, put motions to a vote and close them, set the voting rules, record offices and committees. */
   association: { holds: "tenant side", builtIn: ["system_admin", "tenant_rep"] },
+  /**
+   * Sit on a co-op's or condo's board: call and read closed sessions, enter what each unit's
+   * vote weighs and the building's figures. No built-in role holds it, not even the system
+   * admin's: closed sessions are for board members only. Giving it: mayGive() in
+   * ./role-assignment.ts.
+   */
+  board: { holds: "tenant side", builtIn: [] },
   /** Give admin accounts a role in the building, change it or take it away. */
   assign_roles: { holds: "tenant side", builtIn: ["system_admin", "tenant_rep"] },
   /** Onboard buildings, review signup requests, enter any building. */

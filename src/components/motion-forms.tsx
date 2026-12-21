@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { GOVERNANCE_LIMITS, MAJORITY_RULES, QUORUM_PERCENT, VOTE_CHOICES, isOneOf, type Choice, type Majority } from "@/lib/governance-limits";
 import { useI18n } from "./i18n-provider";
@@ -10,8 +10,8 @@ export type MotionFields = { title: string; body: string; anonymous: boolean; me
 
 const MOTIONS = "/api/admin/governance/motions";
 
-/** Writes the draft of a motion or, with `motion`, changes it. `meetings`: those it can belong to. */
-export function MotionForm({ motion, meetings, meetingId = null }: { motion?: { id: string } & MotionFields; meetings: { id: string; title: string }[]; meetingId?: string | null }) {
+/** Writes the draft of a motion or, with `motion`, changes it. `meetings`: those it can belong to. `board`: one is governing. */
+export function MotionForm({ motion, meetings, board, meetingId = null }: { board: boolean; motion?: { id: string } & MotionFields; meetings: { id: string; title: string }[]; meetingId?: string | null }) {
   const { t } = useI18n();
   const router = useRouter();
   const { busy, send } = useSend();
@@ -55,8 +55,9 @@ export function MotionForm({ motion, meetings, meetingId = null }: { motion?: { 
       <fieldset className="space-y-3">
         <legend className="uppercase-label mb-2 text-[var(--color-text-secondary)]">{t("gov_type_label")}</legend>
         <RadioRow name="motion-type" checked={!anonymous} onChange={() => setAnonymous(false)} label={t("gov_roll_call")} note={t("gov_roll_call_desc")} />
-        <RadioRow name="motion-type" checked={anonymous} onChange={() => setAnonymous(true)} label={t("gov_anonymous")} note={t("gov_anonymous_desc")} />
+        <RadioRow name="motion-type" checked={anonymous} onChange={() => setAnonymous(true)} label={t("gov_anonymous")} note={board ? `${t("gov_anonymous_desc")} ${t("gov_board_anonymous_note")}` : t("gov_anonymous_desc")} />
       </fieldset>
+      {board && <p className="text-xs text-[var(--color-text-secondary)]">{t("gov_board_motion_note")}</p>}
       <button type="submit" disabled={busy} className="btn btn-primary">
         {t("gov_save_draft")}
       </button>
@@ -76,8 +77,8 @@ function RadioRow({ name, checked, onChange, label, note }: { name: string; chec
   );
 }
 
-/** Opens a draft for voting, or removes it. */
-export function DraftActions({ id, note }: { id: string; note: string }) {
+/** Opens a draft for voting, or removes it. `children`: the rules it would be opened under. */
+export function DraftActions({ id, board, children }: { id: string; board: boolean; children: ReactNode }) {
   const { t } = useI18n();
   const router = useRouter();
   const { busy, send } = useSend();
@@ -89,8 +90,8 @@ export function DraftActions({ id, note }: { id: string; note: string }) {
 
   return (
     <div className="card-dark space-y-4">
-      <p className="text-sm text-offwhite">{t("gov_motion_open_note")}</p>
-      <p className="text-xs text-[var(--color-text-secondary)]">{note}</p>
+      <p className="text-sm text-offwhite">{board ? t("gov_board_motion_open_note") : t("gov_motion_open_note")}</p>
+      {children}
       <div className="flex flex-wrap gap-3">
         <button type="button" disabled={busy} onClick={() => window.confirm(t("gov_motion_open_confirm")) && void send(`${MOTIONS}/${id}/open`, "POST", undefined, t("gov_motion_opened"))} className="btn btn-primary">
           {t("gov_motion_open")}
@@ -117,8 +118,8 @@ export function CloseMotion({ id }: { id: string }) {
   );
 }
 
-/** Votes for the reader's unit. What the building will see of it is said before the choice. */
-export function VoteForm({ id, anonymous }: { id: string; anonymous: boolean }) {
+/** Votes for the reader's unit. What the building will see of it is said before the choice; `note`: more of it. */
+export function VoteForm({ id, anonymous, note }: { id: string; anonymous: boolean; note?: string }) {
   const { t } = useI18n();
   const { busy, send } = useSend();
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -133,6 +134,7 @@ export function VoteForm({ id, anonymous }: { id: string; anonymous: boolean }) 
   return (
     <form onSubmit={vote} className="card-dark space-y-4">
       <p className="text-sm text-offwhite">{anonymous ? t("gov_vote_anonymous_note") : t("gov_vote_roll_call_note")}</p>
+      {note && <p className="text-sm text-offwhite">{note}</p>}
       <fieldset className="space-y-3">
         <legend className="uppercase-label mb-2 text-[var(--color-text-secondary)]">{t("gov_vote_legend")}</legend>
         {VOTE_CHOICES.map((one) => (
@@ -147,7 +149,7 @@ export function VoteForm({ id, anonymous }: { id: string; anonymous: boolean }) 
 }
 
 /** The building's voting rules, for whoever may change them. */
-export function RulesForm({ quorumPercent, majorityRule }: { quorumPercent: number; majorityRule: Majority }) {
+export function RulesForm({ quorumPercent, majorityRule, board }: { board: boolean; quorumPercent: number; majorityRule: Majority }) {
   const { t } = useI18n();
   const { busy, send } = useSend();
   const [quorum, setQuorum] = useState(String(quorumPercent));
@@ -161,7 +163,7 @@ export function RulesForm({ quorumPercent, majorityRule }: { quorumPercent: numb
   return (
     <form onSubmit={save} className="space-y-4">
       <div>
-        <label htmlFor="rules-quorum">{t("gov_quorum_label")}</label>
+        <label htmlFor="rules-quorum">{board ? t("gov_quorum_label_board") : t("gov_quorum_label")}</label>
         <input id="rules-quorum" type="number" inputMode="numeric" min={QUORUM_PERCENT.min} max={QUORUM_PERCENT.max} step={1} value={quorum} onChange={(event) => setQuorum(event.target.value)} required />
       </div>
       <div>

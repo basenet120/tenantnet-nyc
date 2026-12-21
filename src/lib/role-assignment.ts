@@ -14,7 +14,10 @@ import { MEMBERSHIP_ROLE, membersOf, type RoleChoice } from "./roles";
 // 1. Whoever holds "assign_roles" in a building does this, for the accounts of that
 //    building. No role on the management side can hold it.
 // 2. Nobody gives a role that holds more than their own, and nobody changes or takes away
-//    the role of an account that holds more than they do: mayGive().
+//    the role of an account that holds more than they do: mayGive(). One permission is
+//    apart: a role that holds "board" is given, changed and taken away by a system admin
+//    alone, who does not hold it. A board member cannot make another, and a tenant rep can
+//    neither make one nor remove one. Each time is in the building's admin log.
 // 3. Nobody changes their own role.
 // 4. A building is never left with nobody who can give roles.
 // 5. A system admin's account is given no role: what it may do is not a building's to give,
@@ -28,9 +31,14 @@ type Db = Prisma.TransactionClient;
 /** Every new role makes an account or sends an email to an address the caller chooses: ten an hour for one admin. */
 export const INVITE_RATE_LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 };
 
-/** Whether `session` may give `role`, or touch an account that has it: it gives roles, and holds everything the role holds. */
+/**
+ * Whether `session` may give `role`, or touch an account that has it: it gives roles, and
+ * holds everything the role holds. "board" is held by no built-in role, so it goes by who
+ * defines roles instead: a system admin, and nobody else, whatever they hold.
+ */
 export function mayGive(session: AdminSession, role: Pick<Role, "permissions">): boolean {
-  return can(session, "assign_roles") && holdsAll(session, role.permissions);
+  if (role.permissions.includes("board") && !can(session, "define_roles")) return false;
+  return can(session, "assign_roles") && holdsAll(session, role.permissions.filter((permission) => permission !== "board"));
 }
 
 // One at a time for each building: two requests cannot both take the last account that gives roles.

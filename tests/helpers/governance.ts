@@ -1,10 +1,14 @@
 import type { Building, Unit } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import type { ActiveMode, Choice, Majority } from "@/lib/governance-limits";
+import type { ActiveMode, Choice, Figure, Majority } from "@/lib/governance-limits";
 
 // Rows of an association or a board, written as the routes write them. The database's own
 // triggers apply here too: who may vote is written before a motion opens, a vote while it
 // is open.
+
+// Money is kept in BIGINT columns, and rowsChanged() compares rows as JSON, which has no
+// such number. Only for tests: the app never hands one to JSON.
+Object.defineProperty(BigInt.prototype, "toJSON", { configurable: true, value(this: bigint) { return this.toString(); } });
 
 /** Puts a building in `mode`, with the voting rules every building starts with unless told otherwise. */
 export const setMode = (buildingId: string, mode: ActiveMode | "none", rules: { quorumPercent?: number; majorityRule?: Majority } = {}) =>
@@ -16,7 +20,7 @@ const modeOf = async (buildingId: string): Promise<ActiveMode> => {
   return mode;
 };
 
-type MeetingOptions = Partial<{ title: string; startsAt: Date; place: string; agenda: string; minutesDraft: string; minutes: string[] }>;
+type MeetingOptions = Partial<{ title: string; startsAt: Date; place: string; agenda: string; closed: boolean; minutesDraft: string; minutes: string[] }>;
 
 /** A meeting of the building's present mode, with `minutes` published: the first, then corrections. */
 export async function createMeeting(building: Pick<Building, "id">, { minutes = [], ...fields }: MeetingOptions = {}) {
@@ -68,3 +72,9 @@ export const createOffice = (unit: Pick<Unit, "id" | "buildingId" | "qrTokenCrea
 
 export const createCommittee = (building: Pick<Building, "id">, name = "Maintenance", units: Pick<Unit, "id" | "qrTokenCreatedAt">[] = []) =>
   prisma.committee.create({ data: { buildingId: building.id, name, seats: { create: units.map((unit) => ({ unitId: unit.id, ownerSince: unit.qrTokenCreatedAt })) } } });
+
+/** What a unit's vote weighs: shares, a percent, or both. */
+export const createWeight = (unit: Pick<Unit, "id">, weight: { shares?: number; percent?: string }) => prisma.unitWeight.create({ data: { unitId: unit.id, ...weight } });
+
+export const createFigure = (building: Pick<Building, "id">, fields: Partial<{ kind: Figure; year: number; name: string; plannedCents: bigint | null; actualCents: bigint | null; updatedByRole: string }> = {}) =>
+  prisma.financialFigure.create({ data: { kind: "income", year: 2027, name: "Maintenance", plannedCents: BigInt(100_000), updatedByRole: "Board Member", ...fields, buildingId: building.id } });

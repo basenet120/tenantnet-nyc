@@ -115,6 +115,7 @@ model Building {
   motions        Motion[]
   offices        OfficeHolder[]
   committees     Committee[]
+  figures        FinancialFigure[]
 
   @@map("buildings")
 }
@@ -188,6 +189,7 @@ model Unit {
   skillListing SkillListing?
   offices  OfficeHolder[]
   committeeSeats CommitteeSeat[]
+  weight         UnitWeight?
 
   @@unique([buildingId, label])
   @@map("units")
@@ -709,6 +711,11 @@ model Meeting {
   // The mode the building was in when the meeting was called. Never changes: what an
   // association wrote is not opened to management by a later change of mode.
   mode         GovernanceMode
+  // A closed session, for whoever holds "board" and nobody else. Chosen when it is called
+  // and never changed, either way (trigger "meetings_keep_what_was_published"); only a
+  // board has one (CHECK "meetings_closed_is_a_boards"); no motion belongs to one (trigger
+  // "motions_never_of_a_closed_session").
+  closed       Boolean        @default(false)
   title        String
   startsAt     DateTime       @map("starts_at")
   place        String         @default("")
@@ -876,6 +883,48 @@ model CommitteeSeat {
 
   @@unique([committeeId, unitId])
   @@map("committee_seats")
+}
+
+// What a unit's vote weighs in a co-op (its shares) or a condo (its percent of the common
+// interest). The two are never read for one another. It is the apartment's, whoever lives
+// there. A motion that is open keeps the weights it was opened with (MotionSeat).
+model UnitWeight {
+  id      String   @id @default(uuid())
+  unitId  String   @unique @map("unit_id")
+  // Whole shares, from 1 (CHECK "unit_weights_shares").
+  shares  Int?
+  // More than 0, at most 100 (CHECK "unit_weights_percent").
+  percent Decimal? @db.Decimal(7, 4)
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@map("unit_weights")
+}
+
+enum FigureKind {
+  income
+  expense
+  reserve
+  assessment
+}
+
+// One line of a board's figures for a year, typed in by whoever holds "board". Whole cents.
+model FinancialFigure {
+  id            String     @id @default(uuid())
+  buildingId    String     @map("building_id")
+  kind          FigureKind
+  year          Int
+  name          String
+  plannedCents  BigInt?    @map("planned_cents")
+  actualCents   BigInt?    @map("actual_cents")
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at")
+  // As roleStamp() in src/lib/permissions.ts writes a role. Never an account.
+  updatedByRole String     @map("updated_by_role")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@index([buildingId, year])
+  @@map("financial_figures")
 }
 
 model Translation {

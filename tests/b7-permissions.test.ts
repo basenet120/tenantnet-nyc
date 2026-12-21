@@ -50,6 +50,8 @@ const TENANT_SIDE_ONLY: Permission[] = [
   "association",
   "assign_roles",
 ];
+// On the tenant side, and held by no built-in role: closed sessions are a board's alone.
+const DEFINED_ROLES_ONLY: Permission[] = ["board"];
 const SYSTEM_ADMIN_ONLY: Permission[] = ["manage_buildings", "define_roles"];
 
 const viewer = (side: unknown, permissions: unknown, buildingId: string | null = "building"): AdminViewer =>
@@ -57,7 +59,7 @@ const viewer = (side: unknown, permissions: unknown, buildingId: string | null =
 
 describe("the list of permissions", () => {
   it("is exactly these, each on the side it is meant for", () => {
-    expect([...ALL].sort()).toEqual([...EITHER_SIDE, ...TENANT_SIDE_ONLY, ...SYSTEM_ADMIN_ONLY].sort());
+    expect([...ALL].sort()).toEqual([...EITHER_SIDE, ...TENANT_SIDE_ONLY, ...DEFINED_ROLES_ONLY, ...SYSTEM_ADMIN_ONLY].sort());
   });
 
   it("is short enough to read on one screen", () => {
@@ -83,9 +85,9 @@ describe("the three roles every installation has", () => {
     expect(Object.keys(BUILT_IN_ROLES).sort()).toEqual(["mgmt_rep", "system_admin", "tenant_rep"]);
   });
 
-  it("a system admin holds every permission, on the tenant side", () => {
+  it("a system admin holds every permission but a board's, on the tenant side", () => {
     expect(SYSTEM_ADMIN).toMatchObject({ key: "system_admin", id: null, side: "tenant" });
-    expect([...SYSTEM_ADMIN.permissions].sort()).toEqual([...ALL].sort());
+    expect([...SYSTEM_ADMIN.permissions].sort()).toEqual(ALL.filter((permission) => !DEFINED_ROLES_ONLY.includes(permission)).sort());
     expect(builtInRole("system_admin")).toEqual(SYSTEM_ADMIN);
   });
 
@@ -93,6 +95,10 @@ describe("the three roles every installation has", () => {
     const role = builtInRole("tenant_rep");
     expect(role).toMatchObject({ key: "tenant_rep", id: null, side: "tenant" });
     expect([...role.permissions].sort()).toEqual([...EITHER_SIDE, ...TENANT_SIDE_ONLY].sort());
+  });
+
+  it.each(DEFINED_ROLES_ONLY)("none of them holds %s", (permission) => {
+    for (const key of ["system_admin", "tenant_rep", "mgmt_rep"] as const) expect(builtInRole(key).permissions).not.toContain(permission);
   });
 
   it("a management rep comments, and holds nothing else", () => {
@@ -108,7 +114,7 @@ describe("the wall between the two sides", () => {
   });
 
   it("lets a role on the tenant side hold everything of a building, and nothing of the platform", () => {
-    expect([...permissionsFor("tenant")].sort()).toEqual([...EITHER_SIDE, ...TENANT_SIDE_ONLY].sort());
+    expect([...permissionsFor("tenant")].sort()).toEqual([...EITHER_SIDE, ...TENANT_SIDE_ONLY, ...DEFINED_ROLES_ONLY].sort());
   });
 
   it("gives nobody a side but the two", () => {
@@ -116,7 +122,7 @@ describe("the wall between the two sides", () => {
     expect(permissionsFor(undefined as never)).toEqual([]);
   });
 
-  it.each(TENANT_SIDE_ONLY)("refuses %s to a viewer on the management side, even one that carries it", (permission) => {
+  it.each([...TENANT_SIDE_ONLY, ...DEFINED_ROLES_ONLY])("refuses %s to a viewer on the management side, even one that carries it", (permission) => {
     expect(can(viewer("management", ALL), permission)).toBe(false);
     expect(can(viewer("tenant", ALL), permission)).toBe(true);
   });

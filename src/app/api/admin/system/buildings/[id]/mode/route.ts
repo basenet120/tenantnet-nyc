@@ -16,6 +16,9 @@ const sameKind = (mode: Mode): Mode[] => (mode === "association" ? ["association
  * board, or the other way round, once either has a meeting or a motion: in a board mode
  * management reads some of them, and an association's were written on the promise that it
  * may not. That holds with a stop at "none" on the way, because each row keeps its mode.
+ *
+ * Closed sessions are not counted: a refusal for one would tell the caller, who does not
+ * read them, that there is one. They stay a board's, and are shown in a board mode only.
  */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -42,7 +45,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (now.mode === mode) return "done";
     if (mode !== "none") {
       const others = { buildingId, mode: { notIn: sameKind(mode) } };
-      if ((await tx.meeting.count({ where: others })) + (await tx.motion.count({ where: others })) > 0) return "has_records";
+      if ((await tx.meeting.count({ where: { ...others, closed: false } })) + (await tx.motion.count({ where: others })) > 0) return "has_records";
     }
     await tx.buildingGovernance.update({ where: { buildingId }, data: { mode } });
     await record({ kind: "governance_mode_changed", buildingId, details: { from: { code: `mode_${now.mode}` }, to: { code: `mode_${mode}` } } });

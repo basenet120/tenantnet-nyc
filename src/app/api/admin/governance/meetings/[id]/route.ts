@@ -6,9 +6,10 @@ import { newYorkLocal } from "@/lib/new-york-time";
 
 type Context = { params: Promise<{ id: string }> };
 
-const answer = (result: "done" | "not_found" | "published" | "has_motions") => {
+const answer = (result: "done" | "not_found" | "not_theirs" | "published" | "has_motions") => {
   if (result === "done") return NextResponse.json({ ok: true });
   if (result === "not_found") return notFoundResponse("Meeting");
+  if (result === "not_theirs") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const error =
     result === "published"
       ? "The minutes of this meeting are published: it is a record now. Publish a correction instead."
@@ -18,7 +19,7 @@ const answer = (result: "done" | "not_found" | "published" | "has_motions") => {
 
 /** Changes a meeting whose minutes are not published yet. The request carries the whole meeting, as POST does. */
 export async function PUT(request: Request, { params }: Context) {
-  const who = await governanceKeeper("association");
+  const who = await governanceKeeper("association", "board");
   if ("refusal" in who) return who.refusal;
   const { session, buildingId } = who;
 
@@ -31,10 +32,11 @@ export async function PUT(request: Request, { params }: Context) {
     await audited(session, async (tx, record) => {
       const meeting = await lockMeeting(tx, session, id);
       if (!meeting) return "not_found";
+      if (!meeting.keeps) return "not_theirs";
       if (meeting.published) return "published";
       if (meeting.title === input.title && meeting.place === input.place && meeting.agenda === input.agenda && meeting.startsAt.getTime() === input.startsAt.getTime()) return "done";
       await tx.meeting.update({ where: { id }, data: input });
-      await record({ kind: "meeting_changed", buildingId, subjectId: id, details: { date: newYorkLocal(input.startsAt).slice(0, 10) } });
+      await record({ kind: meeting.kinds.changed, buildingId, subjectId: id, details: { date: newYorkLocal(input.startsAt).slice(0, 10) } });
       return "done";
     }),
   );
@@ -42,7 +44,7 @@ export async function PUT(request: Request, { params }: Context) {
 
 /** Calls a meeting off: only one with no published minutes and no motion. */
 export async function DELETE(_request: Request, { params }: Context) {
-  const who = await governanceKeeper("association");
+  const who = await governanceKeeper("association", "board");
   if ("refusal" in who) return who.refusal;
   const { session, buildingId } = who;
 
@@ -51,9 +53,10 @@ export async function DELETE(_request: Request, { params }: Context) {
     await audited(session, async (tx, record) => {
       const meeting = await lockMeeting(tx, session, id);
       if (!meeting) return "not_found";
+      if (!meeting.keeps) return "not_theirs";
       if (meeting.published) return "published";
       if (meeting.hasMotions) return "has_motions";
-      await record({ kind: "meeting_removed", buildingId, subjectId: id, details: { date: newYorkLocal(meeting.startsAt).slice(0, 10) } });
+      await record({ kind: meeting.kinds.removed, buildingId, subjectId: id, details: { date: newYorkLocal(meeting.startsAt).slice(0, 10) } });
       await tx.meeting.delete({ where: { id } });
       return "done";
     }),

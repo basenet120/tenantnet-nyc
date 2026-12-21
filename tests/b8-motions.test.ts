@@ -511,8 +511,8 @@ describe("a roll call", () => {
     await signInAsUnit(a.units[2]);
     const closed = await motionPage(motion.id);
     expect(roll(closed)).toEqual({ "1A": true, "1B": true, "1C": false, result: true });
-    expect(pageText(closed)).toMatch(/1A [^ ]+ Yes/);
-    expect(pageText(closed)).toMatch(/1B [^ ]+ No/);
+    expect(pageText(closed)).toMatch(/ 1A [^ ]+ [^ ]+ Yes/);
+    expect(pageText(closed)).toMatch(/ 1B [^ ]+ [^ ]+ No/);
   });
 
   it("tells the household that came after a voter no more than it tells the building", async () => {

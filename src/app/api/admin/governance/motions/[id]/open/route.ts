@@ -4,7 +4,8 @@ import { openMotion } from "@/lib/motions";
 
 const REFUSED = {
   not_a_draft: "This motion was opened already",
-  nobody: "No unit of the building could vote yet",
+  nobody: "No unit could vote on it yet: a unit has to be registered and, where a board governs, to have a weight",
+  unequal: "Units have unequal weights here, and the total of an anonymous vote would tell how some of them voted. Make it a roll call.",
 };
 
 /** Opens a draft for voting. From here on its text, its type, its voters and its rules are fixed. */
