@@ -3,6 +3,7 @@ import { del } from "@vercel/blob";
 import type { AdminRole, Prisma, VaultAudience } from "@/generated/prisma/client";
 import type { SessionData } from "./auth";
 import { prisma } from "./db";
+import { accountStart } from "./post-filters";
 import { VAULT_LIMITS, VAULT_TYPES } from "./vault-limits";
 
 // The document vault: files kept in a private Blob store, one row each in vault_documents.
@@ -21,20 +22,19 @@ import { VAULT_LIMITS, VAULT_TYPES } from "./vault-limits";
 
 type Session = NonNullable<SessionData>;
 
-/** Whoever is asking the vault for something: a session, with what the rule needs to know about a unit. */
+/**
+ * Whoever is asking the vault for something. A unit says since when it has had its door
+ * code (`since`, as in PostViewer): that is when its account began. Rotating the code
+ * starts a new account, and the documents of the one before are not the new one's.
+ */
 export type VaultViewer =
   | { type: "unit"; unitId: string; buildingId: string; since: Date }
   | { type: "admin"; role: AdminRole; buildingId: string | null };
 
-/**
- * The session as the vault's rules read it. For a unit it adds when the unit's door code
- * was issued, which is when its account began: rotating the code starts a new account, and
- * the documents of the one before are not the new one's.
- */
+/** The session as the vault's rules read it: a unit's carries `since` already. */
 export async function vaultViewer(session: Session): Promise<VaultViewer> {
   if (session.type === "admin") return { type: "admin", role: session.role, buildingId: session.buildingId };
-  const unit = await prisma.unit.findUniqueOrThrow({ where: { id: session.unitId }, select: { qrTokenCreatedAt: true } });
-  return { type: "unit", unitId: session.unitId, buildingId: session.buildingId, since: unit.qrTokenCreatedAt };
+  return { type: "unit", unitId: session.unitId, buildingId: session.buildingId, since: session.since };
 }
 
 const NO_DOCUMENTS: Prisma.VaultDocumentWhereInput = { id: { in: [] } };
@@ -58,13 +58,11 @@ export function vaultWhere(viewer: VaultViewer): Prisma.VaultDocumentWhereInput 
   if (!viewer.buildingId) return NO_DOCUMENTS;
   const stored = { buildingId: viewer.buildingId, storedAt: { not: null }, removedAt: null };
   if (viewer.type === "unit") {
-    return {
-      ...stored,
-      OR: [
-        { unitId: viewer.unitId, ownerSince: viewer.since },
-        { unitId: null, audience: { in: ["tenants", "everyone"] } },
-      ],
-    };
+    const forAllTenants = { unitId: null, audience: { in: ["tenants", "everyone"] } } satisfies Prisma.VaultDocumentWhereInput;
+    const since = accountStart(viewer);
+    // A unit that does not say which of its accounts is asking is shown none of its own.
+    if (!since) return { ...stored, ...forAllTenants };
+    return { ...stored, OR: [{ unitId: viewer.unitId, ownerSince: since }, forAllTenants] };
   }
   if (viewer.role === "tenant_rep" || viewer.role === "system_admin") return { ...stored, unitId: null };
   return { ...stored, unitId: null, audience: "everyone" };
@@ -89,7 +87,8 @@ export function keptVaultWhere(viewer: VaultViewer): Prisma.VaultDocumentWhereIn
   const keeper = vaultKeeper(viewer);
   if (!keeper || !viewer.buildingId) return NO_DOCUMENTS;
   if (viewer.type === "unit") {
-    return { buildingId: viewer.buildingId, unitId: viewer.unitId, ownerSince: viewer.since, removedAt: null };
+    const since = accountStart(viewer);
+    return since ? { buildingId: viewer.buildingId, unitId: viewer.unitId, ownerSince: since, removedAt: null } : NO_DOCUMENTS;
   }
   return { buildingId: viewer.buildingId, unitId: null, removedAt: null };
 }

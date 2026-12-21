@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import QRCode from "qrcode";
 import AdminNav from "@/components/admin-nav";
@@ -41,12 +41,20 @@ function RotateQrDialog({
   onConfirm: () => void;
   t: (key: keyof AdminStrings) => string;
 }) {
+  const title = useRef<HTMLHeadingElement>(null);
   if (!unit) return null;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="border-2 border-[var(--color-danger)] bg-[var(--color-charcoal)] rounded-lg">
+      {/* What a rotation does is a long list, and the site's top and bottom bars lie over a
+          dialog: on a phone it has to end between them and scroll, or its buttons cannot be
+          reached. It opens on its title, at the top: left to itself it would open on the
+          buttons, below the name of the unit and everything the list says. */}
+      <AlertDialogContent
+        initialFocus={title}
+        className="border-2 border-[var(--color-danger)] bg-[var(--color-charcoal)] rounded-lg max-h-[calc(100dvh-9rem)] overflow-y-auto"
+      >
         <AlertDialogHeader>
-          <AlertDialogTitle className="font-display text-xl uppercase text-[var(--color-danger)]">
+          <AlertDialogTitle ref={title} tabIndex={-1} className="font-display text-xl uppercase text-[var(--color-danger)] outline-none">
             {t("units_rotate_title")}
           </AlertDialogTitle>
           <div className="h-[2px] w-10 bg-[var(--color-danger)] mt-1" />

@@ -4,10 +4,26 @@ import { prisma } from "./db";
 /**
  * Whoever is looking at posts. A session fits as it is; code that acts for someone without a
  * session (the weekly digest, auto-forwarded posts) builds one for each recipient.
+ *
+ * A unit says since when it has had its door code: `since` is units.qr_token_created_at,
+ * the moment the account that is looking began. A unit is an apartment, and its account is
+ * one household's: rotating the door code ends it, and what that account alone could read
+ * is not the next household's. The type has no unit without `since`, so that nothing can
+ * ask a rule about a unit and forget which of its accounts is asking.
  */
 export type PostViewer =
-  | { type: "unit"; unitId: string; buildingId: string }
+  | { type: "unit"; unitId: string; buildingId: string; since: Date }
   | { type: "admin"; role: AdminRole; buildingId: string | null };
+
+/**
+ * When a unit viewer's account began, or null for a viewer that does not say. A rule then
+ * gives it nothing that is a unit's own. Prisma drops a filter whose value is undefined, so
+ * a missing date must never reach a query: the query would return every account's rows.
+ */
+export function accountStart(viewer: { since: Date }): Date | null {
+  const { since } = viewer;
+  return since instanceof Date && !Number.isNaN(since.getTime()) ? since : null;
+}
 
 const NO_POSTS: Prisma.PostWhereInput = { id: { in: [] } };
 const NO_SECTIONS: Prisma.SectionWhereInput = { id: { in: [] } };
@@ -30,7 +46,11 @@ const FOR_TENANT_SIDE_ADMINS: Prisma.PostWhereInput = { visibility: { in: ["buil
  *   draft       the unit that wrote it, until that unit posts it
  *
  * - A unit sees its building's posts at the level "building", the posts that name it, and
- *   its own posts whatever their level.
+ *   its own posts whatever their level. The last two are its account's, not the
+ *   apartment's: it sees them from the moment its door code was issued (`since`). What the
+ *   household before it wrote for the tenant rep, for chosen units or as a draft, and what
+ *   other units shared with that household, is not shown to it. The readers those posts
+ *   had besides that household keep them.
  * - A tenant rep sees the "building" and "admin_only" posts of its building.
  * - A management rep is the party tenants organize against: "building" posts of its building
  *   only, and none of those in a tenant-only section (sectionVisibilityWhere, below).
@@ -44,14 +64,19 @@ const FOR_TENANT_SIDE_ADMINS: Prisma.PostWhereInput = { visibility: { in: ["buil
  */
 export function postVisibilityWhere(viewer: PostViewer): Prisma.PostWhereInput {
   if (viewer.type === "unit") {
+    const since = accountStart(viewer);
+    if (!since) return { buildingId: viewer.buildingId, visibility: "building" };
+    // Written, or shared with the unit, since this account began. A post is dated when it
+    // is posted (a draft: when it is saved first), and a draft posted later is dated again.
+    const ofThisAccount = { createdAt: { gte: since } };
     return {
       buildingId: viewer.buildingId,
       OR: [
         { visibility: "building" },
-        { unitId: viewer.unitId },
+        { unitId: viewer.unitId, ...ofThisAccount },
         // The level is asked for as well: a unit named on a post of another level (a draft
         // that was addressed and saved again) is not one of its readers.
-        { visibility: "units", recipients: { some: { unitId: viewer.unitId } } },
+        { visibility: "units", recipients: { some: { unitId: viewer.unitId } }, ...ofThisAccount },
       ],
     };
   }

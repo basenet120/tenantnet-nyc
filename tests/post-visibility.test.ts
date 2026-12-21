@@ -276,8 +276,8 @@ describe("postVisibilityWhere", () => {
     await createPost(await createSection(elsewhere.id), { title: "In another building" });
     const buildingId = building.id;
 
-    expect(await titlesFor({ type: "unit", unitId: author.id, buildingId })).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
-    expect(await titlesFor({ type: "unit", unitId: neighbour.id, buildingId })).toEqual([PUBLIC_TITLE]);
+    expect(await titlesFor({ type: "unit", unitId: author.id, buildingId, since: author.qrTokenCreatedAt })).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
+    expect(await titlesFor({ type: "unit", unitId: neighbour.id, buildingId, since: neighbour.qrTokenCreatedAt })).toEqual([PUBLIC_TITLE]);
     expect(await titlesFor({ type: "admin", role: "tenant_rep", buildingId })).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
     expect(await titlesFor({ type: "admin", role: "mgmt_rep", buildingId })).toEqual([PUBLIC_TITLE]);
     expect(await titlesFor({ type: "admin", role: "system_admin", buildingId })).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
@@ -292,7 +292,7 @@ describe("postVisibilityWhere", () => {
     const { author } = await buildingWithEveryViewer();
     const elsewhere = await createBuilding();
 
-    expect(await titlesFor({ type: "unit", unitId: author.id, buildingId: elsewhere.id })).toEqual([]);
+    expect(await titlesFor({ type: "unit", unitId: author.id, buildingId: elsewhere.id, since: author.qrTokenCreatedAt })).toEqual([]);
   });
 
   it.each(["tenant_rep", "mgmt_rep"] as const)("shows a %s without a building nothing at all", async (role) => {
@@ -303,7 +303,7 @@ describe("postVisibilityWhere", () => {
 
   it("answers for one post through canViewPost", async () => {
     const { building, neighbour, privatePost, publicPost } = await buildingWithEveryViewer();
-    const viewer: PostViewer = { type: "unit", unitId: neighbour.id, buildingId: building.id };
+    const viewer: PostViewer = { type: "unit", unitId: neighbour.id, buildingId: building.id, since: neighbour.qrTokenCreatedAt };
 
     expect(await canViewPost(viewer, publicPost.id)).toBe(true);
     expect(await canViewPost(viewer, privatePost.id)).toBe(false);
@@ -317,7 +317,7 @@ describe("postVisibilityWhere", () => {
     expect(canSeeTenantNames({ type: "admin", role: "tenant_rep", buildingId: "b" })).toBe(true);
     expect(canSeeTenantNames({ type: "admin", role: "system_admin", buildingId: null })).toBe(true);
     expect(canSeeTenantNames({ type: "admin", role: "mgmt_rep", buildingId: "b" })).toBe(false);
-    expect(canSeeTenantNames({ type: "unit", unitId: "u", buildingId: "b" })).toBe(false);
+    expect(canSeeTenantNames({ type: "unit", unitId: "u", buildingId: "b", since: new Date(0) })).toBe(false);
   });
 });
 

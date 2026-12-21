@@ -152,7 +152,7 @@ describe("the rule for a tenant-only section", () => {
     expect(await canViewPost(mgmtRep, w.openPost.id)).toBe(true);
 
     for (const viewer of [
-      { type: "unit", unitId: w.other.id, buildingId },
+      { type: "unit", unitId: w.other.id, buildingId, since: w.other.qrTokenCreatedAt },
       { type: "admin", role: "tenant_rep", buildingId },
       { type: "admin", role: "system_admin", buildingId },
       { type: "admin", role: "system_admin", buildingId: null },
@@ -177,7 +177,7 @@ describe("the rule for a tenant-only section", () => {
 
     expect(await sections({ type: "admin", role: "tenant_rep", buildingId: null })).toEqual([]);
     expect(await sections({ type: "admin", role: "mgmt_rep", buildingId: null })).toEqual([]);
-    expect(await sections({ type: "unit", unitId: w.author.id, buildingId: elsewhere.id })).toEqual([]);
+    expect(await sections({ type: "unit", unitId: w.author.id, buildingId: elsewhere.id, since: w.author.qrTokenCreatedAt })).toEqual([]);
     expect(await sections({ type: "admin", role: "mgmt_rep", buildingId: elsewhere.id })).toEqual([]);
   });
 });
@@ -422,7 +422,7 @@ describe.each(TENANT_SIDE)("a tenant-only section, for $who", ({ viewer }) => {
     expect(response.status).toBe(200);
     const { id } = await response.json();
     expect(await canViewPost({ type: "admin", role: "mgmt_rep", buildingId: w.building.id }, id)).toBe(false);
-    expect(await canViewPost({ type: "unit", unitId: w.other.id, buildingId: w.building.id }, id)).toBe(true);
+    expect(await canViewPost({ type: "unit", unitId: w.other.id, buildingId: w.building.id, since: w.other.qrTokenCreatedAt }, id)).toBe(true);
   });
 });
 

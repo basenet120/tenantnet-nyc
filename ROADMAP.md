@@ -92,6 +92,8 @@ record what tenants posted and when. Next we want to record what landlords
 
 ### Email Open & Read Tracking
 
+**Status:** Shipped in December 2026 (phase B4).
+
 **What:** When a report is sent to management or a city agency, embed an
 invisible tracking pixel and link wrappers. Record every open event
 (timestamp, IP region, user-agent class) and every link click. Display a
@@ -114,7 +116,18 @@ balance significantly.
   outgoing report; design for high write volume from spam-and-pixel
   cycling.
 
+**As built:** The recipient's copy of a report carries an invisible image and
+has the links of the message wrapped. Each time the image is loaded or a link
+is followed, the time, a coarse region (a country and a state) and the kind of
+program are kept: never an IP address, and never the user-agent text. The
+sender and the tenant rep get separate copies that are not tracked, and the
+send form says that the report is tracked. A report's page shows the timeline
+with a note on what an event does and does not show; a scanner's request is
+shown and not counted as an open. `CLAUDE.md` ("Sent reports") has the rules.
+
 ### Report Lifecycle Tracking
+
+**Status:** Shipped in December 2026 (phase B3).
 
 **What:** Today, a sent report is fire-and-forget — we send it, then lose
 sight of it. Add status tracking to outgoing reports: "Sent → Opened →
@@ -134,7 +147,21 @@ visible at a glance — and actionable.
 - Aggregation across multiple reports about the same issue (a "thread"
   concept).
 
+**As built:** Every sent report is kept as it was sent and cannot be edited or
+deleted. Its status is sent, opened (set by the tracking), or replied, resolved
+or unresolved, marked by hand by the sender or the tenant rep: nothing reads
+incoming mail. A report is seen by the unit that sent it, the tenant rep and a
+system admin inside the building; a management rep sees none. "The unit that
+sent it" is the household that did: once a unit's door code is rotated, the
+household that registers next does not see the reports of the one before it,
+and the tenant rep still does. `/reports` is a unit's list of its own reports
+and the tenant rep's inbox for the building, where reports about the same
+issue are grouped into threads.
+
 ### Document Vault
+
+**Status:** Shipped in December 2026 (phase B10). It stores nothing until the private
+store exists: see `BLOCKERS.md`.
 
 **What:** Per-building secure storage for important docs: leases, rent
 history requests, DHCR responses, court filings, repair invoices, photos
@@ -146,13 +173,14 @@ are visible per role.
 A vault tied to the building's persistent forum keeps records in one
 place, with the timestamps the platform already provides.
 
-**Open questions:**
-- Storage cost: PDFs can be large. Vercel Blob has reasonable pricing but
-  building usage will scale unpredictably.
-- OCR / search: do we extract text from uploaded PDFs to make them
-  searchable?
-- Sharing controls: can a tenant share a document into a post, or only
-  store it privately?
+**As built:** A unit keeps its own documents at `/vault`: only that unit's account is
+shown them, not the tenant rep, not a system admin, and rotating the unit's door code
+deletes them. The tenant rep keeps the building's documents and chooses who each is for: the
+tenant rep only, all tenants, or tenants and management. Files are in a private Vercel Blob
+store, uploaded straight from the browser (50 MB a file; 500 MB a unit, 2 GB a building)
+and read back only through the site, which checks who is asking first. No text is
+extracted and nothing is searchable. A document cannot be shared into a post yet.
+`CLAUDE.md` ("Document vault") has the rules.
 
 ---
 
@@ -164,6 +192,8 @@ issues with neighbors, financial hardship). The platform needs gradient
 privacy.
 
 ### Granular Post Visibility
+
+**Status:** Shipped in December 2026 (phase B5).
 
 **What:** Today posts are `public` (every unit and admin of the building)
 or `private` (the poster and the tenant rep; a management rep never sees a
@@ -186,7 +216,23 @@ issues.
   Probably skip.
 - Search: private posts shouldn't show up in other tenants' searches.
 
+**As built:** A post has one of four levels, chosen when it is written: the whole building
+(the default), the tenant rep only, the units its author chooses, or a draft that only its
+author sees. The "unit-only" level above was dropped: posts are attributed to units, so it
+was the same as a draft. There is no anonymous posting. Posts that were "private" became
+"tenant rep only". No admin of any role opens a post to chosen units or a draft, so neither
+can be moderated. A draft is changed, posted or deleted by the unit that wrote it; once
+posted, a post's level and text are fixed. One rule, `postVisibilityWhere()`, decides every
+page, count, email, digest and translation; there is no search yet. What a unit keeps below
+the whole building belongs to the household that wrote it, not to the apartment: when the
+unit's door code is rotated its drafts are deleted, and the household that registers next
+is not shown its posts for the tenant rep, its posts to chosen units or the posts other
+units shared with it. The tenant rep and the chosen units keep theirs. `CLAUDE.md` ("Roles,
+and who may see what") has the table.
+
 ### Tenant-Only Spaces
+
+**Status:** Shipped in December 2026 (phase B6).
 
 **What:** Sections (forums-within-forums) that explicitly exclude
 management and admin viewing. Tenant rep moderates but management rep
@@ -207,6 +253,15 @@ they're planning.
   share the wrong post in the wrong section.
 - What happens during legal discovery? The platform may have to produce
   these records anyway — be honest about that limit.
+
+**As built:** A section can be marked tenant-only by the tenant rep. A management rep is
+then shown neither the section nor anything in it, in any list, count, email or digest, and
+is answered for it as for a section that does not exist. The choice is made per section,
+not per post. The section is marked wherever tenants read or write in it, with a plain
+statement that the platform stores these records and may have to hand them over if a court
+orders it. Making a section tenant-only, and opening one again, are recorded in the audit
+log; a section that holds posts written for the whole building cannot be opened to
+management.
 
 ### Encrypted Direct Messaging
 

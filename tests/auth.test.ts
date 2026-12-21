@@ -37,7 +37,7 @@ describe("getSession", () => {
     expect(await getSession()).toBeNull();
   });
 
-  it("describes a unit by its label and building, and nothing more", async () => {
+  it("describes a unit by its label, its building and the date of its door code, and nothing more", async () => {
     const building = await createBuilding();
     const unit = await createUnit(building.id, { label: "3B", passwordHash: "a-hash", email: "tenant@example.test" });
     await signInAsUnit(unit);
@@ -48,6 +48,8 @@ describe("getSession", () => {
       unitLabel: "3B",
       buildingId: building.id,
       isRegistered: true,
+      // When the account that is signed in began: what is its alone is its own from then on.
+      since: unit.qrTokenCreatedAt,
     });
   });
 

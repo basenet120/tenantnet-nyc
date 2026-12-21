@@ -59,8 +59,9 @@ export function Breadcrumb() {
 
 type Segment = { href: string; label: string };
 
+/** The trail shown on `pathname`: the last segment is the page itself, the ones before it are links. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function buildBreadcrumb(pathname: string, t: (key: any) => string): Segment[] {
+export function buildBreadcrumb(pathname: string, t: (key: any) => string): Segment[] {
   // Admin routes
   if (pathname.startsWith("/admin")) {
     return buildAdminBreadcrumb(pathname, t);
@@ -84,10 +85,19 @@ function buildBreadcrumb(pathname: string, t: (key: any) => string): Segment[] {
     return crumbs;
   }
 
+  // One sent report, under the list it is on.
+  if (pathname.startsWith("/reports/")) {
+    crumbs.push({ href: "/reports", label: t("reports_title") });
+    crumbs.push({ href: pathname, label: t("breadcrumb_report") });
+    return crumbs;
+  }
+
   const TENANT_ROUTES: Record<string, string> = {
     "/settings": t("settings_title"),
     "/new-post": t("new_post_title"),
     "/send-report": t("report_title"),
+    "/reports": t("reports_title"),
+    "/vault": t("vault_title"),
     "/audit-log": t("audit_title"),
   };
   if (TENANT_ROUTES[pathname]) {

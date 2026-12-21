@@ -124,6 +124,16 @@ export default async function DashboardPage() {
                 {t("dashboard_send_report")}
               </Link>
             )}
+            {/* The reports a unit sent, or the building's inbox. A management rep has neither, and is not told the page exists. */}
+            {!isMgmtRep && (
+              <Link href="/reports" className="btn btn-outline btn-sm no-underline">
+                {t("dashboard_reports")}
+              </Link>
+            )}
+            {/* One page for every role: a management rep reads there the documents shared with it. */}
+            <Link href="/vault" className="btn btn-outline btn-sm no-underline">
+              {t("dashboard_vault")}
+            </Link>
             {!isMgmtRep && (
               <Link href="/new-post" className="btn btn-primary btn-sm no-underline">
                 {t("dashboard_new_post")}

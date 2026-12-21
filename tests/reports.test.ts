@@ -139,9 +139,9 @@ describe("reportVisibilityWhere", () => {
     expect(await count({ type: "admin", role: "system_admin", buildingId: null })).toBe(0);
     expect(await count({ type: "admin", role: "mgmt_rep", buildingId: f.building.id })).toBe(0);
     expect(await count({ type: "admin", role: "board_member" as never, buildingId: f.building.id })).toBe(0);
-    expect(await count({ type: "unit", unitId: f.unitA.id, buildingId: f.building.id })).toBe(1);
+    expect(await count({ type: "unit", unitId: f.unitA.id, buildingId: f.building.id, since: f.unitA.qrTokenCreatedAt })).toBe(1);
     // A unit id from one building and a building id from another match nothing.
-    expect(await count({ type: "unit", unitId: f.unitA.id, buildingId: f.elsewhere.id })).toBe(0);
+    expect(await count({ type: "unit", unitId: f.unitA.id, buildingId: f.elsewhere.id, since: f.unitA.qrTokenCreatedAt })).toBe(0);
   });
 });
 

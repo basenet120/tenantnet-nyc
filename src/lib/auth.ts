@@ -1,10 +1,19 @@
 import { cookies } from "next/headers";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
 import { COOKIE_NAME, SESSION_DURATION_DAYS } from "./constants";
 import { randomBytes } from "crypto";
 
 export type SessionData =
-  | { type: "unit"; unitId: string; unitLabel: string; buildingId: string; isRegistered: boolean }
+  /**
+   * `since` is the moment the unit's present door code was issued (units.qr_token_created_at),
+   * which is when the account that is signed in began: rotating the code ends an account and
+   * the next household starts a new one. What only a unit's account may read (its posts
+   * below the building level, the posts that name it, its sent reports, its vault) is its
+   * own from that moment on: the rules in post-filters.ts, reports.ts, audit-log.ts and
+   * vault.ts read it from here.
+   */
+  | { type: "unit"; unitId: string; unitLabel: string; buildingId: string; isRegistered: boolean; since: Date }
   | { type: "admin"; adminId: string; email: string; role: "system_admin"; buildingId: string | null; name: string | null }
   | { type: "admin"; adminId: string; email: string; role: "tenant_rep" | "mgmt_rep"; buildingId: string; name: string | null }
   | null;
@@ -18,7 +27,7 @@ async function currentSessionRow() {
   const session = await prisma.session.findUnique({
     where: { token: sessionToken },
     include: {
-      unit: { select: { id: true, label: true, buildingId: true, isRegistered: true } },
+      unit: { select: { id: true, label: true, buildingId: true, isRegistered: true, qrTokenCreatedAt: true } },
       admin: { select: { id: true, email: true, role: true, buildingId: true, name: true } },
     },
   });
@@ -42,6 +51,7 @@ export async function getSession(): Promise<SessionData> {
       unitLabel: session.unit.label,
       buildingId: session.unit.buildingId,
       isRegistered: session.unit.isRegistered,
+      since: session.unit.qrTokenCreatedAt,
     };
   }
   if (session.admin) {
@@ -69,6 +79,34 @@ export async function getSession(): Promise<SessionData> {
     };
   }
   return null;
+}
+
+/**
+ * When the account begins that a unit's new door code starts: the `since` of whoever
+ * registers the unit next. It is now, and in any case later than everything the account
+ * before it could alone read, and later than that account's own start.
+ *
+ * The rules compare a row's date with `since`, and a row is dated by the server that wrote
+ * it, to the millisecond. So "now" alone would not do: a row written in this millisecond,
+ * or by a server whose clock runs ahead, would be dated at or after it, and the last
+ * household's post would be the next one's. Whatever is in the database when a door code
+ * is rotated is therefore older than the new account, by construction.
+ *
+ * A later kind of row that a rule gives a unit "since" its door code was issued is added
+ * here. (The vault needs no line: a document is tied to the date itself, which changes.)
+ */
+export async function nextAccountStart(tx: Prisma.TransactionClient, unitId: string): Promise<Date> {
+  const { qrTokenCreatedAt } = await tx.unit.findUniqueOrThrow({ where: { id: unitId }, select: { qrTokenCreatedAt: true } });
+  const newest = { _max: { createdAt: true } } as const;
+  const left = [
+    // Its own posts, and the posts other units shared with it.
+    await tx.post.aggregate({ where: { OR: [{ unitId }, { recipients: { some: { unitId } } }] }, ...newest }),
+    await tx.report.aggregate({ where: { unitId }, ...newest }),
+    // What the admin log holds about it, with details for "the unit concerned".
+    await tx.auditLogEntry.aggregate({ where: { unitId }, ...newest }),
+  ];
+  const before = [qrTokenCreatedAt, ...left.map((rows) => rows._max.createdAt)].map((date) => date?.getTime() ?? 0);
+  return new Date(Math.max(Date.now(), ...before.map((time) => time + 1)));
 }
 
 /**

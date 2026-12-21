@@ -6,15 +6,25 @@ buildings side by side.
 
 - A tenant scans the QR code on their apartment door, registers once, and from then on signs
   in with a username or email and a password, or by scanning the code again.
-- Posts are attributed to units ("Unit 3B"), not to people. A post is public to the building,
-  or private: read only by the unit that wrote it and the tenant rep, never by management.
+- Posts are attributed to units ("Unit 3B"), not to people. A post is for the whole
+  building, for the tenant rep only, for the units its author chooses, or a draft that only
+  its author sees. Management reads the posts for the whole building and nothing else.
+- A section can be tenant-only: management is then shown neither the section nor anything
+  in it.
 - Sections can track issues: reported, acknowledged, fixed, unresolved.
 - Tenants and the tenant rep can email a report to management or a city agency under the
-  building's name.
+  building's name. Each report is kept with a status (sent, opened, replied, resolved,
+  unresolved), and the recipient's copy is tracked: the sender and the tenant rep see when
+  it was opened.
+- Tenants keep documents in a vault: a unit's own, which only that unit's account is shown,
+  and the building's, each for the audience the tenant rep chooses.
+- When a household leaves, the tenant rep replaces the unit's door code. The household
+  that registers next starts with a clean account: it sees what the whole building sees,
+  and nothing the last one kept to itself.
 - The interface, posts and comments are translated into Spanish, Chinese, Russian, Yiddish
   and Arabic.
-- Three kinds of admin: a tenant rep runs a building, a management rep reads its public
-  posts, and a system admin sets up buildings.
+- Three kinds of admin: a tenant rep runs a building, a management rep reads the posts
+  that are for the whole building, and a system admin sets up buildings.
 - What an admin does (deleting a post, changing a status, rotating a door code and so on)
   is recorded in a log that the building's tenants can read and nobody can change.
 
@@ -35,8 +45,8 @@ Other documents:
 - **Node.js 26.** It is what CI runs. Next.js 16.4 itself needs 20.9 or newer.
 - **PostgreSQL 17**, running on this machine. The tests need a local server in any case:
   they refuse every other host.
-- Nothing else. Email, translation and photo uploads are switched off until their keys are
-  set, and the tests never use them.
+- Nothing else. Email, translation, photo uploads and the document vault are switched off
+  until their keys are set, and the tests never use them.
 
 ### Steps
 
@@ -163,6 +173,7 @@ code that needs it. `npm test` fails if the schema and the migrations disagree.
 | `RESEND_API_KEY` | For email | Sends notifications, the weekly digest, reports to management, welcome and invite emails, and password reset links, through [Resend](https://resend.com). | Nothing is sent. A report to management answers 503. The forgot-password page still says "check your email", because it never says whether an address has an account. |
 | `ANTHROPIC_API_KEY` | For translation | Translates the interface, posts and comments with Claude. | The interface stays in English. Posts and comments are shown as written, and one written in another language is stored without an English version. |
 | `BLOB_READ_WRITE_TOKEN` | For photos | Read-write token of a public [Vercel Blob](https://vercel.com/docs/vercel-blob) store. Photos are uploaded with it, and it decides which image addresses a post or comment may carry: only files under `uploads/` in that store. | Uploads fail, posts and comments with images are refused, and stored images are not shown. Text is unaffected. |
+| `VAULT_READ_WRITE_TOKEN` | For the document vault | Read-write token of a **private** Vercel Blob store, separate from the photo store. A token for the same store as `BLOB_READ_WRITE_TOKEN` is refused: that store is public. | `/vault` says the vault is not set up yet and offers no upload; the vault's routes answer 503. Nothing else changes. |
 | `CRON_SECRET` | For the weekly digest | `GET /api/cron/weekly-digest` runs only for `Authorization: Bearer <CRON_SECRET>`, which Vercel sends with the `weekly-digest` schedule. | Every call is refused with 401, so no digest is sent. |
 | `TEST_DATABASE_URL` | No | The database the tests rebuild. Must be on localhost with a name ending in `_test`. | `DATABASE_URL` with `_test` added to the database name. |
 
@@ -187,11 +198,12 @@ things to check afterwards). This section describes what the code needs in gener
 | A Vercel project on this repository | Builds with `npm run build` and serves the app. | Node.js 22 or newer; CI uses 26. `main` is the production branch. |
 | A PostgreSQL database | Everything is stored there, sessions and cached translations included. | `DATABASE_URL`. The build itself does not connect to it. |
 | A public Vercel Blob store | Tenants' photos. | `BLOB_READ_WRITE_TOKEN`. The code uploads with `access: "public"` and works the store's address out from the token, so the variable has to be present. |
-| A Resend account with the domain `tenantnet.nyc` verified | All email. | `RESEND_API_KEY`. Notifications are sent from `notifications@tenantnet.nyc` and reports from each building's own `…rep@tenantnet.nyc` address; both are written into the code (`src/lib/email.ts`, `src/lib/building-email.ts`). Keep click tracking off for the domain: a tracked link would pass password reset links through the tracker. |
+| A private Vercel Blob store | The document vault. | `VAULT_READ_WRITE_TOKEN`. A second store, not the photo store: the code refuses a token for the same store. Files are read back through `GET /api/vault/[id]` only. |
+| A Resend account with the domain `tenantnet.nyc` verified | All email. | `RESEND_API_KEY`. Notifications are sent from `notifications@tenantnet.nyc` and reports from each building's own `…rep@tenantnet.nyc` address; both are written into the code (`src/lib/email.ts`, `src/lib/building-email.ts`). Keep open tracking and click tracking off for the domain: the app tracks the recipient's copy of a report itself, and Resend's tracking would also reach password reset links and the tenants' copies. |
 | An Anthropic API key | Translation. | `ANTHROPIC_API_KEY`. The app uses `claude-haiku-5-5`; the prewarm script uses `claude-sonnet-5-5`. |
 | The schedule in `vercel.json` | The weekly digest: Mondays 9:00, New York time. | Needs `CRON_SECRET`. Vercel reads the secret when a deployment goes live, so redeploy after setting it. |
 
-Each of the last four can be left out. The table under "Environment variables" says what
+Each of the last five can be left out. The table under "Environment variables" says what
 stops working.
 
 ### Order of a deploy
