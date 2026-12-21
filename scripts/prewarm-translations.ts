@@ -7,6 +7,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "crypto";
 import landingStrings from "../src/i18n/landing.en.json";
 import { adminStrings, appStrings } from "../src/i18n/strings.js";
+import { LANG_CODES, SUPPORTED_LANGS } from "../src/lib/languages.js";
+import { KEEP_PLACEHOLDERS, readUiTranslation } from "../src/lib/ui-translation.js";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
@@ -28,11 +30,11 @@ function completedText(response: Anthropic.Message): string | null {
   return text || null;
 }
 
-const LANGS = ["es", "zh", "ru", "yi", "ar"] as const;
-const LANG_NAMES: Record<string, string> = {
-  es: "Spanish", zh: "Simplified Chinese", ru: "Russian", yi: "Yiddish", ar: "Arabic",
-};
-const RTL_LANGS = ["yi", "ar"];
+// Every language the site has but English, each under the name the app itself gives the
+// model. The list is src/lib/languages.ts: this script keeps none of its own.
+const LANGS = LANG_CODES.filter((code) => code !== "en");
+const LANG_NAMES: Record<string, string> = Object.fromEntries(LANGS.map((code) => [code, SUPPORTED_LANGS[code].label]));
+const RTL_LANGS: string[] = LANGS.filter((code) => SUPPORTED_LANGS[code].dir === "rtl");
 
 function hash(s: string): string {
   return createHash("sha256").update(s).digest("hex").slice(0, 16);
@@ -58,6 +60,7 @@ async function translateJsonChunk(
 Keep all JSON keys exactly as-is. Only translate the string values.
 Write natural, idiomatic ${toName} for a software interface.
 Brand names ("TENANTNET.NYC"), unit numbers ("Unit 3B"), technical terms, and email addresses stay in English.
+${KEEP_PLACEHOLDERS}
 ${isRtl ? "CRITICAL — RTL text rules: Do NOT insert invisible Unicode control characters (LRM, RLM). Do not reverse English brand names." : ""}
 Return valid JSON only. No markdown fences, no explanation.
 
@@ -68,13 +71,10 @@ ${JSON.stringify(strings, null, 2)}`,
 
   const text = completedText(response);
   if (text !== null) {
-    const raw = text.replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/i, "");
+    // Read as the app reads a reply, so that what is stored is what the app would serve:
+    // a string whose placeholders changed in translation keeps its English text.
     try {
-      const parsed = JSON.parse(raw);
-      for (const k of Object.keys(strings)) {
-        if (!parsed[k]) parsed[k] = strings[k];
-      }
-      return parsed;
+      return readUiTranslation(strings, text);
     } catch {
       console.warn(`  [warn] JSON parse failed for ${toLang}, retrying...`);
       // Retry once
@@ -89,12 +89,7 @@ ${JSON.stringify(strings, null, 2)}`,
         });
         const retryText = completedText(retry);
         if (retryText !== null) {
-          const rr = retryText.replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/i, "");
-          const parsed = JSON.parse(rr);
-          for (const k of Object.keys(strings)) {
-            if (!parsed[k]) parsed[k] = strings[k];
-          }
-          return parsed;
+          return readUiTranslation(strings, retryText);
         }
       } catch {
         console.warn(`  [warn] retry also failed for ${toLang}`);
