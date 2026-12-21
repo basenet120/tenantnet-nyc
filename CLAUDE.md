@@ -24,9 +24,9 @@ Versions are the ones in `package.json`.
 - **Tailwind CSS 4**, configured in CSS (`src/app/globals.css`); there is no
   `tailwind.config.ts`. shadcn components are in `src/components/ui/`.
 - **Vitest 5.1.2** against a real local Postgres database.
-- `@vercel/blob` 2 and `sharp` 0.35.5 for photos, `resend` 6.12.3 for email,
-  `@anthropic-ai/sdk` 0.91.1 for translation, `bcryptjs` for passwords, `qrcode` for door
-  codes.
+- `@vercel/blob` 2 for photos and the document vault, `sharp` 0.35.5 for photos, `resend`
+  6.12.3 for email, `@anthropic-ai/sdk` 0.91.1 for translation, `bcryptjs` for passwords,
+  `qrcode` for door codes.
 - **Node.js 26** in CI. Deployed on Vercel.
 
 ## Commands
@@ -64,9 +64,13 @@ bite:
   and the migrations can be on different databases.
 - Run `npx prisma migrate status` and read the database it names before running anything
   against a database.
-- `RESEND_API_KEY`, `ANTHROPIC_API_KEY` and `BLOB_READ_WRITE_TOKEN` are optional. Without
-  one, the code skips that feature and says so in the log; it never throws. Keep it that
-  way: CI and every local setup run without them.
+- `RESEND_API_KEY`, `ANTHROPIC_API_KEY`, `BLOB_READ_WRITE_TOKEN` and
+  `VAULT_READ_WRITE_TOKEN` are optional. Without one, the code skips that feature and says
+  so, in the log or, for the vault, on its page and with a 503 from its routes; it never
+  throws. Keep it that way: CI and every local setup run without them.
+- `VAULT_READ_WRITE_TOKEN` is the token of a second Blob store, a private one. Given no
+  token, the Blob client falls back to `BLOB_READ_WRITE_TOKEN`, the public photo store:
+  see "Document vault".
 - `NEXT_PUBLIC_SITE_URL` is inlined when the app is built. Build absolute links with
   `getSiteUrl()` (`src/lib/site-url.ts`), never with a hard-coded origin.
 
@@ -76,6 +80,7 @@ bite:
 prisma/schema.prisma      the models; prisma/migrations/ is what builds a database
 prisma/seed.ts            first building and admins
 src/app/                  pages and route handlers (API under src/app/api/)
+src/app/r/                the two public tracking addresses of a sent report
 src/components/           client and server components; ui/ is shadcn
 src/lib/                  everything shared: see below
 src/i18n/                 interface strings, English only; strings.ts puts the files together
@@ -92,8 +97,14 @@ code.
 
 | File | What it owns |
 | --- | --- |
-| `auth.ts` | `getSession()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()` |
-| `post-filters.ts` | `postVisibilityWhere()`, `canViewPost()`, `canSeeTenantNames()`: who sees which post |
+| `auth.ts` | `getSession()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()`; `nextAccountStart()`: when the account begins that a rotated door code starts |
+| `post-filters.ts` | `postVisibilityWhere()`, `canViewPost()`, `sectionVisibilityWhere()`, `canSeeTenantNames()`: who sees which post and which section; `accountStart()`: a unit viewer's `since` |
+| `post-input.ts` | `readPostInput()`, `postColumns()`, `postLevelsFor()`: what a request that writes a post may hold, checked once for `POST /api/posts` and `PUT /api/posts/[id]` |
+| `reports.ts` | `reportVisibilityWhere()`, `canSeeReports()`, `readReport()`, `listReports()`, `listReportThreads()`, `markReport()`, `threadReport()`: who sees which sent report, and what may be done to one |
+| `report-tracking.ts` | `newTrackingToken()`, `trackingTokenHash()`, `wrapLinks()`, `agentClass()`, `coarseRegion()`, `recordOpen()`, `recordClick()`: tracking of the recipient's copy of a report |
+| `report-email.ts`, `report-wording.ts` | the two emails a report goes out as; `senderText()`, `roleText()`, `agentText()` for the pages |
+| `vault.ts` | `vaultWhere()`, `vaultKeeper()`, `keptVaultWhere()`, `vaultViewer()`: who sees and who keeps a document; `vaultToken()`, `reserveUpload()`, `removeDocuments()`, `clearAbandonedDocuments()` |
+| `vault-limits.ts` | `VAULT_LIMITS`, `VAULT_TYPES`, `VAULT_AUDIENCES`, `formatBytes()`: the vault's limits, read by the browser too |
 | `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `auditWording()`, `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()` |
@@ -124,7 +135,9 @@ code.
 ## Accounts, sign-in and sessions
 
 Two kinds of account. A **unit** is an apartment: one shared account per household. An
-**admin** is a person with a role.
+**admin** is a person with a role. A unit row outlives its households: when one leaves, the
+door code is rotated, that account ends, and the next household starts another on the same
+row ("A unit's account, and `since`").
 
 - **Door code.** `GET /auth/[token]` (`src/app/auth/[token]/route.ts`) looks the unit up by
   `qrToken`, creates a session and redirects to `/dashboard`, or to `/register` if nobody
@@ -141,8 +154,9 @@ Two kinds of account. A **unit** is an apartment: one shared account per househo
   matches (`passwordMatches()` compares against a decoy), so the answer takes as long.
 - **Sessions.** A row in `sessions` and an `httpOnly` cookie, `tn_session`, for 30 days.
   Everything reads it through `getSession()`, which returns `{ type: "unit", unitId, unitLabel,
-  buildingId }` or `{ type: "admin", adminId, email, role, buildingId, name }`. Expired
-  rows are deleted each time anyone signs in.
+  buildingId, isRegistered, since }` or `{ type: "admin", adminId, email, role, buildingId,
+  name }`. `since` is when the unit's present door code was issued, which is when the
+  account that is signed in began. Expired rows are deleted each time anyone signs in.
 - **Admins are created** by the seed (system admin, first tenant rep), by a system admin
   onboarding a building (`POST /api/admin/system/onboard`: its tenant rep), and by a tenant
   rep inviting a management rep (`POST /api/admin/invite-mgmt`). Invites email a temporary
@@ -161,18 +175,47 @@ Two kinds of account. A **unit** is an apartment: one shared account per househo
   only the SHA-256 hash of its token is stored (`password_reset_tokens`), and the token
   travels in the URL fragment. Never log a token or a link. A reset ends every session of
   the account.
-- **Rotating a door code** (`POST /api/admin/units/[id]/rotate`) deletes the unit's
-  account: sessions, name, email, username, password, preferences. Its posts and comments
-  stay with the unit.
+- **Rotating a door code** (`POST /api/admin/units/[id]/rotate`) ends the account of the
+  household that had the unit, in one `audited()` transaction: its sessions, name, email,
+  username, password, preferences and reset links are deleted, and so are its drafts, with
+  the translations made of them. `units.qr_token_created_at` moves to the start of the next
+  account (`nextAccountStart()`), which is what puts everything that account alone could
+  read out of the next household's reach. Once the response is out, the files the account
+  kept in the vault are deleted (`clearAbandonedDocuments()`). Nothing else is deleted or
+  rewritten: the unit's other posts, its comments and its reports stay with the unit, for
+  whoever else could read them.
 
 ## Roles, and who may see what
 
 | Who | Belongs to | May |
 | --- | --- | --- |
-| unit | one building | read its building's public posts and its own private ones; post, comment, upload, send reports; read the building's audit log |
-| `tenant_rep` | one building | read every post in the building; post, comment and send reports; post bulletins; moderate; manage sections; see and rotate door codes; invite a management rep; see tenant names; read the building's audit log |
-| `mgmt_rep` | one building | read the building's **public** posts and comment on them. It cannot post, send reports, moderate, manage sections, see or rotate door codes, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a private post, or any of the audit log |
-| `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building |
+| unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; keep documents of its own in the vault and read the building's documents for tenants; read the building's audit log. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
+| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; invite a management rep; see tenant names; read, mark and thread every sent report of the building; keep the building's documents in the vault; read the building's audit log. It is never shown a draft, a post to named units or a unit's own document |
+| `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, or any of the audit log |
+| `system_admin` | no building | onboard buildings, review signup requests, and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, sees no sent report and has no vault |
+
+**A post has one of four levels** (`posts.visibility`), chosen by its author when it is
+written and fixed once it is posted:
+
+| Level | Who sees it |
+| --- | --- |
+| `building` (the default; "public" until December 2026) | every unit and every admin of the building; a management rep only outside tenant-only sections |
+| `admin_only` ("private" until December 2026) | the unit that wrote it, the tenant rep, a system admin. An admin's own post at this level: the tenant rep and a system admin |
+| `units` | the unit that wrote it and the units it names (`post_recipients`). No admin of any role |
+| `draft` | the unit that wrote it, until that unit posts it. No admin of any role |
+
+- A unit may post at all four. A tenant rep or a system admin posts at `building` or
+  `admin_only` (`postLevelsFor()`); a management rep posts nothing.
+- A draft is changed, posted or deleted only by its unit (`PUT` and `DELETE
+  /api/posts/[id]`). It takes no comments, sends no email and has no status. Posting it
+  sets `created_at` to that moment: a post cannot be backdated.
+- Once posted, a post's level, section and text never change. Do not add a route that
+  changes a level: widening shows comments to people they were not written for.
+- No admin sees a `units` post or a draft, so none can be moderated and no audit log entry
+  can be about one.
+- Every unit of a building can be named, by label, registered or not. Which units have
+  registered is not shown to a unit. Whoever registers a named unit first reads the post.
+- "The unit that wrote it" and "the units it names" are accounts: below.
 
 **The post rule is one function: `postVisibilityWhere(viewer)` in
 `src/lib/post-filters.ts`.** It returns a Prisma `where` that includes the building scope.
@@ -187,15 +230,76 @@ where: { AND: [{ id }, postVisibilityWhere(session)] }           // one post, or
 where: { id, post: postVisibilityWhere(session) }                // a comment
 ```
 
-- `canViewPost(viewer, postId)` asks the same rule about one post. Code with no session
+- `canViewPost(viewer, postId)` asks the post rule about one post. Code with no session
   (the digest, notifications) builds a viewer per recipient:
-  `{ type: "admin", role, buildingId }`.
+  `{ type: "admin", role, buildingId }`, or for a unit
+  `{ type: "unit", unitId, buildingId, since: unit.qrTokenCreatedAt }`.
 - A post the caller may not see answers **404**, not 403: the caller is not told it exists.
 - `canSeeTenantNames(viewer)` decides whether first names and registration status are
   loaded at all.
 - Never include a whole unit row (`unit: true`): it carries `passwordHash`, `qrToken`,
   name, email and phone. Select the fields you show: `unit: { select: { label: true } }`.
 - A role the rule does not know gets a management rep's view until it is given a rule.
+
+**The rule for sections is `sectionVisibilityWhere(viewer)`, in the same file.** A section
+marked tenant-only (`sections.tenant_only`) is for the tenant side: units, the tenant rep, a
+system admin. A management rep gets no sign of it, and the post rule defers to this one, so
+nothing in such a section reaches a management rep either. Every list of sections and every
+lookup of one by id or slug goes through it:
+
+```ts
+where: { AND: [{ buildingId }, sectionVisibilityWhere(session)] }      // the list
+where: { AND: [{ id: sectionId }, sectionVisibilityWhere(session)] }   // one, or null
+```
+
+- A management rep is answered for a tenant-only section exactly as for a section that does
+  not exist: the same status and the same body. A route that refuses a management rep does
+  it before it looks the section up.
+- Never give a management rep a whole section row: `sortOrder` shows, by a gap, that a
+  section is missing. Select the fields you show.
+- Only the tenant side sets the flag (`PUT` and `POST /api/admin/sections`), inside
+  `audited()`. Opening a tenant-only section is refused (409) while it holds a post at the
+  level `building`: tenants wrote those on the promise that management could not read them.
+- Wherever someone reads or writes in a tenant-only section, show `TenantOnlyNotice`
+  (`src/components/tenant-only-notice.tsx`): it says who cannot read the section, and that
+  the platform may still have to produce these records if a court orders it.
+
+**A unit's account, and `since`.** A unit is an apartment; its account is one household's.
+Rotating the door code ends the account, and whoever registers next starts another on the
+same unit row. A unit as a viewer therefore carries `since`: `units.qr_token_created_at`,
+the moment its present door code was issued. That column is set when a unit is created and
+by the rotate route, and by nothing else. What only a unit's account may read is its own
+from `since` on, and each rule says so itself:
+
+| What is a unit's own | Rule |
+| --- | --- |
+| its posts at `admin_only`, `units` and `draft`, and the posts that name it | `postVisibilityWhere()`: created at or after `since` |
+| the reports it sent | `reportVisibilityWhere()`: created at or after `since` |
+| the details of a restricted audit log entry that concerns it | `readAuditLog()`: recorded at or after `since` |
+| its documents in the vault | `vaultWhere()`: stored under this very `since` (`ownerSince`) |
+
+- What other people could read is not touched by a rotation. The tenant rep and a system
+  admin keep the unit's `admin_only` posts and its reports, the units a post was shared with
+  keep it, and a post for the whole building stays one, under the unit's label: the next
+  household sees those, and is emailed about a comment on one.
+- `getSession()` fills `since` in, so a session fits every rule as it is. The types have no
+  unit viewer without it (`PostViewer`, `ReportViewer`, `VaultViewer`): code that builds one
+  by hand says which account is asking, `since: unit.qrTokenCreatedAt`, as
+  `notifications.ts` does for each recipient.
+- Never compare a date with `since` in a page or a route: ask the rule.
+- A viewer whose `since` is missing or not a date is shown nothing that is a unit's own
+  (`accountStart()`). Prisma drops a filter whose value is undefined, so without that check
+  a forgotten `since` would show every account's rows.
+- A kind of row added later that is a unit's own gets a line in its rule, a line in
+  `nextAccountStart()` (`src/lib/auth.ts`) and a row in `tests/a8-rotation.test.ts`. That
+  function dates the next account after everything the last one left, whatever the clocks
+  of the servers that wrote those rows said: a row is dated to the millisecond by the
+  server that writes it, and "now" alone would let a row of the same millisecond through.
+- An audit log entry about something a unit's account wrote or sent names the unit
+  (`unitId`) only while that account lasts ("Audit log").
+- Known limit: a request of the old account that is already running while its door code is
+  rotated can still write a row dated after the rotation. Closing that needs each writer
+  to check, inside its own transaction, that its account still stands.
 
 **Building scope.** Routes take the building from the session (`sessionBuildingId()`),
 never from the request, and check that an id from the request belongs to it. A system
@@ -244,6 +348,12 @@ await audited(session, async (tx, record) => {
   an entry concerns; `restricted: true` keeps the details to that unit, the tenant rep and
   a system admin. Restrict whenever the details would tell the other units something they
   are not told elsewhere (a rotated door code says a unit has no registered tenant).
+- **The unit an entry concerns is an account.** An entry about something a unit's account
+  wrote or sent names the unit only while that account lasts: the thing's own rule is asked
+  whether the unit, as it is now, is shown it. After a rotated door code it is not, and
+  the entry names no unit, so that its restricted details are not for the household that
+  lives there next. An entry about a post does this itself; `unitConcerned()` in
+  `src/lib/reports.ts` does it for a report, and is the model for a later kind.
 - **A kind is its string: there is no list to add it to.** A kind exists when the app's
   strings have `audit_kind_<kind>`: what happened, in words that name nothing ("Deleted a
   post"), because every reader of the log is shown it. A phase puts the string in its own
@@ -270,7 +380,9 @@ entries that belong to no building, never every building's. A management rep, an
 added later until it is added there, reads none: the page answers 404. `readAuditLog()`
 gives every reader the time, the role and what happened. The details and the post's title
 are for everyone when the entry is not restricted; otherwise for the unit concerned, the
-tenant rep, a system admin, and anyone who may open the post now. Which admin account
+tenant rep, a system admin, and anyone who may open the post now. The unit concerned is
+given the details of what was recorded since its door code was issued (`since`): what was
+recorded before that concerned the household that had the unit then. Which admin account
 acted is stored (`actorId`) and shown to nobody. Times are shown in New York time
 (`newYorkTime()`), whatever zone the server keeps.
 
@@ -280,19 +392,70 @@ acted is stored (`actorId`) and shown to nobody. Times are shown in New York tim
 | `post_status_changed`, `post_pinned`, `post_unpinned` | `PATCH /api/admin/posts/[id]`, `PATCH /api/admin/posts/[id]/moderate` |
 | `comment_deleted` | `DELETE /api/admin/comments/[id]` |
 | `role_granted` | `POST /api/admin/invite-mgmt` (a management rep), `POST /api/admin/system/onboard` (the new building's tenant rep) |
-| `unit_qr_rotated` | `POST /api/admin/units/[id]/rotate` |
+| `unit_qr_rotated` | `POST /api/admin/units/[id]/rotate`, recorded after the unit's new door code date is set: the household that registers next is told of it |
 | `section_created`, `section_renamed`, `section_updated` | `POST /api/admin/sections`, `PUT /api/admin/sections` |
+| `section_closed_to_management`, `section_opened_to_management` | `PUT /api/admin/sections` (the tenant-only flag set or cleared), `POST /api/admin/sections` (a section created tenant-only: after `section_created`) |
+| `report_status_changed` | `PATCH /api/reports/[id]`, when an admin marks a report |
+| `report_threaded`, `report_unthreaded` | `PATCH /api/admin/reports/[id]/thread` |
+| `vault_document_deleted` | `DELETE /api/vault/[id]`, when an admin deletes a document of the building |
+| `vault_audience_changed` | `PATCH /api/vault/[id]` |
 | `building_entered`, `building_left` | `POST /api/admin/system/switch-building`, in the log of the building entered or left |
 | `signup_status_changed` | `PATCH /api/admin/system/signups`, in no building |
 
 Not recorded: a bulletin (the post is its own record, under the admin's role), an admin's
 own notification settings and password, what a unit does with its own account, and the
-accounts the seed creates. Signing out, or a session that expires, inside a building
-leaves no `building_left`.
+accounts the seed creates. Sending a report (the report is its own record) and a unit
+marking its own report (that is on the report's timeline). An upload to the vault, dropping
+an upload nobody was shown, and what a unit does with its own documents. The drafts a
+rotation deletes: no admin is ever told that a unit has one. Signing out, or a session that
+expires, inside a building leaves no `building_left`.
 
 A route that records is tested for three things, with `tests/helpers/audit-log.ts`: the
 action leaves exactly the entries it should, a refused attempt leaves none, and the action
 is undone when its entry cannot be written. `tests/README.md` says how.
+
+## Sent reports
+
+A report emailed from `/send-report` is kept in `reports`, in one step with the send: the
+row is written in a transaction that commits only once Resend has accepted the emails.
+
+**Who sees a report is one function: `reportVisibilityWhere(viewer)` in
+`src/lib/reports.ts`.** The unit that sent it, the tenant rep, and a system admin who has
+entered the building. A management rep, another unit, and a system admin with no building
+entered get nothing. It includes the building scope; combine it with `AND`, as the post
+rule. Whoever may see a report may mark it.
+
+- "The unit that sent it" is the account that did: a unit sees the reports it sent since
+  its door code was issued ("A unit's account, and `since`"). The tenant rep keeps them all.
+- A report the caller may not see answers **404**, on a page and in a route.
+- `readReport(viewer, id)` gives one report with its timeline as that viewer is shown it,
+  or null. Every page that shows a report reads it there.
+- **A report is evidence.** Nothing edits its text or deletes it. The database refuses a
+  change to the recipient, subject, message, time or building (trigger
+  `reports_keep_what_was_sent`) and any change to a row of `report_status_changes` or
+  `email_events`; the triggers exist only in the migration SQL. `tests/reports.test.ts`
+  fails if code deletes a report or changes its history, and it reads comments too: under
+  `src/`, do not write the names of the tables `email_events`, `report_links`,
+  `report_threads` or `report_status_changes`, or of the audit log's own table.
+- **Status:** `sent`; `opened`, set only by the tracking; `replied`, `resolved`,
+  `unresolved`, marked by hand through `PATCH /api/reports/[id]`, where `sent` takes a mark
+  back. Each mark is a row in `report_status_changes`. An admin's mark goes through
+  `audited()`; a unit's mark on its own report does not.
+- **Threads** group reports in the tenant rep's inbox (`PATCH
+  /api/admin/reports/[id]/thread`). A unit is never shown a thread: it holds other
+  senders' reports.
+- **Tracking is for the recipient's email only.** It carries an image
+  (`/r/o/[token]`) and wrapped links (`/r/l/[token]`). The sender and the tenant rep get
+  separate copies with neither: never put anyone on CC of a report.
+- **The two addresses under `/r/` are public.** They read one thing from the caller, the
+  token; answer the same whether or not it exists; and redirect only to the address stored
+  for a token when the report was sent. Only the SHA-256 of a token is stored.
+- **Never store or log an IP address or a user-agent text** there. An event keeps the
+  time, a region (`coarseRegion()`: country and state from Vercel's headers, read only
+  when `VERCEL` is set) and a class (`agentClass()`). A request classed `automated` is
+  kept and never counted as an open.
+- If you print the tracking, print `report_tracking_note` with it: an open is not proof
+  that a person read the email.
 
 ## Input rules the routes share
 
@@ -304,7 +467,10 @@ is undone when its entry cannot be written. `tests/README.md` says how.
   cannot store it.
 - An address someone typed is checked with `EMAIL_PATTERN` (one address, nothing that
   could add a second recipient or a display name).
-- `language` must pass `isSupportedLang()`; `visibility` must be `public` or `private`.
+- `language` must pass `isSupportedLang()`; `visibility` must be one of the levels the
+  caller may post at (`postLevelsFor()`). `recipientUnitIds` is a list of unit ids of the
+  caller's own building, sent with `visibility: "units"` and refused with any other level.
+  A flag such as `tenantOnly` must be a boolean: `"true"` is refused.
 
 ## Rate limits
 
@@ -321,10 +487,16 @@ rather than the address. A refusal is a 429 with `Retry-After`.
 | `/api/register` | 10 per hour | unit |
 | `/api/settings` | 10 password checks per 15 minutes; 10 username or email changes per hour | account |
 | `/api/posts` | 20 per hour | account |
+| `/api/posts/[id]` (`PUT`: saving or posting a draft) | 60 per hour | unit |
 | `/api/comments` | 60 per hour | account |
 | `/api/upload` | 30 per 10 minutes | account |
 | `/api/translate` | 300 per 5 minutes | account |
 | `/api/send-report` | 10 per hour | account |
+| `/api/reports/[id]` | 60 per hour | account |
+| `/r/o/[token]`, `/r/l/[token]` | 120 per minute for both; and 30 recorded events per hour, silently; and 500 events kept, silently | client address; token; report (counted in the database) |
+| `/api/vault/uploads` | 30 per hour | account |
+| `/api/vault/[id]/complete` | 60 per hour | account |
+| `GET /api/vault/[id]` | 120 per hour | account |
 | `/api/admin/invite-mgmt` | 10 per hour | admin |
 | `/api/building-signup` | 5 per hour; 3 confirmation emails per day | client address; inbox |
 
@@ -346,6 +518,44 @@ anonymous input gets a limit.
 - Photos are shown with a plain `<img>`, not `next/image`, so they do not pass through the
   image optimizer. Each has a line-level eslint disable that says why.
 
+## Document vault
+
+Files tenants keep: leases, letters, photos. One row each in `vault_documents`; the file is
+in a private Blob store (`VAULT_READ_WRITE_TOKEN`), never the photo store. The page is
+`/vault`, one for every role.
+
+- **Who sees a document is one function: `vaultWhere(viewer)` in `src/lib/vault.ts`**, and
+  who uploads and deletes is `keptVaultWhere(viewer)`. Build the viewer with
+  `await vaultViewer(session)`. Combine with `AND`, as with posts.
+- A unit's document (`unitId` set) is for that unit's account alone. No admin is shown it,
+  told that it exists, or able to delete it: never add it to a count, a list or a log.
+  `ownerSince` ties it to the account: it is the unit's `since` when the document was
+  stored, and the rule shows a document only while the two are equal. After a rotated door
+  code it is nobody's, and the rotate route has its file deleted
+  (`clearAbandonedDocuments()`, after the response). Anything else that ever resets a
+  unit's account must move `qr_token_created_at` too.
+- A building's document has an audience: `reps`, `tenants` or `everyone`. A management rep
+  sees `everyone` only. The tenant rep and a system admin who has entered the building keep
+  them. The default is `reps`.
+- A system admin with no building entered has no vault: decide nothing as "every building".
+- A file is never reachable by an address. Reads go through `GET /api/vault/[id]`, which
+  checks the rule and streams the bytes as a download. Never send `pathname` to a browser,
+  and never put a document's title in an address, an audit entry or a log line.
+- Uploads: `POST /api/vault/uploads` authorizes one file (type, size, room, a one-file
+  client token), the browser puts it in the store, `POST /api/vault/[id]/complete` asks the
+  store and only then sets `storedAt`. Limits are in `src/lib/vault-limits.ts`.
+- A row is the only record of a file: hide a document (`removedAt`), then
+  `removeDocuments()`, which deletes the file and then the row. Never delete a row yourself,
+  and never add a relation that could cascade into the table.
+- Always pass `vaultToken()` to the Blob client. Given no token it falls back to
+  `BLOB_READ_WRITE_TOKEN`, the photo store. `vaultToken()` refuses a token for that store.
+- Without the token the page says the vault is not set up and the routes that need the
+  store answer 503.
+- Never start the app with a made-up vault token to try a download: `get()` on a private
+  blob goes to Vercel's servers whatever the local settings say.
+- Tests: `tests/helpers/vault.ts` has the fake store and `createVaultDocument()`; its header
+  has the two `vi.mock` calls to copy.
+
 ## Email and notifications
 
 - Everything is sent through Resend. The templates are in `src/lib/email.ts` and go through
@@ -356,6 +566,13 @@ anonymous input gets a limit.
   each recipient is put to `canViewPost()`; nobody is emailed about their own action; an
   email carries a title and a link, never the text of a post or comment. Units are named
   by label and admins by role.
+  A post to named units is emailed to those units and says that it is for them; it is
+  never forwarded to an admin or put in a digest. A draft is emailed to nobody until it is
+  posted, and then once.
+  A unit is asked as the account it is now (`since: unit.qrTokenCreatedAt`): after a
+  rotated door code, the household that registers next is told nothing about a post the
+  last one wrote for the tenant rep or for chosen units, and still hears of a comment on a
+  post the unit wrote for the whole building.
 
   | Event | Recipients | Switch |
   | --- | --- | --- |
@@ -375,9 +592,14 @@ anonymous input gets a limit.
 - The weekly digest is `GET /api/cron/weekly-digest`, called by the `weekly-digest`
   schedule in `vercel.json` (Mondays 9:00, New York). It refuses every call unless the
   request carries `Authorization: Bearer <CRON_SECRET>`.
+- A report (`/api/send-report`) goes out as one batch: the recipient's email, and a copy
+  each for the sender and the tenant rep, every one with Reply-To set to the tenant rep and
+  the sender. Nobody is on CC ("Sent reports").
 - Without `RESEND_API_KEY`, `npm run dev` logs `[email] would send …` for each email that
-  goes through `deliver()`. Reports (`/api/send-report`) and password reset emails use the
-  client directly and log only that they were skipped.
+  goes through `deliver()`. Reports and password reset emails use the client directly and
+  log only that they were skipped. The Resend client honours `RESEND_BASE_URL`: with it and
+  a made-up key on the dev server's command line, a hand test sends to a server of your own
+  on localhost.
 - All emails are in English.
 
 ## Translation
@@ -418,9 +640,11 @@ cookie (`getLang()`), set by `POST /api/set-language`.
   `POST /api/translate` for `{ toLang, sourceType, sourceId }`. The route reads the text
   from the database through the visibility rule; it never translates text from the
   request. Results are cached in `translations` and in the tab's `sessionStorage` under
-  `tn_t_…` keys, which signing out clears in every open tab. They are translations of
-  what the viewer could read, private posts included, so they are never kept in
-  `localStorage`.
+  `tn_t_…` keys, which signing out clears in every open tab. The key holds a short hash of
+  the text, so a draft that was changed is translated again. `PUT` and `DELETE
+  /api/posts/[id]` delete the translations stored for a draft's old text, and so does a
+  rotation for the drafts it deletes. They are translations of what the viewer could read,
+  posts for the tenant rep only included, so they are never kept in `localStorage`.
 - A failed translation is never stored. Without `ANTHROPIC_API_KEY` the English or
   original text is shown.
 - Error messages returned by routes are English only.
@@ -436,14 +660,24 @@ short:
   `<yours>_test`, rebuilds it from `prisma/migrations`, and fails if `schema.prisma`
   describes anything the migrations do not build. Only `localhost` is accepted.
 - Route handlers are imported and called; pages are called as functions.
-- `ANTHROPIC_API_KEY`, `RESEND_API_KEY` and `BLOB_READ_WRITE_TOKEN` are forced empty.
-  Nothing may leave the machine.
+- `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `BLOB_READ_WRITE_TOKEN` and
+  `VAULT_READ_WRITE_TOKEN` are forced empty. Nothing may leave the machine.
 - **A new route or page that takes an id, or reads or writes inside a building, is asked
   about another building's rows.** A phase does that in its own file,
   `tests/<phase>-cross-building.test.ts`, with the two buildings and the checks in
   `tests/helpers/cross-building.ts`; `tests/cross-building.test.ts` covers what existed
   before Part B. What each role sees inside its own building is in
   `tests/post-visibility.test.ts`.
+  What each kind of viewer sees at each level of a post is the table at the top of
+  `tests/b5-visibility.test.ts`; what a management rep is given of a tenant-only section is
+  `tests/b6-tenant-only.test.ts`. A new page or route that reads posts or sections is added
+  to both.
+- **What a unit is shown before and after its door code is rotated** is the table at the
+  top of `tests/a8-rotation.test.ts`, with the reports, the audit log and the vault below
+  it. A new kind of content that is a unit's own is added there.
+- A unit viewer built by hand needs `since`: `unit.qrTokenCreatedAt`, from the row a
+  factory returned. A unit's own content dated before that date is not shown to it, so a
+  test that backdates a post backdates the unit's door code as well.
 - A test that passed the first time has not shown that it can fail: break the rule it
   guards and watch it fail once.
 
@@ -485,13 +719,22 @@ short:
   layout is not rendered again on navigation, and the root layout reads the session to
   tell the footer which links the role can use (`footerLinks()` in
   `src/components/app-footer.tsx`).
-- **Posts are attributed to units, never to people.** An admin's post shows the role.
+- **Posts are attributed to units, never to people.** An admin's post shows the role, and
+  the admin's name before it when the account has one.
 - **Privacy defaults.** When a choice is open, take the more private one: answer the same
   whether or not an account exists, name nobody in an email to an unverified address, send
   a title and a link rather than the text.
 - **Logs.** Prefix with the area in brackets (`[email]`, `[i18n]`, `[cron]`,
-  `[notify]`, `[password-reset]`). Never log a token, a password, a reset link or, in production, an
-  address.
+  `[notify]`, `[password-reset]`, `[tracking]`, `[vault]`). Never log a token, a password,
+  a reset link, a document's name or, in production, an address.
+- **Navigation.** The footer of the tenant pages holds four items, which is what fits a
+  phone: four take 328 of 375 pixels. A new page is linked from the dashboard's header and,
+  for admins, from `adminNavItems()` in `src/components/admin-nav.tsx`, whose row scrolls
+  sideways where it does not fit. `buildBreadcrumb()` in `src/components/breadcrumb.tsx`
+  names it. A link a role cannot use is not shown to that role.
+- **Dialogs.** The site's top and bottom bars lie over a dialog. One with more than a few
+  lines needs a height that ends between them and scrolls, as the rotate dialog on
+  `/admin/units` has.
 - **Things only the maintainer can do** (secrets, accounts, production data, Vercel
   settings, product decisions) go in the pull request under "Blockers for the maintainer".
   `BLOCKERS.md` is kept by the lead session; other sessions do not edit it.
@@ -509,6 +752,7 @@ Each change updates the documents it makes false, in the same pull request:
 | add a service, a schedule or a deployment step | "Deploying" in `README.md`; report it in the pull request for `BLOCKERS.md` |
 | add a migration | nothing here; report it in the pull request for `BLOCKERS.md` |
 | add or change a role, or who may see or do what | `postVisibilityWhere()` first, then "Roles, and who may see what" here, and the role tests |
+| add a kind of row that is a unit's own, or anything that resets a unit's account | its rule, `nextAccountStart()`, the table under "A unit's account, and `since`" here, and `tests/a8-rotation.test.ts` |
 | add a rate limit, an input limit or a notification | the matching table here |
 | record a new kind of admin action, or change who reads the audit log | the table and the rules under "Audit log" here |
 | add a file to `src/lib/`, or a convention later sessions must follow | "Where things are" or "Conventions" here |
