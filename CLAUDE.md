@@ -99,7 +99,7 @@ code.
 
 | File | What it owns |
 | --- | --- |
-| `auth.ts` | `getSession()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()`; `adminHome()`: the building an admin account's new session starts in; `nextAccountStart()`: when the account begins that a rotated door code starts |
+| `auth.ts` | `getSession()`, `accountTag()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()`; `adminHome()`: the building an admin account's new session starts in; `nextAccountStart()`: when the account begins that a rotated door code starts |
 | `permissions.ts` | `PERMISSIONS`: the closed list of what an admin may do; the three built-in roles; `permissionsFor()`: what a role on each side may hold; `resolveRole()`, `can()`, `onTenantSide()`, `holdsAll()`, `viewerFor()`, `accessOf()`, `roleStamp()`, `roleNameProblem()`. Imports nothing, so the browser reads it too. The only file that names a role |
 | `roles.ts` | `membersOf()`, `membersWho()`, `ownMembership()`, `chosenRole()`: which role an admin account has in which building; `signature()`: what an admin's post or comment is signed with |
 | `role-definitions.ts` | `defineRole()`, `changeRole()`, `deleteRole()`, `listRoles()`: the roles a system admin defines |
@@ -141,7 +141,8 @@ code.
 | `i18n.ts` | `translateUiStrings()`, `translateCached()`, `getEnglishContent()`; passes on the names of `languages.ts` |
 | `ui-translation.ts` | `KEEP_PLACEHOLDERS`, `readUiTranslation()`: what the app and the prewarm script share about a translated set of interface strings |
 | `get-lang.ts`, `get-app-strings.ts`, `get-admin-strings.ts` | the viewer's language and translated interface strings, server side |
-| `translation-cache.ts` | the `tn_t_` keys a browser tab keeps translations under, and clearing them at sign-out in every open tab; `onSignOutElsewhere()`: another tab signed out |
+| `translation-cache.ts` | the `tn_t_` keys a browser tab keeps translations under, and clearing them at sign-out in every open tab; `onSignOutElsewhere()`: another tab signed out; `onOtherAccountElsewhere()`: another tab has somebody else signed in |
+| `leave-on-sign-out.ts` | `leaveOnSignOut()`: what an open tab does then; `isPublicPage()`: which pages stay; `leave()` |
 | `site-url.ts` | `getSiteUrl()` |
 | `constants.ts` | `CONTENT_LIMITS`, `IMAGE_LIMITS`, `EMAIL_PATTERN`, `COOKIE_NAME`, `SESSION_DURATION_DAYS` |
 | `db.ts` | the Prisma client singleton |
@@ -1346,10 +1347,22 @@ cannot see is below.
 - **Lint** reports nothing, and `npm run lint` fails on a warning as well as on an error.
   No rule is switched off in `eslint.config.mjs`. A disable is one line with its reason
   after `--`.
-- **Signing in or out in the browser:** call `router.refresh()` after navigating. A
+- **Signing in in the browser:** call `router.refresh()` after navigating. A
   layout is not rendered again on navigation, and the root layout reads the session to
   tell the footer which links the role can use (`footerLinks()` in
-  `src/components/app-footer.tsx`).
+  `src/components/app-footer.tsx`), and the other tabs who is signed in.
+- **Signing out:** `clearTranslationCacheInEveryTab()`, which tells the other tabs, then
+  `leave()`. Every open tab leaves its page when somebody signs out in another one, or signs in
+  there to another account (`LeaveOnSignOut` in the root layout,
+  `src/lib/leave-on-sign-out.ts`): it hides the page and loads `/dashboard` or `/admin` anew,
+  which send a visitor with no session on. Never `router.push()` there: the router keeps the
+  pages before it for the back button.
+  - A page added later is left as well. One that is for anyone is added to `isPublicPage()`, and
+    to the list in `tests/a10-signout-tabs.test.ts`; it stays, and its memory of other pages goes.
+  - `/messages` leaves by its own rules. It is known by the attribute `data-leaves-by-itself`,
+    never by its address: a tab at the 404 that others get there must do what one at any made-up
+    address does.
+  - A tab whose session merely expired, or was ended from elsewhere, is told nothing.
 - **Posts are attributed to units, never to people.** An admin's post shows the role it
   was signed with when it was written ("A role in a record"), and the admin's name before
   it when the account has one.

@@ -4,7 +4,7 @@ import { prisma } from "./db";
 import { COOKIE_NAME, SESSION_DURATION_DAYS } from "./constants";
 import { SYSTEM_ADMIN, can, resolveRole, roleStamp, type Permission, type Role, type RoleSide } from "./permissions";
 import { MEMBERSHIP_ROLE } from "./roles";
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
 
 export type SessionData =
   /**
@@ -157,6 +157,17 @@ export async function getRegisteringUnit(): Promise<{ unitId: string; unitLabel:
 export async function signedOutPath(): Promise<"/register" | "/"> {
   const unit = await getRegisteringUnit();
   return unit && !unit.isRegistered ? "/register" : "/";
+}
+
+/**
+ * Which account the browser is signed in to, as a code that says nothing about it; null with no
+ * session. The tabs of a browser compare it, to find out that somebody else signed in
+ * (src/lib/leave-on-sign-out.ts). A scanned door code counts before anyone has registered.
+ */
+export async function accountTag(): Promise<string | null> {
+  const session = await currentSessionRow();
+  const account = session?.unit ? `${session.unit.id} ${session.unit.qrTokenCreatedAt.toISOString()}` : session?.admin?.id;
+  return account ? createHash("sha256").update(`tenantnet account tag v1\n${account}`).digest("base64url") : null;
 }
 
 export async function requireUnit() {

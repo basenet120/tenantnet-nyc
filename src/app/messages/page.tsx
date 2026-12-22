@@ -42,7 +42,8 @@ export default async function MessagesPage() {
         </div>
       </header>
 
-      <div className="container-narrow py-8">
+      {/* The attribute: src/lib/leave-on-sign-out.ts leaves the leaving to Messages. */}
+      <div className="container-narrow py-8" data-leaves-by-itself="">
         <Messages tag={tag} household={session.type === "unit"} username={username ?? ""} />
       </div>
     </div>
