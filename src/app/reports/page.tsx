@@ -8,6 +8,9 @@ import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { senderText } from "@/lib/report-wording";
 import { canSeeReports, listReports, listReportThreads, REPORT_LIST_LIMIT, type ReportSummary, type ReportThreadName } from "@/lib/reports";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("reports_title");
 
 const STATUSES = ["sent", "opened", "replied", "resolved", "unresolved"] as const;
 
@@ -55,14 +58,14 @@ export default async function ReportsPage() {
         )}
         {t("report_field_to")}: <span className="text-offwhite">{report.recipient}</span>
       </p>
-      {isInbox && <ReportThreadControl reportId={report.id} threadId={report.thread?.id ?? null} threads={threads} />}
+      {isInbox && <ReportThreadControl reportId={report.id} subject={report.subject} threadId={report.thread?.id ?? null} threads={threads} />}
     </li>
   );
 
   return (
     <div className="min-h-dvh" dir={dir}>
       <header className="border-b-2 border-[var(--color-border)] px-5 sm:px-6 py-5">
-        <div className="container-narrow flex items-center gap-4">
+        <div className="container-narrow flex flex-wrap items-center gap-4">
           <Link
             href="/dashboard"
             className="text-[var(--color-text-secondary)] hover:text-offwhite transition-colors"
@@ -76,9 +79,9 @@ export default async function ReportsPage() {
               />
             </svg>
           </Link>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1 basis-40">
             <h1 className="font-display text-2xl uppercase tracking-tight text-offwhite">{t("reports_title")}</h1>
-            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building?.name}</p>
+            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5"><bdi>{building?.name}</bdi></p>
           </div>
           <Link href="/send-report" className="btn btn-outline btn-sm no-underline">
             {t("reports_send")}
@@ -86,7 +89,7 @@ export default async function ReportsPage() {
         </div>
       </header>
 
-      <main className="container-narrow py-8">
+      <div className="container-narrow py-8">
         <p className="text-sm text-[var(--color-text-secondary)] mb-1">{isInbox ? t("reports_intro_inbox") : t("reports_intro_unit")}</p>
         <p className="text-xs text-[var(--color-text-secondary)] mb-8">{t("audit_times")}</p>
 
@@ -132,7 +135,7 @@ export default async function ReportsPage() {
         )}
 
         {reports.length >= REPORT_LIST_LIMIT && <p className="mt-6 text-xs text-[var(--color-text-secondary)]">{t("reports_limit_note")}</p>}
-      </main>
+      </div>
     </div>
   );
 }

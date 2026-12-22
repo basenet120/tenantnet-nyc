@@ -146,9 +146,9 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
         </div>
       </header>
 
-      <main className="container-narrow py-8">
+      <div className="container-narrow py-8">
         {error && (
-          <div role="alert" className="mb-6 border-2 border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-3 text-sm text-[var(--color-danger)]">
+          <div role="alert" className="mb-6 border-2 border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-3 text-sm text-[var(--color-danger-text)]">
             {error}
           </div>
         )}
@@ -265,14 +265,14 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
             <p className="section-label">{t("new_post_photos")}</p>
             {keptImages.length > 0 && (
               <div className="mb-3 flex flex-wrap gap-3">
-                {keptImages.map((url) => (
+                {keptImages.map((url, index) => (
                   <div key={url} className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element -- next/image would pass tenants' photos through Vercel's image optimizer: billed usage, and another place the photos go. */}
-                    <img src={url} alt="" className="h-24 w-24 border-2 border-border object-cover" />
+                    <img src={url} alt={t("upload_photo").replace("{number}", String(index + 1))} className="h-24 w-24 border-2 border-border object-cover" />
                     <button
                       type="button"
                       onClick={() => setKeptImages((kept) => kept.filter((keptUrl) => keptUrl !== url))}
-                      aria-label={t("new_post_remove_photo")}
+                      aria-label={t("upload_remove").replace("{number}", String(index + 1))}
                       className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center bg-danger text-[0.625rem] font-bold text-offwhite hover:bg-[#a33535] transition-colors"
                     >
                       x
@@ -299,7 +299,7 @@ export function NewPostForm({ sections, units, levels, draft, initialSectionId, 
               : submitting ? t("new_post_posting") : t("new_post_create")}
           </button>
         </form>
-      </main>
+      </div>
     </div>
   );
 }

@@ -119,7 +119,7 @@ code.
 | `motions.ts` | `openMotion()`, `castVote()`, `closeMotion()`, `listMotions()`, `readMotion()` |
 | `meetings.ts`, `committees.ts`, `weights.ts`, `figures.ts` | the rest of the association and the boards: input, lists and what a page shows |
 | `governance-page.ts` | `openGovernancePage()`: what every page under `/governance` starts with |
-| `new-york-time.ts` | a time typed as New York's, and a day without a time |
+| `new-york-time.ts` | a time typed as New York's, and a day without a time; `newYorkDay()`: a date in the reader's language |
 | `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`, `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()` |
@@ -139,6 +139,7 @@ code.
 | `db.ts` | the Prisma client singleton |
 | `building-email.ts`, `nyc-records.ts` | a building's report address; links to NYC public records |
 | `use-browser-value.ts`, `use-admin-context.ts` | client hooks |
+| `page-title.ts` | `titled()`, `adminTitled()`: the title of a page, in the reader's language |
 
 ## Prisma 7
 
@@ -1179,6 +1180,56 @@ short:
   Say in the pull request which migrations it adds, whether they change data, and what to
   check first, so the entry can be added to `BLOCKERS.md`.
 
+## Accessibility
+
+Audited against WCAG 2.2 A and AA in December 2026 (phase B13), with axe-core, by keyboard and by
+eye, in Chromium on a Mac. Nobody has used the site with a screen reader yet, so nothing on
+the site or in these documents may say that it complies. The pull request of the phase has the
+result for each criterion.
+
+`tests/b13-accessibility.test.ts` checks what can be read from the source and from the drawn
+HTML: contrast, names, labels, headings, titles, languages. Add each new page to its table. What it
+cannot see is below.
+
+- **`<main>` is in the root layout**, with the skip link. A page does not draw one. It has one
+  `<h1>`, and its headings go down one level at a time.
+- **Every page has a title:** `export const generateMetadata = titled("<key>")`
+  (`src/lib/page-title.ts`). A page drawn in the browser gets it from a `layout.tsx` beside it.
+  A title names the kind of page, never a post, a report or a document: a browser keeps titles.
+- **Whatever is said and not shown is content.** An `aria-label`, a live message or a `sr-only`
+  text goes to everyone who gets the page: it follows the same rules as the visible text, and
+  tells the management side nothing that the page keeps from it.
+- **Buttons that repeat in a list say what they act on**, the visible words first:
+  ``aria-label={`${t("resources_edit")}: ${resource.name}`}``. A button that is on or off has
+  `aria-pressed`, or is a `ToggleSwitch` (`src/components/toggle-switch.tsx`).
+- **Focus.** `FocusKeeper` (root layout) gives the focus back when the control that had it is
+  disabled for a moment or taken away. A step or a form that is replaced by its result moves it
+  itself, to the new heading (`tabIndex={-1}`). Do not disable a submit button because a field is
+  empty: use `required`. Do not disable a select or a menu button while it saves either: its list
+  gives the focus back to it as it closes, and finds nothing to give it to.
+- **Errors** of a form are shown in the form with `role="alert"`, not in a toast, and a field's
+  own is tied to it with `aria-describedby` and `aria-invalid`. A toast is for what went well.
+- **Account forms** have their `autoComplete` values and never refuse a paste: a password
+  manager has to be able to fill them.
+- **Colours.** For small text take the `-text` tokens on the dark grounds, `-ink` on an off-white
+  card, `-fill` under off-white text, and `--color-control` for the edge of a field. The plain
+  `terracotta`, `sage` and `danger` are for borders and large headings. No text gets an
+  `opacity`. A pair that is new goes into the table of the test.
+- **`globals.css` outranks Tailwind** for `a`, `label`, the headings and `:focus-visible`: those
+  rules are in no layer. A size or colour that must differ is an inline `style` or a class with
+  `!`, and a link inside a sentence has the class `underline`.
+- **Languages.** Text a person wrote carries `lang` (the row's `language`) and `dir="auto"`;
+  `TranslatedText` does it. A building's name or address goes in a `<bdi>`, or the house number
+  lands at its end in Arabic and Yiddish. Text that stays English (city records, boroughs) has
+  `lang="en"`. Dates are `newYorkDay()` and `newYorkTime()` with the reader's language.
+- **Size.** At 320 pixels wide, and in Russian, nothing may scroll sideways but the admin
+  navigation: rows are `flex-wrap`. Anything pressed is at least 24 by 24 pixels.
+- **Motion** stops for `prefers-reduced-motion` (`globals.css`). What moves for longer than five
+  seconds needs a button as well: the landing page has `HeroMotionArea` and `useHeroMotion()`.
+- **To look at a page:** the axe-core of `node_modules` can be injected into any page of a
+  local server; its `target-size` rule has to be switched on. It does not measure text over a
+  gradient or over the skyline: compute those.
+
 ## Conventions
 
 - **Branches.** Work happens on `phase-…` branches cut from `integration`, each with a
@@ -1224,9 +1275,10 @@ short:
   (`src/lib/use-admin-context.ts`) until the page has read what the admin layout wrote. A
   link added later is not put in that: it shows once the reader is known to hold its
   permission. A page the server draws passes `access={accessOf(session)}` instead.
-- **Dialogs.** The site's top and bottom bars lie over a dialog. One with more than a few
-  lines needs a height that ends between them and scrolls, as the rotate dialog on
-  `/admin/units` has.
+- **Dialogs** lie over the site's top and bottom bars. One with more than a few lines needs a
+  height that ends inside the screen and scrolls, and `initialFocus` on its title, as the
+  rotate dialog on `/admin/units` has: left alone it opens at its first link or button, scrolled
+  past what it says.
 - **Things only the maintainer can do** (secrets, accounts, production data, Vercel
   settings, product decisions) go in the pull request under "Blockers for the maintainer".
   `BLOCKERS.md` is kept by the lead session; other sessions do not edit it.
@@ -1249,6 +1301,7 @@ Each change updates the documents it makes false, in the same pull request:
 | add a rate limit, an input limit or a notification | the matching table here |
 | record a new kind of admin action, or change who reads the audit log | the table and the rules under "Audit log" here |
 | add a file to `src/lib/`, or a convention later sessions must follow | "Where things are" or "Conventions" here |
+| add a page | its title, and a row in the table of `tests/b13-accessibility.test.ts` |
 | change how tests are written or run | `tests/README.md` |
 | ship a feature from `ROADMAP.md` | mark it shipped in `ROADMAP.md`, and add what a later session needs to know here |
 | upgrade a dependency named under "Stack" | the version here |

@@ -6,6 +6,10 @@ import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
+import { newYorkDay } from "@/lib/new-york-time";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("system_buildings");
 
 export default async function BuildingsListPage() {
   const session = await getSession();
@@ -26,7 +30,7 @@ export default async function BuildingsListPage() {
     prisma.buildingSignup.count({ where: { status: "pending" } }),
   ]);
 
-  const { t } = await getAdminStrings();
+  const { t, lang } = await getAdminStrings();
 
   return (
     <div className="container-wide py-8">
@@ -51,21 +55,21 @@ export default async function BuildingsListPage() {
                 href={`/admin/system/buildings/${b.id}`}
                 className="block card-dark no-underline hover:border-l-4 hover:border-l-terracotta transition-all"
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-offwhite">{b.name}</p>
                     <p className="text-xs text-[var(--color-text-secondary)] mt-1">
                       {b.address} &middot; {b.borough.replace("_", " ")} &middot; {b.zip}
                     </p>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="flex gap-4 text-xs text-[var(--color-text-secondary)]">
-                      <span>{b._count.units} units</span>
-                      <span>{b._count.posts} posts</span>
-                      <span>{b._count.memberships} admins</span>
+                  <div className="text-end">
+                    <div className="flex flex-wrap justify-end gap-x-4 text-xs text-[var(--color-text-secondary)]">
+                      <span>{t("admin_count_units").replace("{count}", String(b._count.units))}</span>
+                      <span>{t("admin_count_posts").replace("{count}", String(b._count.posts))}</span>
+                      <span>{t("admin_count_admins").replace("{count}", String(b._count.memberships))}</span>
                     </div>
                     <p className="text-xs text-[var(--color-text-secondary)] mt-1">
-                      {b.createdAt.toLocaleDateString()}
+                      {newYorkDay(b.createdAt, lang)}
                     </p>
                   </div>
                 </div>

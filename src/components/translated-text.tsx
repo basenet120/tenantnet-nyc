@@ -17,12 +17,15 @@ function textVersion(text: string): string {
  * Props:
  *  - text: the English (or original) text to display
  *  - lang: the viewer's preferred language
+ *  - textLang: the language `text` is in, so that a screen reader reads it as that language
+ *    until the translation is there
  *  - sourceType/sourceId: for cache keying
  *  - as: wrapper element (default "span")
  */
 export function TranslatedText({
   text,
   lang,
+  textLang,
   sourceType,
   sourceId,
   as: Tag = "span",
@@ -30,6 +33,7 @@ export function TranslatedText({
 }: {
   text: string;
   lang: string;
+  textLang: string;
   sourceType: string;
   sourceId: string;
   as?: "span" | "p" | "div" | "h2" | "h3";
@@ -73,7 +77,11 @@ export function TranslatedText({
     };
   }, [needsTranslation, cacheKey, text, lang, sourceType, sourceId]);
 
-  const translated = needsTranslation ? cached || (fetched?.cacheKey === cacheKey ? fetched.text : text) : text;
+  const translated = needsTranslation ? cached || (fetched?.cacheKey === cacheKey ? fetched.text : null) : null;
 
-  return <Tag className={className}>{translated}</Tag>;
+  return (
+    <Tag className={className} lang={translated ? lang : textLang} dir="auto">
+      {translated || text}
+    </Tag>
+  );
 }

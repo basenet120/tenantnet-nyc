@@ -28,6 +28,7 @@ export function AppFooter({ access }: { access: Access }) {
 
   return (
     <nav
+      aria-label={t("a11y_nav_footer")}
       className="fixed bottom-0 inset-x-0 z-40 border-t border-[var(--color-border)] backdrop-blur-md"
       style={{
         background: "linear-gradient(180deg, rgba(26,26,26,0.85) 0%, rgba(26,26,26,0.95) 100%)",
@@ -41,7 +42,8 @@ export function AppFooter({ access }: { access: Access }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`relative flex flex-col items-center gap-0.5 py-2.5 px-4 no-underline transition-all ${
+              aria-current={isActive ? "page" : undefined}
+              className={`relative flex min-w-0 flex-col items-center gap-0.5 py-2.5 px-2 sm:px-4 text-center no-underline transition-all ${
                 isActive
                   ? "text-terracotta"
                   : "text-[var(--color-text-secondary)] hover:text-offwhite"
@@ -53,8 +55,8 @@ export function AppFooter({ access }: { access: Access }) {
                   aria-hidden="true"
                 />
               )}
-              {item.icon}
-              <span className="text-[0.5625rem] font-display uppercase tracking-wider">
+              <span aria-hidden="true">{item.icon}</span>
+              <span className="max-w-full text-[0.5625rem] font-display uppercase tracking-wider wrap-anywhere">
                 {item.label}
               </span>
             </Link>

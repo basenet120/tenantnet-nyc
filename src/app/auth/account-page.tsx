@@ -1,6 +1,15 @@
 import { LanguagePicker } from "@/components/language-picker";
 
-/** The frame of the sign-in page, for the pages that go with it: forgot and reset password. */
+const PLAIN = {
+  color: "var(--color-text-secondary)",
+  fontFamily: "var(--font-body)",
+  fontSize: "0.875rem",
+  letterSpacing: "normal",
+  lineHeight: 1.6,
+  textTransform: "none",
+} as const;
+
+/** The frame of the sign-in page and of the pages that go with it: forgot and reset password. */
 export function AccountPage({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex items-center justify-center px-5 sm:px-6 py-12">
@@ -9,18 +18,20 @@ export function AccountPage({ title, children }: { title: string; children: Reac
       </div>
       <div className="w-full max-w-md">
         <div className="text-center mb-10">
-          <h1
-            className="font-display text-4xl sm:text-5xl uppercase tracking-tight leading-[0.95]"
+          <p
+            className="font-display text-[2.5rem] uppercase tracking-[-0.02em] leading-none"
             style={{ color: "var(--color-offwhite)" }}
           >
             Tenant
             <br />
-            Net<span style={{ color: "var(--color-terracotta)" }}>.NYC</span>
-          </h1>
-          <div className="mt-4 h-[2px] w-16 mx-auto" style={{ backgroundColor: "var(--color-terracotta)" }} />
-          <p className="mt-4 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {title}
+            Net<span style={{ color: "var(--color-terracotta-text)" }}>.NYC</span>
           </p>
+          <div className="mt-4 h-[2px] w-16 mx-auto" style={{ backgroundColor: "var(--color-terracotta)" }} />
+          {/* The page's heading, small under the name of the site: a stylesheet rule for h1
+              would make it large, so it says its own size. */}
+          <h1 className="mt-4" style={PLAIN}>
+            {title}
+          </h1>
         </div>
         {children}
       </div>
@@ -36,7 +47,7 @@ export function AccountPageError({ children }: { children: React.ReactNode }) {
       style={{
         border: "2px solid var(--color-danger)",
         backgroundColor: "rgba(196, 64, 64, 0.1)",
-        color: "var(--color-danger)",
+        color: "var(--color-danger-text)",
       }}
     >
       {children}

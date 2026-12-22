@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n-provider";
+import { ToggleSwitch } from "@/components/toggle-switch";
 import { ACCOUNT_LIMITS, PASSWORD_MAX_LENGTH } from "@/lib/account-input";
 import { isSystemAdminRole } from "@/lib/permissions";
+import { roleText } from "@/lib/role-wording";
 import { clearTranslationCacheInEveryTab } from "@/lib/translation-cache";
+import { AccountPageError } from "../auth/account-page";
 
 type Settings = {
   type?: "unit" | "admin";
@@ -39,12 +42,14 @@ export default function SettingsPage() {
   const [phone, setPhone] = useState("");
   // A password reset link goes to the email address, so changing it takes the current password.
   const [emailPassword, setEmailPassword] = useState("");
+  const [profileError, setProfileError] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password form
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
 
   // Notification toggles
@@ -85,6 +90,7 @@ export default function SettingsPage() {
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
+    setProfileError("");
     setSavingProfile(true);
     try {
       const res = await fetch("/api/settings", {
@@ -101,14 +107,14 @@ export default function SettingsPage() {
       });
       if (!res.ok) {
         const data = await res.json();
-        toast.error(data.error || t("settings_error"));
+        setProfileError(data.error || t("settings_error"));
         return;
       }
       toast.success(t("settings_profile_updated"));
       setSettings((current) => current && { ...current, email: typedEmail });
       setEmailPassword("");
     } catch {
-      toast.error(t("settings_error"));
+      setProfileError(t("settings_error"));
     } finally {
       setSavingProfile(false);
     }
@@ -116,12 +122,13 @@ export default function SettingsPage() {
 
   async function savePassword(e: FormEvent) {
     e.preventDefault();
+    setPasswordError("");
     if (newPassword !== confirmPassword) {
-      toast.error(t("settings_passwords_mismatch"));
+      setPasswordError(t("settings_passwords_mismatch"));
       return;
     }
     if (newPassword.length < 8) {
-      toast.error(t("settings_password_length"));
+      setPasswordError(t("settings_password_length"));
       return;
     }
     setSavingPassword(true);
@@ -133,7 +140,7 @@ export default function SettingsPage() {
       });
       if (!res.ok) {
         const data = await res.json();
-        toast.error(data.error || t("settings_error"));
+        setPasswordError(data.error || t("settings_error"));
         return;
       }
       toast.success(t("settings_password_changed"));
@@ -141,7 +148,7 @@ export default function SettingsPage() {
       setNewPassword("");
       setConfirmPassword("");
     } catch {
-      toast.error(t("settings_error"));
+      setPasswordError(t("settings_error"));
     } finally {
       setSavingPassword(false);
     }
@@ -176,7 +183,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{t("loading")}</p>
+        <p role="status" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{t("loading")}</p>
       </div>
     );
   }
@@ -193,9 +200,9 @@ export default function SettingsPage() {
             href={settings?.type === "admin" ? (isSystemAdminRole(settings.role) ? "/admin/system" : "/admin") : "/dashboard"}
             className="hover:opacity-70 transition-opacity"
             style={{ color: "var(--color-text-secondary)" }}
-            aria-label="Back to dashboard"
+            aria-label={t("nav_back_dashboard")}
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 rtl:-scale-x-100" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
             </svg>
           </Link>
@@ -204,19 +211,19 @@ export default function SettingsPage() {
               {t("settings_title")}
             </h1>
             <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-              {settings?.type === "admin" ? (settings.role?.replace("_", " ") ?? "Admin") : `${t("common_unit")} ${settings?.label}`}
+              {settings?.type === "admin" ? roleText(settings.role ?? "", t) : `${t("common_unit")} ${settings?.label}`}
             </p>
           </div>
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto px-5 sm:px-6 py-8 space-y-10">
+      <div className="max-w-2xl mx-auto px-5 sm:px-6 py-8 space-y-10">
 
         {settings?.type === "admin" && (
           <section>
             <h2
               className="font-display text-sm uppercase tracking-widest pb-2 mb-6 border-b-2"
-              style={{ color: "var(--color-terracotta)", borderColor: "var(--color-border)" }}
+              style={{ color: "var(--color-terracotta-text)", borderColor: "var(--color-border)" }}
             >
               {t("settings_profile")}
             </h2>
@@ -235,8 +242,8 @@ export default function SettingsPage() {
               )}
               {settings.role && (
                 <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
-                  <dt style={{ color: "var(--color-text-secondary)" }}>Role</dt>
-                  <dd className="text-offwhite capitalize">{settings.role.replace("_", " ")}</dd>
+                  <dt style={{ color: "var(--color-text-secondary)" }}>{t("settings_role")}</dt>
+                  <dd className="text-offwhite">{roleText(settings.role, t)}</dd>
                 </div>
               )}
             </dl>
@@ -248,39 +255,41 @@ export default function SettingsPage() {
         <section>
           <h2
             className="font-display text-sm uppercase tracking-widest pb-2 mb-6 border-b-2"
-            style={{ color: "var(--color-terracotta)", borderColor: "var(--color-border)" }}
+            style={{ color: "var(--color-terracotta-text)", borderColor: "var(--color-border)" }}
           >
             {t("settings_profile")}
           </h2>
           <form onSubmit={saveProfile} className="space-y-4">
+            {profileError && <AccountPageError>{profileError}</AccountPageError>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
-                  {t("settings_first_name")} <span style={{ color: "var(--color-terracotta)" }}>*</span>
+                <label htmlFor="settings-firstName" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                  {t("settings_first_name")} <span aria-hidden="true" style={{ color: "var(--color-terracotta-text)" }}>*</span>
                 </label>
-                <input type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} required maxLength={ACCOUNT_LIMITS.name} />
+                <input id="settings-firstName" type="text" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required maxLength={ACCOUNT_LIMITS.name} />
               </div>
               <div>
-                <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                <label htmlFor="settings-lastName" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_last_name")}
                 </label>
-                <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={ACCOUNT_LIMITS.name} />
+                <input id="settings-lastName" type="text" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={ACCOUNT_LIMITS.name} />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
-                {t("settings_email")} <span style={{ color: "var(--color-terracotta)" }}>*</span>
+              <label htmlFor="settings-email" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                {t("settings_email")} <span aria-hidden="true" style={{ color: "var(--color-terracotta-text)" }}>*</span>
               </label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={ACCOUNT_LIMITS.email} />
+              <input id="settings-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={ACCOUNT_LIMITS.email} />
             </div>
 
             {emailChanged && (
               <div>
-                <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
-                  {t("settings_current_password")} <span style={{ color: "var(--color-terracotta)" }}>*</span>
+                <label htmlFor="settings-email-password" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                  {t("settings_current_password")} <span aria-hidden="true" style={{ color: "var(--color-terracotta-text)" }}>*</span>
                 </label>
                 <input
+                  id="settings-email-password"
                   type="password"
                   autoComplete="current-password"
                   value={emailPassword}
@@ -295,11 +304,12 @@ export default function SettingsPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
-                  {t("settings_username")} <span style={{ color: "var(--color-terracotta)" }}>*</span>
+                <label htmlFor="settings-username" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                  {t("settings_username")} <span aria-hidden="true" style={{ color: "var(--color-terracotta-text)" }}>*</span>
                 </label>
                 <input
-                  type="text"
+                  id="settings-username"
+                  type="text" autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
                   required
@@ -308,10 +318,10 @@ export default function SettingsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                <label htmlFor="settings-phone" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_phone")}
                 </label>
-                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 555-5555" maxLength={ACCOUNT_LIMITS.phone} />
+                <input id="settings-phone" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 555-5555" maxLength={ACCOUNT_LIMITS.phone} />
               </div>
             </div>
 
@@ -326,29 +336,30 @@ export default function SettingsPage() {
         <section>
           <h2
             className="font-display text-sm uppercase tracking-widest pb-2 mb-6 border-b-2"
-            style={{ color: "var(--color-terracotta)", borderColor: "var(--color-border)" }}
+            style={{ color: "var(--color-terracotta-text)", borderColor: "var(--color-border)" }}
           >
             {t("settings_change_password")}
           </h2>
           <form onSubmit={savePassword} className="space-y-4">
+            {passwordError && <AccountPageError>{passwordError}</AccountPageError>}
             <div>
-              <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+              <label htmlFor="settings-current-password" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                 {t("settings_current_password")}
               </label>
-              <input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+              <input id="settings-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                <label htmlFor="settings-new-password" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_new_password")}
                 </label>
-                <input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} maxLength={PASSWORD_MAX_LENGTH} />
+                <input id="settings-new-password" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} maxLength={PASSWORD_MAX_LENGTH} />
               </div>
               <div>
-                <label className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                <label htmlFor="settings-confirm-password" className="block text-xs uppercase tracking-wider mb-1 font-bold" style={{ color: "var(--color-text-secondary)" }}>
                   {t("settings_confirm_password")}
                 </label>
-                <input type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required maxLength={PASSWORD_MAX_LENGTH} />
+                <input id="settings-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required maxLength={PASSWORD_MAX_LENGTH} />
               </div>
             </div>
             <button type="submit" disabled={savingPassword} className="btn btn-outline">
@@ -362,30 +373,30 @@ export default function SettingsPage() {
         <section>
           <h2
             className="font-display text-sm uppercase tracking-widest pb-2 mb-6 border-b-2"
-            style={{ color: "var(--color-terracotta)", borderColor: "var(--color-border)" }}
+            style={{ color: "var(--color-terracotta-text)", borderColor: "var(--color-border)" }}
           >
             {t("settings_notifications")}
           </h2>
           <div className="space-y-4">
-            <NotificationToggle
+            <ToggleSwitch
               label={t("settings_notify_posts")}
               description={t("settings_notify_posts_desc")}
               checked={notifyNewPosts}
               onChange={setNotifyNewPosts}
             />
-            <NotificationToggle
+            <ToggleSwitch
               label={t("settings_notify_comments")}
               description={t("settings_notify_comments_desc")}
               checked={notifyComments}
               onChange={setNotifyComments}
             />
-            <NotificationToggle
+            <ToggleSwitch
               label={t("settings_notify_status")}
               description={t("settings_notify_status_desc")}
               checked={notifyStatusChange}
               onChange={setNotifyStatusChange}
             />
-            <NotificationToggle
+            <ToggleSwitch
               label={t("settings_notify_bulletins")}
               description={t("settings_notify_bulletins_desc")}
               checked={notifyBulletins}
@@ -407,7 +418,7 @@ export default function SettingsPage() {
         <section>
           <h2
             className="font-display text-sm uppercase tracking-widest pb-2 mb-6 border-b-2"
-            style={{ color: "var(--color-danger)", borderColor: "var(--color-border)" }}
+            style={{ color: "var(--color-danger-text)", borderColor: "var(--color-border)" }}
           >
             {t("settings_account")}
           </h2>
@@ -449,53 +460,7 @@ export default function SettingsPage() {
             </button>
           </div>
         </section>
-      </main>
-    </div>
-  );
-}
-
-function NotificationToggle({
-  label,
-  description,
-  checked,
-  onChange,
-}: {
-  label: string;
-  description: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <div
-      className="flex items-center justify-between p-4 border-2"
-      style={{
-        borderColor: "var(--color-border)",
-        backgroundColor: "var(--color-charcoal-light)",
-      }}
-    >
-      <div>
-        <p className="text-sm font-bold" style={{ color: "var(--color-offwhite)" }}>{label}</p>
-        <p className="text-xs mt-0.5" style={{ color: "var(--color-text-secondary)" }}>{description}</p>
       </div>
-      <button
-        type="button"
-        onClick={() => onChange(!checked)}
-        className="relative w-12 h-6 transition-colors shrink-0 ms-4"
-        style={{
-          backgroundColor: checked ? "var(--color-terracotta)" : "var(--color-charcoal-lighter)",
-          border: "2px solid",
-          borderColor: checked ? "var(--color-terracotta)" : "var(--color-border)",
-        }}
-        aria-label={`${label}: ${checked ? "on" : "off"}`}
-      >
-        <span
-          className="block w-4 h-4 transition-transform"
-          style={{
-            backgroundColor: "var(--color-offwhite)",
-            transform: checked ? "translateX(22px)" : "translateX(2px)",
-          }}
-        />
-      </button>
     </div>
   );
 }

@@ -45,21 +45,20 @@ function RotateQrDialog({
   if (!unit) return null;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      {/* What a rotation does is a long list, and the site's top and bottom bars lie over a
-          dialog: on a phone it has to end between them and scroll, or its buttons cannot be
-          reached. It opens on its title, at the top: left to itself it would open on the
+      {/* What a rotation does is a long list: on a phone the dialog has to end inside the
+          screen and scroll, or its buttons cannot be reached. It opens on its title, at the top: left to itself it would open on the
           buttons, below the name of the unit and everything the list says. */}
       <AlertDialogContent
         initialFocus={title}
         className="border-2 border-[var(--color-danger)] bg-[var(--color-charcoal)] rounded-lg max-h-[calc(100dvh-9rem)] overflow-y-auto"
       >
         <AlertDialogHeader>
-          <AlertDialogTitle ref={title} tabIndex={-1} className="font-display text-xl uppercase text-[var(--color-danger)] outline-none">
+          <AlertDialogTitle ref={title} tabIndex={-1} className="font-display text-xl uppercase text-[var(--color-danger-text)] outline-none">
             {t("units_rotate_title")}
           </AlertDialogTitle>
           <div className="h-[2px] w-10 bg-[var(--color-danger)] mt-1" />
           <AlertDialogDescription className="mt-4 text-sm text-[var(--color-offwhite)]">
-            You are about to reset the QR code for <strong className="text-[var(--color-offwhite)]">Unit {unit.label}</strong>.
+            {t("units_rotate_about").replace("{unit}", unit.label)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="border-2 border-[var(--color-border)] bg-[var(--color-charcoal-light)] p-3">
@@ -156,7 +155,7 @@ export default function AdminUnitsPage() {
       method: "POST",
     });
     if (!res.ok) {
-      toast.error("Failed to rotate QR code");
+      toast.error(t("units_rotate_failed"));
       return;
     }
     const { qrToken } = await res.json();
@@ -164,7 +163,7 @@ export default function AdminUnitsPage() {
       prev.map((u) => (u.id === unit.id ? { ...u, qrToken } : u)),
     );
     setConfirmUnit(null);
-    toast.success(`QR code rotated for ${unit.label}`);
+    toast.success(t("units_rotated").replace("{unit}", unit.label));
     if (qrImages[unit.id]) {
       const url = `${window.location.origin}/auth/${qrToken}`;
       const dataUrl = await QRCode.toDataURL(url, { width: 256, margin: 2 });
@@ -183,18 +182,19 @@ export default function AdminUnitsPage() {
       <AdminNav current="/admin/units" access={access} buildingName={buildingName} />
 
       {/* Density selector */}
-      <div className="mt-6 flex items-center gap-2">
+      <div className="mt-6 flex flex-wrap items-center gap-2">
         <span className="text-[0.625rem] font-display uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
           {t("units_density")}
         </span>
-        <div className="flex border-2 border-[var(--color-border)]">
+        <div role="group" aria-label={t("units_density")} className="flex flex-wrap border-2 border-[var(--color-border)]">
           {(["compact", "comfortable", "expanded"] as Density[]).map((d, i) => (
             <button
               key={d}
+              aria-pressed={density === d}
               onClick={() => changeDensity(d)}
               className={`px-3 py-1.5 text-[0.625rem] font-display uppercase tracking-wider transition-colors ${
                 density === d
-                  ? "bg-terracotta text-offwhite"
+                  ? "bg-terracotta-fill text-offwhite"
                   : "text-[var(--color-text-secondary)] hover:text-offwhite"
               } ${i > 0 ? "border-l-2 border-[var(--color-border)]" : ""}`}
             >
@@ -205,7 +205,7 @@ export default function AdminUnitsPage() {
       </div>
 
       {loading ? (
-        <p className="mt-8 text-sm text-[var(--color-text-secondary)]">{t("units_loading")}</p>
+        <p role="status" className="mt-8 text-sm text-[var(--color-text-secondary)]">{t("units_loading")}</p>
       ) : (
         <div className="mt-6 space-y-8">
           {floors.map((floor) => {
@@ -214,11 +214,11 @@ export default function AdminUnitsPage() {
             return (
               <div key={floor}>
                 <div className="flex items-center gap-3 mb-3">
-                  <span className="font-display text-lg text-terracotta">
+                  <span aria-hidden="true" className="font-display text-lg text-terracotta">
                     {String(floor).padStart(2, "0")}
                   </span>
                   <h2 className="section-label mb-0 border-b-0 flex-1 border-b-2 border-[var(--color-border)] pb-1">
-                    Floor {floor}
+                    {t("units_floor").replace("{floor}", String(floor))}
                   </h2>
                 </div>
 
@@ -231,7 +231,10 @@ export default function AdminUnitsPage() {
                         </p>
                         {density !== "compact" && (
                           <span className="badge badge-muted whitespace-nowrap">
-                            {unit._count.posts}P / {unit._count.comments}C
+                            <span aria-hidden="true">{unit._count.posts}P / {unit._count.comments}C</span>
+                            <span className="sr-only">
+                              {t("units_activity").replace("{posts}", String(unit._count.posts)).replace("{comments}", String(unit._count.comments))}
+                            </span>
                           </span>
                         )}
                       </div>
@@ -239,6 +242,7 @@ export default function AdminUnitsPage() {
                       <div className={`mt-${density === "compact" ? "2" : "3"} flex ${density === "compact" ? "flex-col" : "flex-wrap"} gap-2`}>
                         <button
                           onClick={() => showQr(unit)}
+                          aria-label={`${qrImages[unit.id] ? t("units_hide_qr") : t("units_show_qr")}: ${unit.label}`}
                           className={`btn btn-outline ${density === "compact" ? "btn-xs text-[0.625rem] px-2 py-1" : "btn-sm"}`}
                         >
                           {qrImages[unit.id] ? t("units_hide_qr") : t("units_show_qr")}
@@ -246,6 +250,7 @@ export default function AdminUnitsPage() {
                         {density !== "compact" && (
                           <button
                             onClick={() => setConfirmUnit(unit)}
+                            aria-label={`${t("units_rotate_qr")}: ${unit.label}`}
                             className="btn btn-danger btn-sm"
                           >
                             {t("units_rotate_qr")}
@@ -256,7 +261,8 @@ export default function AdminUnitsPage() {
                       {density === "compact" && (
                         <button
                           onClick={() => setConfirmUnit(unit)}
-                          className="mt-1 w-full text-[0.5625rem] font-display uppercase tracking-wider text-[var(--color-danger)] hover:text-offwhite transition-colors"
+                          aria-label={`${t("units_rotate_qr")}: ${unit.label}`}
+                          className="mt-1 min-h-6 w-full text-[0.5625rem] font-display uppercase tracking-wider text-[var(--color-danger-text)] hover:text-offwhite transition-colors"
                         >
                           {t("units_rotate_qr")}
                         </button>
@@ -268,7 +274,7 @@ export default function AdminUnitsPage() {
                             {/* eslint-disable-next-line @next/next/no-img-element -- A data: URL drawn in this browser, which next/image does not optimize. */}
                             <img
                               src={qrImages[unit.id]}
-                              alt={`QR code for ${unit.label}`}
+                              alt={t("units_qr_alt").replace("{unit}", unit.label)}
                               width={DENSITY_CLASSES[density].qr}
                               height={DENSITY_CLASSES[density].qr}
                               style={{ width: "100%", height: "auto", maxWidth: DENSITY_CLASSES[density].qr }}
@@ -277,7 +283,8 @@ export default function AdminUnitsPage() {
                           <a
                             href={qrImages[unit.id]}
                             download={`qr-${unit.label}.png`}
-                            className="mt-2 block text-[0.625rem] text-terracotta-light hover:text-terracotta"
+                            aria-label={`${t("units_download_qr")}: ${unit.label}`}
+                            className="mt-2 block min-h-6 text-[0.625rem] text-terracotta-light hover:text-terracotta-text"
                           >
                             {t("units_download_qr")}
                           </a>

@@ -30,6 +30,21 @@
   --color-sage-dark: #65745a;
   --color-sage-light: #95a888;
 
+  /* The same hues at the nearest lightness that passes WCAG 2.2 AA (4.5:1 for text, 3:1
+     for the edge of a control). "-text" is for small text on the two charcoals, "-fill" goes
+     under off-white text, "-ink" is for small text on an off-white card. The colours above
+     are for borders, bars and large headings. tests/b13-accessibility.test.ts computes the
+     ratios from this file. */
+  --color-terracotta-text: #cc7257;
+  --color-terracotta-fill: #b05236;
+  --color-terracotta-deep: #8c422b;
+  --color-sage-text: #7d9071;
+  --color-sage-fill: #64725a;
+  --color-sage-deep: #525e4a;
+  --color-danger-text: #d26c6c;
+  --color-amber-ink: #866a21;
+  --color-control: #6d6d6d;
+
   /* Semantic Colors */
   --color-bg: var(--color-charcoal);
   --color-surface: var(--color-offwhite);
@@ -37,12 +52,12 @@
   --color-text-primary: var(--color-offwhite);
   --color-text-secondary: #a8a29e;
   --color-text-on-surface: var(--color-charcoal);
-  --color-muted: #78716c;
+  --color-muted: #908984;
   --color-primary: var(--color-terracotta);
   --color-primary-hover: var(--color-terracotta-dark);
   --color-warning: var(--color-amber);
   --color-success: var(--color-sage);
-  --color-danger: #c44040;
+  --color-danger: #c43e3e;
   --color-border: #2e2e2e;
   --color-border-light: #444;
 
@@ -124,7 +139,14 @@
   --color-sage: #7a8c6e;
   --color-sage-dark: #65745a;
   --color-sage-light: #95a888;
-  --color-danger: #c44040;
+  --color-terracotta-text: #cc7257;
+  --color-terracotta-fill: #b05236;
+  --color-sage-text: #7d9071;
+  --color-sage-fill: #64725a;
+  --color-danger-text: #d26c6c;
+  --color-amber-ink: #866a21;
+  --color-control: #6d6d6d;
+  --color-danger: #c43e3e;
   --color-border: #2e2e2e;
   --color-border-light: #444;
   --color-surface: #f5f0eb;
@@ -211,6 +233,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* What takes the keyboard's focus is scrolled clear of the bar fixed at the bottom. */
+  scroll-padding-bottom: 5.5rem;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -238,16 +262,17 @@ body::before {
   background-size: 256px 256px;
 }
 
-/* Stack content above the noise overlay, but don't clobber fixed/absolute
-   positioning (e.g., the app footer nav, toasts). */
-body > div {
+/* Stack content above the noise overlay. Only the page itself: a dialog or a menu is drawn
+   in a <div> of its own at the end of the body, and a z-index here would put it under the
+   bars at the top and the bottom. */
+body > main {
   position: relative;
   z-index: 1;
 }
 
 /* Selection */
 ::selection {
-  background: var(--color-terracotta);
+  background: var(--color-terracotta-fill);
   color: var(--color-offwhite);
 }
 
@@ -260,6 +285,8 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 400;
   text-transform: uppercase;
   color: var(--color-offwhite);
+  /* A long word breaks rather than make a phone's page wider than its screen. */
+  overflow-wrap: anywhere;
 }
 
 /* Headings inside light-surface cards use dark text for contrast */
@@ -272,14 +299,26 @@ h2 { font-size: 2rem; line-height: 1.05; letter-spacing: -0.015em; }
 h3 { font-size: 1.5rem; line-height: 1.1; letter-spacing: -0.01em; }
 h4 { font-size: 1.25rem; line-height: 1.15; letter-spacing: 0; }
 
+/* On a phone a page's name is smaller, so that "Maintenance" fits its line whole. */
+@media (max-width: 30rem) {
+  h1 { font-size: 1.75rem; }
+}
+@media (max-width: 22rem) {
+  h1 { font-size: 1.5rem; }
+}
+
 a {
   color: var(--color-terracotta-light);
   text-decoration: none;
   transition: color var(--duration-fast) var(--ease-out);
 }
 
+/* The rule above is in no layer, so the utility cannot undo it. A link inside a sentence is
+   underlined: its colour alone does not tell it from the words around it. */
+a.underline { text-decoration: underline; }
+
 a:hover {
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-text);
   text-decoration: underline;
 }
 
@@ -374,15 +413,24 @@ a:hover {
   pointer-events: none;
 }
 
+/* A link that is a button keeps the button's colour under the pointer: a:hover would win. */
+a.btn:hover {
+  color: var(--color-offwhite);
+}
+
+a.btn-warning:hover {
+  color: var(--color-charcoal);
+}
+
 .btn-primary {
-  background: linear-gradient(180deg, var(--color-terracotta-light) 0%, var(--color-terracotta) 100%);
+  background: linear-gradient(180deg, var(--color-terracotta-fill) 0%, var(--color-terracotta-dark) 100%);
   color: var(--color-offwhite);
   border-color: var(--color-terracotta);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 1px 3px rgba(0,0,0,0.2), 0 2px 8px rgba(196,93,62,0.15);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--color-terracotta) 0%, var(--color-terracotta-dark) 100%);
+  background: linear-gradient(180deg, var(--color-terracotta-dark) 0%, var(--color-terracotta-deep) 100%);
   border-color: var(--color-terracotta-dark);
   text-decoration: none;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 4px rgba(0,0,0,0.3), 0 4px 16px rgba(196,93,62,0.35);
@@ -463,7 +511,7 @@ a:hover {
 }
 
 .badge-terracotta {
-  background: var(--color-terracotta);
+  background: var(--color-terracotta-fill);
   color: var(--color-offwhite);
   border-color: var(--color-terracotta-dark);
 }
@@ -475,7 +523,7 @@ a:hover {
 }
 
 .badge-sage {
-  background: var(--color-sage);
+  background: var(--color-sage-fill);
   color: var(--color-offwhite);
   border-color: var(--color-sage-dark);
 }
@@ -510,12 +558,11 @@ select {
   font-size: 0.9375rem;
   color: var(--color-offwhite);
   background: var(--color-charcoal-light);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-control);
   border-radius: calc(var(--radius) * 0.75);
   padding: 0.625rem 0.875rem;
   transition: border-color var(--duration-fast) var(--ease-out),
               box-shadow var(--duration-fast) var(--ease-out);
-  outline: none;
   box-shadow: inset 0 1px 2px rgba(0,0,0,0.25);
 }
 
@@ -585,9 +632,9 @@ label {
    Utility Classes
    ============================================ */
 
-.text-terracotta { color: var(--color-terracotta); }
+.text-terracotta { color: var(--color-terracotta-text); }
 .text-amber { color: var(--color-amber); }
-.text-sage { color: var(--color-sage); }
+.text-sage { color: var(--color-sage-text); }
 .text-muted { color: var(--color-text-secondary); }
 .text-on-surface { color: var(--color-text-on-surface); }
 
@@ -617,6 +664,38 @@ label {
   border-top: 1px solid var(--color-border);
   margin: var(--space-lg) 0;
 }
+
+/* Large headings pass at 3:1, in the colour itself. */
+:is(h1, h2) .text-terracotta { color: var(--color-terracotta); }
+
+/* On an off-white card. */
+.card .text-terracotta { color: var(--color-terracotta-dark); }
+
+/* The first stop of the Tab key on every page: out of sight until it has the focus. */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  inset-inline-start: 0.5rem;
+  z-index: 60;
+  padding: 0.625rem 1rem;
+  background: var(--color-offwhite);
+  color: var(--color-charcoal);
+  font-weight: 700;
+}
+
+.skip-link:hover { color: var(--color-charcoal); }
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* The page itself, where the skip link goes: an outline around all of it says nothing. */
+main:focus-visible { outline: none; }
 
 /* Animation utilities */
 .animate-in {
@@ -692,8 +771,10 @@ label {
    Scripts the site's fonts do not have
    ============================================ */
 
-/* Bengali letters join along the top: letter-spacing pulls them apart. */
-html:lang(bn) * {
+/* Arabic letters join, Bengali letters join along the top, and Yiddish vowels sit on their
+   letters: letter-spacing pulls them apart. The language is the element's own, so a tenant's
+   Arabic on an English page is not spaced either. */
+:root :is(:lang(ar), :lang(bn), :lang(yi)) {
   letter-spacing: normal;
 }
 
@@ -714,5 +795,23 @@ html:is(:lang(bn), :lang(ko)) :is(h1, h2, h3, h4, h5, h6, .font-display, .btn, .
      (would conflict with our 2px brutalist borders on explicit components). */
   html {
     @apply font-sans;
+  }
+}
+
+/* Asked for less motion, the site moves nothing: what an animation or a transition ends in
+   is shown at once. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }

@@ -185,12 +185,13 @@ export function RolesManager({ builtIn, roles, mayHold }: { builtIn: BuiltInItem
                       {holds(role.permissions, role.side)}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => edit(role)} disabled={busy} className="btn btn-outline btn-sm">
+                      <button type="button" onClick={() => edit(role)} disabled={busy} className="btn btn-outline btn-sm" aria-label={`${t("roles_edit")}: ${role.name}`}>
                         {t("roles_edit")}
                       </button>
                       <button
                         type="button"
                         onClick={() => remove(role)}
+                        aria-label={`${t("roles_delete")}: ${role.name}`}
                         disabled={busy || role.admins > 0}
                         title={role.admins > 0 ? t("roles_in_use") : undefined}
                         className="btn btn-danger btn-sm disabled:opacity-50"

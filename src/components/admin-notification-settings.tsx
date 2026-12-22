@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAdminI18n } from "./admin-i18n-provider";
+import { ToggleSwitch } from "./toggle-switch";
 
 type Settings = {
   autoForwardPosts: boolean;
@@ -55,7 +56,7 @@ export function AdminNotificationSettings({
     <div className="space-y-4">
       <p className="text-sm text-[var(--color-text-secondary)]">{t("notif_intro")}</p>
 
-      <Toggle
+      <ToggleSwitch
         label={t("notif_forward")}
         description={t("notif_forward_desc")}
         checked={settings.autoForwardPosts}
@@ -85,7 +86,7 @@ export function AdminNotificationSettings({
         </div>
       )}
 
-      <Toggle
+      <ToggleSwitch
         label={t("notif_digest")}
         description={t("notif_digest_desc")}
         checked={settings.notifyDigest}
@@ -94,52 +95,6 @@ export function AdminNotificationSettings({
 
       <button onClick={save} disabled={saving} className="btn btn-primary disabled:opacity-50">
         {saving ? t("notif_saving") : t("notif_save")}
-      </button>
-    </div>
-  );
-}
-
-// The switch tenants have on their own settings page, for the same kind of choice.
-function Toggle({
-  label,
-  description,
-  checked,
-  onChange,
-}: {
-  label: string;
-  description: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  return (
-    <div
-      className="flex items-center justify-between p-4 border-2"
-      style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-charcoal-light)" }}
-    >
-      <div>
-        <p className="text-sm font-bold" style={{ color: "var(--color-offwhite)" }}>{label}</p>
-        <p className="text-xs mt-0.5" style={{ color: "var(--color-text-secondary)" }}>{description}</p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => onChange(!checked)}
-        className="relative w-12 h-6 transition-colors shrink-0 ms-4"
-        style={{
-          backgroundColor: checked ? "var(--color-terracotta)" : "var(--color-charcoal-lighter)",
-          border: "2px solid",
-          borderColor: checked ? "var(--color-terracotta)" : "var(--color-border)",
-        }}
-      >
-        <span
-          className="block w-4 h-4 transition-transform"
-          style={{
-            backgroundColor: "var(--color-offwhite)",
-            transform: checked ? "translateX(22px)" : "translateX(2px)",
-          }}
-        />
       </button>
     </div>
   );

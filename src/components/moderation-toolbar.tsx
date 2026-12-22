@@ -34,6 +34,11 @@ export function ModerationToolbar({
   const [loading, setLoading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const statusText = (value: string | null) => {
+    const known = STATUS_OPTIONS.find((option) => option === value);
+    return known ? t(`audit_value_${known}`) : null;
+  };
+
   async function handlePin() {
     setLoading(true);
     try {
@@ -54,6 +59,7 @@ export function ModerationToolbar({
   }
 
   async function handleStatusChange(newStatus: string) {
+    if (loading) return;
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/posts/${postId}`, {
@@ -117,12 +123,14 @@ export function ModerationToolbar({
           <Select
             value={status ?? undefined}
             onValueChange={(v) => v && handleStatusChange(v)}
-            disabled={loading}
           >
+            {/* Not disabled while it saves: the list gives the focus back to it as it closes, and
+                a disabled control cannot take it. */}
             <SelectTrigger
+              aria-label={t("mod_status_label")}
               className="text-xs uppercase tracking-[0.08em] bg-[var(--color-charcoal)] border-2 border-[var(--color-border)] text-offwhite font-display w-auto"
             >
-              <SelectValue placeholder={t("mod_set_status")} />
+              <SelectValue placeholder={t("mod_set_status")}>{(value) => statusText(value) ?? t("mod_set_status")}</SelectValue>
             </SelectTrigger>
             <SelectContent className="bg-[var(--color-charcoal)] border-2 border-[var(--color-border)] rounded-none">
               {STATUS_OPTIONS.map((opt) => (
@@ -131,7 +139,7 @@ export function ModerationToolbar({
                   value={opt}
                   className="text-xs uppercase tracking-[0.08em] text-offwhite font-display"
                 >
-                  {opt}
+                  {statusText(opt)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -140,6 +148,7 @@ export function ModerationToolbar({
 
         {/* Delete */}
         <div className="ms-auto flex items-center gap-2">
+          <span role="status" className="sr-only">{confirmDelete ? t("a11y_confirm_again") : ""}</span>
           {confirmDelete && (
             <button
               onClick={() => setConfirmDelete(false)}

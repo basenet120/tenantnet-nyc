@@ -71,7 +71,7 @@ export default function ResetPasswordPage() {
     return (
       <AccountPage title={t("reset_title")}>
         <div role="status" className="border-2 border-[var(--color-sage)] p-6 text-center">
-          <p className="font-display text-lg uppercase text-[var(--color-sage)]">{t("reset_done_title")}</p>
+          <p className="font-display text-lg uppercase text-[var(--color-sage-text)]">{t("reset_done_title")}</p>
           <p className="text-sm text-[var(--color-text-secondary)] mt-2">{t("reset_done_desc")}</p>
         </div>
         <Link

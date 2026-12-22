@@ -3,7 +3,6 @@
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { toast } from "sonner";
 import { LanguagePicker } from "@/components/language-picker";
 import { useAdminI18n } from "@/components/admin-i18n-provider";
 import { useI18n } from "@/components/i18n-provider";
@@ -31,9 +30,7 @@ export default function AdminLoginPage() {
 
       if (!res.ok) {
         const data = await res.json();
-        const msg = data.error || "Login failed";
-        setError(msg);
-        toast.error(msg);
+        setError(data.error || tApp("login_error"));
         return;
       }
 
@@ -43,8 +40,7 @@ export default function AdminLoginPage() {
       // The layouts were rendered before the sign-in. Render them again, for this session.
       router.refresh();
     } catch {
-      setError("Something went wrong. Please try again.");
-      toast.error("Something went wrong. Please try again.");
+      setError(tApp("login_error"));
     } finally {
       setLoading(false);
     }
@@ -67,8 +63,8 @@ export default function AdminLoginPage() {
 
         {/* Error */}
         {error && (
-          <div className="mb-4 border-2 border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-3">
-            <p className="text-sm font-semibold text-[var(--color-danger)]">{error}</p>
+          <div role="alert" className="mb-4 border-2 border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-3">
+            <p className="text-sm font-semibold text-[var(--color-danger-text)]">{error}</p>
           </div>
         )}
 
@@ -79,10 +75,10 @@ export default function AdminLoginPage() {
             <input
               id="email"
               type="email"
+              autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@tenantnet.nyc"
             />
           </div>
 
@@ -91,10 +87,10 @@ export default function AdminLoginPage() {
             <input
               id="password"
               type="password"
+              autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
             />
           </div>
 

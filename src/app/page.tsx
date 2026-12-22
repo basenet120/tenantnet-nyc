@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BuildingSignupForm } from "@/components/building-signup-form";
 import { LanguagePicker } from "@/components/language-picker";
 import { LandingSkyline } from "@/components/landing-skyline-wrapper";
+import { HeroMotionArea, HeroMotionButton } from "@/components/hero-motion";
 import { HeroStarfield } from "@/components/hero-starfield";
 import { getLang } from "@/lib/get-lang";
 import { can } from "@/lib/permissions";
@@ -42,7 +43,7 @@ export default async function Home() {
       {/* ═══════════════════════════════════════════
           HERO
           ═══════════════════════════════════════════ */}
-      <section className="relative min-h-[100dvh] flex flex-col justify-center overflow-hidden isolate">
+      <HeroMotionArea className="relative min-h-[100dvh] flex flex-col justify-center overflow-hidden isolate">
         {/* Starfield — deepest layer. Static + twinkling dots in the upper
             sky, with an occasional shooting star streaking diagonally. */}
         <div className="absolute inset-0 z-0">
@@ -84,7 +85,7 @@ export default async function Home() {
         <div className="container-wide relative z-40 hero-text-shadow">
           <div className="max-w-5xl py-12 sm:py-32">
             {/* Overline — mobile base is 70% of desktop (0.6875 * 0.7 ≈ 0.481rem) */}
-            <p className="font-display text-[0.481rem] sm:text-[0.6875rem] tracking-[0.25em] uppercase text-[var(--color-text-secondary)] mb-1.5 sm:mb-3 animate-in">
+            <p className="font-display text-[0.481rem] sm:text-[0.6875rem] tracking-[0.25em] uppercase text-offwhite mb-1.5 sm:mb-3 animate-in">
               {t("hero_overline")}
             </p>
 
@@ -120,15 +121,15 @@ export default async function Home() {
             <div className="mt-4 sm:mt-8 flex flex-wrap gap-6 sm:gap-10 animate-in stagger-4">
               <div>
                 <p className="font-display text-[1.3125rem] sm:text-4xl text-terracotta">100%</p>
-                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)] mt-1">{t("hero_stat_free")}</p>
+                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-offwhite mt-1">{t("hero_stat_free")}</p>
               </div>
               <div>
                 <p className="font-display text-[1.3125rem] sm:text-4xl text-offwhite">QR</p>
-                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)] mt-1">{t("hero_stat_qr")}</p>
+                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-offwhite mt-1">{t("hero_stat_qr")}</p>
               </div>
               <div>
                 <p className="font-display text-[1.3125rem] sm:text-4xl text-offwhite">NYC</p>
-                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)] mt-1">{t("hero_stat_nyc")}</p>
+                <p className="text-[0.481rem] sm:text-[0.6875rem] uppercase tracking-[0.1em] text-offwhite mt-1">{t("hero_stat_nyc")}</p>
               </div>
             </div>
           </div>
@@ -136,17 +137,18 @@ export default async function Home() {
 
         {/* Scroll indicator */}
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-in stagger-5">
-          <div className="flex flex-col items-center gap-2 text-[var(--color-text-secondary)]">
+          <div className="flex flex-col items-center gap-2 text-offwhite">
             <span className="text-[0.5625rem] uppercase tracking-[0.2em]">{t("hero_scroll")}</span>
             <div className="w-[1px] h-8 bg-[var(--color-border-light)] relative overflow-hidden">
               <div
-                className="absolute inset-x-0 h-4 bg-terracotta"
-                style={{ animation: "scrollPulse 2s ease-in-out infinite" }}
+                className="hero-scroll-pulse absolute inset-x-0 h-4 bg-terracotta"
               />
             </div>
           </div>
         </div>
-      </section>
+
+        <HeroMotionButton pause={t("hero_motion_pause")} play={t("hero_motion_play")} />
+      </HeroMotionArea>
 
       {/* ═══════════════════════════════════════════
           WHAT IS TENANTNET
@@ -343,12 +345,29 @@ export default async function Home() {
           </div>
 
           <div className="max-w-lg mx-auto">
-            <BuildingSignupForm />
+            <BuildingSignupForm
+              text={{
+                address: t("signup_form_address"),
+                borough: t("signup_form_borough"),
+                choose: t("signup_form_choose"),
+                zip: t("signup_form_zip"),
+                name: t("signup_form_name"),
+                email: t("signup_form_email"),
+                phone: t("signup_form_phone"),
+                units: t("signup_form_units"),
+                message: t("signup_form_message"),
+                submit: t("signup_form_submit"),
+                submitting: t("signup_form_submitting"),
+                failed: t("signup_form_failed"),
+                doneTitle: t("signup_form_done_title"),
+                doneText: t("signup_form_done_text"),
+              }}
+            />
           </div>
 
           <p className="text-center text-sm text-[var(--color-text-secondary)] mt-10">
             {t("signup_contact")}{" "}
-            <a href="mailto:hello@tenantnet.nyc" className="text-terracotta-light hover:text-terracotta">
+            <a href="mailto:hello@tenantnet.nyc" className="underline text-terracotta-light">
               hello@tenantnet.nyc
             </a>
           </p>
@@ -361,7 +380,7 @@ export default async function Home() {
       <footer className="border-t-2 border-[var(--color-border)] py-12">
         <div className="container-wide">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <span className="font-display text-lg uppercase tracking-tight text-offwhite">
                 TENANTNET<span className="text-terracotta">.NYC</span>
               </span>
@@ -369,7 +388,7 @@ export default async function Home() {
                 {t("footer_tagline")}
               </span>
             </div>
-            <div className="flex items-center gap-6 text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               <a href="mailto:hello@tenantnet.nyc" className="hover:text-offwhite transition-colors no-underline">{t("footer_contact")}</a>
               <Link href="/login" className="hover:text-offwhite transition-colors no-underline">{t("footer_login")}</Link>
               <a href="#how-it-works" className="hover:text-offwhite transition-colors no-underline">{t("footer_how")}</a>
@@ -384,6 +403,12 @@ export default async function Home() {
         @keyframes scrollPulse {
           0%, 100% { top: 0; }
           50% { top: 100%; }
+        }
+        .hero-scroll-pulse {
+          animation: scrollPulse 2s ease-in-out infinite;
+        }
+        [data-still] .hero-scroll-pulse {
+          animation-play-state: paused;
         }
         .hero-text-shadow,
         .hero-text-shadow * {
@@ -409,7 +434,7 @@ export default async function Home() {
 function FeatureCard({ number, title, description }: { number: string; title: string; description: string }) {
   return (
     <div className="bg-[var(--color-charcoal-light)] p-6 group">
-      <span className="font-display text-2xl text-[var(--color-border-light)] group-hover:text-terracotta transition-colors duration-300">
+      <span className="font-display text-2xl text-[var(--color-control)] group-hover:text-terracotta-text transition-colors duration-300">
         {number}
       </span>
       <h3 className="font-display text-base uppercase tracking-wide text-offwhite mt-2 mb-2">{title}</h3>
@@ -424,7 +449,7 @@ function StepCard({ step, title, description, isFirst, isLast }: { step: string;
       {!isFirst && (
         <div className="hidden md:block absolute -left-[2px] top-1/2 -translate-y-1/2 w-[2px] h-8 bg-terracotta" />
       )}
-      <span className="font-display text-5xl text-[var(--color-charcoal-lighter)]">{step}</span>
+      <span className="font-display text-5xl text-[var(--color-control)]">{step}</span>
       <h3 className="font-display text-lg uppercase tracking-wide text-offwhite mt-3 mb-3">{title}</h3>
       <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">{description}</p>
     </div>

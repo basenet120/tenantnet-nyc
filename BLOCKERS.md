@@ -263,7 +263,7 @@ check on a real deployment after the relevant phase is merged.
 | B2 | Printing from Firefox and Safari, and photos from the real photo store on a print. The PDFs that were read back came from Chromium, with photos served from local files. | Open a post that has photos, follow "Print view", and print or save as PDF from each browser you care about. Nothing of the site's navigation should be on the paper. |
 | B7 | The three emails a new role sends: an invitation with a temporary password to a new account, the management rep invitation, and "you have been given a role" to an account that already existed. Seen only as log lines and through the mocked client. | Give a new address a role on `/admin/admins`, and give an existing admin's address a role in a second building. Expect one email each, and for the second no password in it. |
 | B7 | An account in two buildings on the live site. | After the step above, sign in as that account: the switcher should list both buildings, and each building's weekly digest and forwarded posts should arrive by the settings of that building. |
-| B8, B9, B12 | A second reading by a stronger model. These phases were built and reviewed with Claude Opus 5.6; the earlier ones were built with Claude Fable. | Nothing for you to do: the lead reviews what was merged for them with Fable after December 25, 2026, and removes this row. Hold their deploy until then if you can. |
+| B8, B9, B12, B13 (accessibility) | A second reading by a stronger model. These phases were built and reviewed with Claude Opus 5.6; the earlier ones were built with Claude Fable. | Nothing for you to do: the lead reviews what was merged for them with Fable after December 25, 2026, and removes this row. Hold their deploy until then if you can. |
 
 ## 8. Decisions taken for you that change what people can do
 
@@ -526,10 +526,10 @@ Under "Chosen units" on the form a post is written in:
 - **Steps:** With the production `DATABASE_URL` and `ANTHROPIC_API_KEY` in your own
   shell, run `npx tsx scripts/prewarm-translations.ts`. It skips what is already
   stored, so it does the four new languages and whatever changed for the older
-  five. Per language, when B13 was merged: 778 strings, about 23,000 characters of
-  English, sent as 17 requests of about 45,000 characters with their keys, and
-  about as much text back. For the four languages: 68 requests, roughly 180,000
-  characters each way. The phases merged since have added strings. The script also
+  five. Per language, since the accessibility
+  phase: 1,393 strings, about 49,800 characters of English. With 778 strings and 23,000
+  characters it was 17 requests a language, about 45,000 characters each way with their
+  keys, and 68 requests for the four languages: expect about twice that. The script also
   translates every post and comment into every language: two requests per post and
   one per comment for each new language.
 - **Blocks:** Nothing.
@@ -571,3 +571,68 @@ Under "Chosen units" on the form a post is written in:
      when a building is onboarded; a correction is made in the database.
 - **Blocks:** Nothing. Every page is closed until a tenant rep opens it.
 - **Stubbed meanwhile:** Links to the city's sites instead of figures.
+
+## 16. Voice notes: choose a transcription service, or none
+
+- **Need:** Two decisions: may tenants' voices be sent to a company to be turned into text,
+  and to which? And is any recording kept? Nothing of this is built. The design and its
+  sources, read on 21 December 2026: `docs/voice-notes-design.md`.
+- **The risk:** The forum names units, never people. A voice identifies a person.
+- **Recommendation:** Keep no recording: it is turned into text, the tenant corrects the
+  text, and only the text is posted. Use OpenAI `gpt-transcribe`, after a trial.
+- **Options:**
+  - OpenAI `gpt-transcribe`, $0.0045 a minute. Its documentation says the audio is neither
+    stored nor used for training. Haitian Creole and Yiddish are not confirmed. You would
+    need an account, a key with a spending limit, and to read the data terms.
+  - Amazon Transcribe, $0.006 a minute. Lists Haitian Creole, not Yiddish. Keeps audio to
+    improve its service unless you opt out. You would need an account, the opt-out policy
+    in AWS Organizations set first, and a key.
+  - Whisper on the tenant's phone or a server of yours. No company hears it. A large
+    download or a server to run, and poor results in Haitian Creole in the one measurement
+    we found. No agreement needed.
+  - None. A phone's own keyboard already has a microphone key that works in every field.
+- **Before Haitian Creole and Yiddish are offered:** someone who speaks each reads ten
+  sentences, and the wrong words are counted.
+- **Blocks:** Voice notes only.
+
+## 17. Ten minutes with a screen reader
+
+- **Need:** Nobody has used the site with a screen reader. The audit of December 2026 used
+  a checker, a keyboard and eyes. Best done by someone who uses VoiceOver every day.
+- **Steps:** On a deployment, on an iPhone: Settings, Accessibility, VoiceOver, on. Swipe
+  right for the next thing, double-tap to press. Turn the rotor (two fingers) to "Headings"
+  and swipe down to go through them.
+  1. Landing page: the first thing is "Skip to the content". A button "Pause motion" stops
+     the background.
+  2. Sign in: "Username or email" and "Password" are read as names of fields, and the phone
+     offers a saved password. A wrong password is read out without searching for it.
+  3. Dashboard: the page's name is read when it opens. Headings go through the sections. A
+     post says its title, unit, section, date and status.
+  4. A post written in Spanish: read with a Spanish voice, if one is installed.
+  5. New post: each field says its name. Add a photo: "Photos added: 1". After posting, the
+     new post is read.
+  6. Comment: "Comment posted" is read, and the focus stays near the comment form.
+  7. As the tenant rep, on Units: open "Rotate QR" for a unit. It starts at its title, and
+     Cancel goes back to the same button. Do not confirm.
+  8. In Arabic: swiping goes from right to left, and the building's address is read in order.
+- **Write down:** anything read as "button" with no name, anything silent after a press, and
+  any place where the reading starts again at the top.
+- **Blocks:** Saying anything in public about conformance.
+
+## 18. Accessibility: a statement, and descriptions of photos
+
+- **Decide:** whether the site publishes an accessibility statement. None was added. It
+  needs an address that somebody reads. Proposed text:
+
+  > We want every tenant to be able to use TENANTNET.NYC. In December 2026 we checked the
+  > site against the Web Content Accessibility Guidelines 2.2, levels A and AA, with an
+  > automated checker, with a keyboard and by eye, and fixed most of what we found. It has
+  > not yet been tested with people who use a screen reader. We know of these problems:
+  > photos have no description unless the author writes one in the post; some error
+  > messages are in English only. If something does not work for you, write to [address].
+  > Tell us the page and what you were trying to do. We will answer within [number] days.
+
+- **Decide:** whether authors may describe a photo. It needs one optional column
+  (`images.description`) and a field beside each photo. Until then a screen reader says
+  "Photo 1 of 3 from Unit 2A, no description".
+- **Blocks:** Nothing.

@@ -7,6 +7,9 @@ import { getSession, signedOutPath } from "@/lib/auth";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { agentText, roleText, senderText } from "@/lib/report-wording";
 import { readReport } from "@/lib/reports";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("breadcrumb_report");
 
 /**
  * One sent report: what was sent, to whom and when, and what has happened to it since.
@@ -28,7 +31,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   return (
     <div className="min-h-dvh" dir={dir}>
       <header className="border-b-2 border-[var(--color-border)] px-5 sm:px-6 py-5">
-        <div className="container-narrow flex items-center gap-4">
+        <div className="container-narrow flex flex-wrap items-center gap-4">
           <Link href="/reports" className="text-[var(--color-text-secondary)] hover:text-offwhite transition-colors" aria-label={t("reports_title")}>
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 rtl:-scale-x-100" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path
@@ -38,14 +41,14 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
               />
             </svg>
           </Link>
-          <h1 className="font-display text-lg uppercase tracking-tight text-offwhite flex-1">{t("reports_title")}</h1>
+          <h1 className="font-display text-lg uppercase tracking-tight text-offwhite min-w-0 flex-1 basis-40">{t("reports_title")}</h1>
           <Link href={`/reports/${report.id}/print`} className="btn btn-outline btn-sm no-underline">
             {t("print_view")}
           </Link>
         </div>
       </header>
 
-      <main className="container-narrow py-8">
+      <div className="container-narrow py-8">
         <article className="card" style={{ backgroundColor: "var(--color-surface)", color: "var(--color-text-on-surface)" }}>
           <div className="flex flex-wrap items-center gap-3">
             <ReportStatusBadge status={report.status} t={t} />
@@ -128,7 +131,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             ))}
           </ol>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

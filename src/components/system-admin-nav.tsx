@@ -35,11 +35,12 @@ export default function SystemAdminNav({
   const read = useAdminContext();
   const navItems = systemNavItems(access === undefined ? read.access : access);
   return (
-    <nav className="flex flex-wrap items-center gap-0 border-b-2 border-border">
+    <nav aria-label={t("a11y_nav_system")} className="flex flex-wrap items-center gap-0 border-b-2 border-border">
       {navItems.map((item) => (
         <Link
           key={item.href}
           href={item.href}
+          aria-current={current === item.href ? "page" : undefined}
           className={`relative px-5 py-3 font-display text-[0.8125rem] tracking-[0.08em] uppercase no-underline transition-colors duration-150 ${
             current === item.href
               ? "text-terracotta border-b-[3px] border-b-terracotta -mb-[2px]"
@@ -49,12 +50,12 @@ export default function SystemAdminNav({
           {t(item.key)}
           {item.key === "system_signups" && pendingSignups > 0 && (
             <span className="ms-2 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-[0.625rem] font-bold bg-[var(--color-danger)] text-offwhite rounded-full">
-              {pendingSignups}
+              {t("system_pending_label").replace("{count}", String(pendingSignups))}
             </span>
           )}
         </Link>
       ))}
-      <div className="ms-auto flex items-center gap-2 py-1.5 pe-2">
+      <div className="ms-auto flex flex-wrap items-center gap-2 py-1.5 pe-2">
         <BuildingSwitcher />
         <Link
           href="/admin/onboard"

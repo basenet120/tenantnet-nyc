@@ -23,7 +23,8 @@ export function Breadcrumb() {
   const segments = buildBreadcrumb(pathname, t);
 
   return (
-    <div
+    <nav
+      aria-label={t("a11y_nav_breadcrumb")}
       className="relative border-b border-[var(--color-border)]"
       style={{
         zIndex: 50,
@@ -31,29 +32,29 @@ export function Breadcrumb() {
         boxShadow: "0 1px 0 rgba(255,255,255,0.03), 0 2px 8px rgba(0,0,0,0.25)",
       }}
     >
-      <div className="max-w-5xl mx-auto px-5 sm:px-6 py-1.5 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-[0.6875rem] font-display uppercase tracking-wider">
+      <div className="max-w-5xl mx-auto px-5 sm:px-6 py-1.5 flex items-center justify-between gap-3">
+        <ol className="flex min-w-0 flex-wrap items-center gap-1.5 text-[0.6875rem] font-display uppercase tracking-wider">
           {segments.map((seg, i) => (
-            <span key={i} className="flex items-center gap-1.5 shrink-0">
+            <li key={i} className="flex min-w-0 items-center gap-1.5">
               {i > 0 && (
                 <span className="text-[var(--color-border-light)]" aria-hidden="true">/</span>
               )}
               {i < segments.length - 1 ? (
                 <Link
                   href={seg.href}
-                  className="text-[var(--color-text-secondary)] hover:text-offwhite transition-colors no-underline"
+                  className="py-1 text-[var(--color-text-secondary)] hover:text-offwhite transition-colors no-underline"
                 >
                   {seg.label}
                 </Link>
               ) : (
-                <span className="text-terracotta">{seg.label}</span>
+                <span aria-current="page" className="min-w-0 text-terracotta wrap-anywhere">{seg.label}</span>
               )}
-            </span>
+            </li>
           ))}
-        </div>
+        </ol>
         <LanguagePicker />
       </div>
-    </div>
+    </nav>
   );
 }
 

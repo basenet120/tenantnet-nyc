@@ -110,6 +110,19 @@
   margin: 1rem 0 0;
 }
 
+/* On a phone each name goes above its value: a long one, in some languages, would push the
+   value off the sheet. */
+@media screen and (max-width: 40rem) {
+  .print-record-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .print-record-fields dd + dt {
+    margin-top: 0.5rem;
+  }
+}
+
 .print-record-fields dt {
   font-weight: 700;
 }

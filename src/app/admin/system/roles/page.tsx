@@ -6,6 +6,9 @@ import { prisma } from "@/lib/db";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can } from "@/lib/permissions";
 import { listRoles } from "@/lib/role-definitions";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("roles_title");
 
 /**
  * Where a system admin defines roles: the three that are built in, which cannot be changed,

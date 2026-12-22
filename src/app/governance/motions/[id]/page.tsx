@@ -13,6 +13,9 @@ import { openGovernancePage } from "@/lib/governance-page";
 import { keepsMeetings, listMeetings } from "@/lib/meetings";
 import { readMotion } from "@/lib/motions";
 import { votersIn } from "@/lib/weights";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("gov_crumb_motion");
 
 /**
  * One motion: what it says, the rules it is decided by, the vote of the reader's unit, and

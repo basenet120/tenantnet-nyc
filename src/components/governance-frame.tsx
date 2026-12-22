@@ -21,11 +21,11 @@ export function GovernanceFrame({ title, building, back, dir, children }: { titl
             <h1 className="font-display text-2xl! sm:text-[2.5rem]! uppercase tracking-tight text-offwhite break-words" dir="auto">
               {title}
             </h1>
-            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building}</p>
+            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5"><bdi>{building}</bdi></p>
           </div>
         </div>
       </header>
-      <main className="container-narrow py-8 space-y-10">{children}</main>
+      <div className="container-narrow py-8 space-y-10">{children}</div>
     </div>
   );
 }
@@ -39,11 +39,11 @@ export function WrittenText({ children }: { children: string }) {
   );
 }
 
-/** A form that is folded away until it is wanted. */
-export function Folded({ label, children }: { label: string; children: ReactNode }) {
+/** A form that is folded away until it is wanted. `about`: what it changes, where a page has several with one label. */
+export function Folded({ label, about, children }: { label: string; about?: string; children: ReactNode }) {
   return (
     <details>
-      <summary className="btn btn-outline btn-sm">{label}</summary>
+      <summary className="btn btn-outline btn-sm" aria-label={about ? `${label}: ${about}` : undefined}>{label}</summary>
       <div className="card-dark mt-4">{children}</div>
     </details>
   );

@@ -54,11 +54,11 @@ export default function AdminNav({
   return (
     <div>
       {isSystemAdminInBuilding && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2 bg-[var(--color-terracotta)]/10 border-2 border-[var(--color-terracotta)]/30 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 bg-[var(--color-terracotta)]/10 border-2 border-[var(--color-terracotta)]/30 mb-3">
           <p className="text-xs text-[var(--color-terracotta-light)]">
             <span className="font-display uppercase tracking-wider">{t("role_system_admin")}</span>
             {" "}{t("system_viewing")}{" "}
-            <strong className="text-offwhite">{buildingName}</strong>
+            <strong className="text-offwhite"><bdi>{buildingName}</bdi></strong>
           </p>
           <ExitBuildingButton />
         </div>
@@ -73,11 +73,12 @@ export default function AdminNav({
           overflow, it made every admin page as wide as the row. The line under the row is
           the wrapper's, so that the row can scroll and the current link still sits on it. */}
       <div className="border-b-2 border-border">
-        <nav className="flex gap-0 overflow-x-auto -mb-[2px]">
+        <nav aria-label={t("a11y_nav_admin")} className="flex gap-0 overflow-x-auto -mb-[2px]">
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={current === item.href ? "page" : undefined}
               className={`shrink-0 whitespace-nowrap px-5 py-3 font-display text-[0.8125rem] tracking-[0.08em] uppercase no-underline transition-colors duration-150 border-b-[3px] ${
                 current === item.href
                   ? "text-terracotta border-b-terracotta"

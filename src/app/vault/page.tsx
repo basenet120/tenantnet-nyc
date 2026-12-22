@@ -6,6 +6,9 @@ import { getSession, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { keptVaultWhere, vaultKeeper, vaultQuota, vaultToken, vaultUsage, vaultViewer, vaultWhere } from "@/lib/vault";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("vault_title");
 
 /**
  * The document vault of the viewer's building: a unit's own documents, which only that
@@ -69,12 +72,12 @@ export default async function VaultPage() {
           </Link>
           <div className="flex-1">
             <h1 className="font-display text-2xl uppercase tracking-tight text-offwhite">{t("vault_title")}</h1>
-            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5">{building?.name}</p>
+            <p className="text-xs uppercase tracking-[0.15em] text-[var(--color-text-secondary)] mt-0.5"><bdi>{building?.name}</bdi></p>
           </div>
         </div>
       </header>
 
-      <main className="container-narrow py-8 space-y-12">
+      <div className="container-narrow py-8 space-y-12">
         {!configured && (
           <p role="status" className="border-2 border-[var(--color-amber)] bg-[var(--color-amber)]/10 px-4 py-3 text-sm text-offwhite">
             {t("vault_not_set_up")}
@@ -102,7 +105,7 @@ export default async function VaultPage() {
             usage={keeper === "building" ? usage : null}
           />
         </section>
-      </main>
+      </div>
     </div>
   );
 }

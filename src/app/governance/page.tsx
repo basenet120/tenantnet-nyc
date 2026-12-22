@@ -10,6 +10,9 @@ import { openGovernancePage } from "@/lib/governance-page";
 import { keepsMeetings, listMeetings } from "@/lib/meetings";
 import { listMotions } from "@/lib/motions";
 import { can } from "@/lib/permissions";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("gov_crumb");
 
 /**
  * A building's association or board: its meetings, its motions and the rules they are

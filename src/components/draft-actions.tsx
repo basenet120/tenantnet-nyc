@@ -34,6 +34,7 @@ export function DraftActions({ postId }: { postId: string }) {
 
   return (
     <>
+      <span role="status" className="sr-only">{confirming ? t("a11y_confirm_again") : ""}</span>
       {confirming && (
         <button type="button" onClick={() => setConfirming(false)} disabled={deleting} className="btn btn-sm btn-outline">
           {t("mod_cancel")}

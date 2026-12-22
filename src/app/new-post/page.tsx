@@ -4,6 +4,9 @@ import { getSession, sessionBuildingId, signedOutPath, type SessionData } from "
 import { prisma } from "@/lib/db";
 import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
 import { postLevelsFor } from "@/lib/post-input";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("new_post_title");
 
 type Query = { section?: string | string[]; draft?: string | string[] };
 

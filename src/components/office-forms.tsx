@@ -67,6 +67,7 @@ export function VacateOffice({ office }: { office: OfficeCode }) {
       type="button"
       disabled={busy}
       onClick={() => window.confirm(t("gov_office_vacate_confirm")) && void send(`/api/admin/governance/offices/${office}`, "DELETE", undefined, t("gov_removed"))}
+      aria-label={`${t("gov_office_vacate")}: ${t(`audit_value_office_${office}`)}`}
       className="btn btn-outline btn-sm"
     >
       {t("gov_office_vacate")}
@@ -126,6 +127,7 @@ export function CommitteeForm({ committee, units }: { committee?: { id: string; 
             type="button"
             disabled={busy}
             onClick={() => window.confirm(t("gov_committee_remove_confirm")) && void send(`${path}/${committee.id}`, "DELETE", undefined, t("gov_removed"))}
+            aria-label={`${t("gov_committee_remove")}: ${committee.name}`}
             className="btn btn-outline btn-sm"
           >
             {t("gov_committee_remove")}

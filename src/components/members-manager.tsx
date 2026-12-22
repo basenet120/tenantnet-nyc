@@ -126,12 +126,13 @@ export function MembersManager({ members, roles }: { members: MemberItem[]; role
                     <button
                       type="button"
                       onClick={() => changeRole(member)}
+                      aria-label={`${t("admins_change")}: ${accountName(member)}`}
                       disabled={busy || (chosen[member.id] ?? member.role.ref) === member.role.ref}
                       className="btn btn-outline btn-sm disabled:opacity-50"
                     >
                       {t("admins_change")}
                     </button>
-                    <button type="button" onClick={() => takeAway(member)} disabled={busy} className="btn btn-danger btn-sm disabled:opacity-50">
+                    <button type="button" onClick={() => takeAway(member)} disabled={busy} aria-label={`${t("admins_remove")}: ${accountName(member)}`} className="btn btn-danger btn-sm disabled:opacity-50">
                       {t("admins_remove")}
                     </button>
                   </div>

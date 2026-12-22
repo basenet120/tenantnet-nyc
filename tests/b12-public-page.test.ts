@@ -86,8 +86,8 @@ describe("a page that is closed", () => {
 
     await expect(visit(SLUG)).rejects.toMatchObject(NOT_FOUND);
     await expect(visit("no-such-building-10001")).rejects.toMatchObject(NOT_FOUND);
-    expect(await generateMetadata(at(SLUG))).toEqual({});
-    expect(await generateMetadata(at("no-such-building-10001"))).toEqual({});
+    expect(await generateMetadata(at(SLUG))).toEqual({ title: "Page not found" });
+    expect(await generateMetadata(at("no-such-building-10001"))).toEqual({ title: "Page not found" });
   });
 
   it("is what every building has until somebody opens one", async () => {

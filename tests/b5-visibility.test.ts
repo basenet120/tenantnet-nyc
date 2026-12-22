@@ -329,9 +329,9 @@ describe("a post to named units, and a draft", () => {
 
       // Every building: two posts here and none that can be opened in the other.
       expect(/ Total Posts mt-1 font-display text-3xl text-offwhite (\d+) /.exec(pageText(await SystemDashboardPage()))?.[1]).toBe("2");
-      expect(pageText(await SystemDashboardPage())).toMatch(/\b2\s+posts\b/);
-      expect(pageText(await BuildingsListPage())).toMatch(/\b2\s+posts\b/);
-      expect(pageText(await BuildingsListPage())).toMatch(/\b0\s+posts\b/);
+      expect(pageText(await SystemDashboardPage())).toMatch(/\bPosts: 2\b/);
+      expect(pageText(await BuildingsListPage())).toMatch(/\bPosts: 2\b/);
+      expect(pageText(await BuildingsListPage())).toMatch(/\bPosts: 0\b/);
       // The same number from the route that counts for the whole platform.
       expect(await (await systemStats()).json()).toMatchObject({ posts: 2 });
     }

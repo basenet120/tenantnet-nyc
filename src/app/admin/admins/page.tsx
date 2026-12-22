@@ -6,6 +6,9 @@ import { prisma } from "@/lib/db";
 import { getAdminStrings } from "@/lib/get-admin-strings";
 import { accessOf, can } from "@/lib/permissions";
 import { membersAndRoles } from "@/lib/role-assignment";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("admins_title");
 
 /**
  * Who has which role in the building, for whoever gives roles there: the tenant rep, a
