@@ -1,4 +1,5 @@
-import { existsSync, globSync, readFileSync } from "node:fs";
+import { globSync, readFileSync, readdirSync } from "node:fs";
+import { getRewrittenUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -144,7 +145,7 @@ describe("somebody who does not", () => {
     const before = await everyRow();
 
     await expect(MessagesPage()).rejects.toMatchObject(NOT_FOUND);
-    expect(await titleOf()).toBe("{}");
+    expect(await titleOf()).toBe(JSON.stringify({ title: appStrings.not_found_title }));
     const { secret } = a.kept()!;
     for (const body of [undefined, {}, { action: "look" }, { action: "look", tag: a.tag, secret, with: b.account() }, { action: "add", tag: a.tag, password: PASSWORD, key: "x", secret }, { action: "remove", tag: a.tag, secret, browser: "all" }]) {
       await expect(ask(apiRequest(MESSAGES_API, { method: "POST", body })), JSON.stringify(body)).rejects.toMatchObject(NOT_FOUND);
@@ -203,7 +204,7 @@ describe("somebody who is not signed in", () => {
     await signIn[who]();
 
     await expect(MessagesPage()).rejects.toMatchObject(redirectTo(path));
-    expect(await titleOf()).toBe("{}");
+    expect(await titleOf()).toBe(JSON.stringify({ title: appStrings.not_found_title }));
     const response = await ask(apiRequest(MESSAGES_API, { body: { action: "look" } }));
     expect([response.status, await response.json()]).toEqual([401, { error: "Unauthorized", reason: "session" }]);
     expect(handedOn(await proxy(requestFor(MESSAGES_PATH)), "x-leads-nowhere")).toBeNull();
@@ -247,8 +248,11 @@ describe("the policy of the page", () => {
     const { signIn } = await visitors();
     await signIn.unit();
 
-    expect((await policyFor(MESSAGES_API)).headers.get("Content-Security-Policy")).toBeNull();
-    expect(config.matcher).toEqual([MESSAGES_PATH, MESSAGES_API]);
+    expect(config.matcher).toEqual(expect.arrayContaining([MESSAGES_PATH, MESSAGES_API]));
+    for (const path of config.matcher.filter((path) => path !== MESSAGES_PATH)) {
+      const response = await policyFor(path);
+      expect([response.headers.get("Content-Security-Policy"), handedOn(response, "content-security-policy")], path).toEqual([null, null]);
+    }
   });
 
   it("goes with a whole page: nothing in the app leads there or away without loading one", () => {
@@ -273,10 +277,12 @@ describe("the policy of the page", () => {
 
 describe("the address that leads nowhere", () => {
   it("is where a marked request for either address goes, and there is nothing there", async () => {
-    const { beforeFiles } = (await nextConfig.rewrites!()) as { beforeFiles: object[] };
-
-    expect(beforeFiles).toEqual([MESSAGES_PATH, MESSAGES_API].map((source) => ({ source, has: [{ type: "header", key: "x-leads-nowhere", value: "1" }], destination: "/leads-nowhere" })));
-    expect(["src/app/leads-nowhere", "src/app/[slug]", "src/app/[...slug]", "public/leads-nowhere"].filter((path) => existsSync(path))).toEqual([]);
+    for (const path of [MESSAGES_PATH, MESSAGES_API]) {
+      const url = `http://localhost:3000${path}`;
+      expect(getRewrittenUrl(await unstable_getResponseFromNextConfig({ url, nextConfig, headers: { "x-leads-nowhere": "1" } }))).toBe(`http://localhost:3000/leads-nowhere${path}`);
+      expect(getRewrittenUrl(await unstable_getResponseFromNextConfig({ url, nextConfig }))).toBeNull();
+    }
+    expect([...readdirSync("src/app"), ...readdirSync("public")].filter((name) => /^(leads-nowhere|\[|\()/.test(name))).toEqual([]);
   });
 });
 

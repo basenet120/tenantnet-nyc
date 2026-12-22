@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
+import { getSession, sessionBuildingId, signedOutPath, type SessionData } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { MutualAidLinks, RESOURCES_PATH, SKILLS_PATH } from "@/components/mutual-aid-links";
 import styles from "@/components/mutual-aid.module.css";
@@ -13,6 +13,7 @@ import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters"
 import { postLevelsFor } from "@/lib/post-input";
 import { roleText } from "@/lib/role-wording";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
+import { refuses, titled } from "@/lib/page-title";
 
 const STATUS_OPTIONS = ["all", "reported", "acknowledged", "fixed", "unresolved"] as const;
 
@@ -33,10 +34,19 @@ function roleBadgeLabel(session: NonNullable<Awaited<ReturnType<typeof getSessio
   return roleText(session.role, t, session.side);
 }
 
-// The words of the address, as in the breadcrumb: a title that came from the section itself
-// would tell a management rep that a tenant-only one exists.
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  return { title: (await params).slug.replace(/-/g, " ") };
+/**
+ * The section at `slug` in the building the session is in, through the rule for sections: a
+ * tenant-only one is not found by a management rep, exactly as one that does not exist.
+ */
+async function sectionAt(session: NonNullable<SessionData>, slug: string) {
+  const buildingId = sessionBuildingId(session);
+  return buildingId ? prisma.section.findFirst({ where: { AND: [{ buildingId, slug }, sectionVisibilityWhere(session)] } }) : null;
+}
+
+/** The words of the address, as in the breadcrumb, for whoever is shown the section. */
+export async function generateMetadata(address: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  if (await refuses((session, { slug }) => sectionAt(session, slug), address)) return titled("not_found_title")();
+  return { title: (await address.params).slug.replace(/-/g, " ") };
 }
 
 export default async function SectionFeedPage({
@@ -52,18 +62,13 @@ export default async function SectionFeedPage({
   }
   const isAdmin = session.type === "admin";
 
-  const buildingId = sessionBuildingId(session);
-  if (!buildingId) redirect("/admin/system");
+  if (!sessionBuildingId(session)) redirect("/admin/system");
 
   const { t, lang } = await getAppStrings();
   const { slug } = await params;
   const { status } = await searchParams;
 
-  // Through the rule for sections: a tenant-only section is not found by a management rep,
-  // exactly as a section that does not exist.
-  const section = await prisma.section.findFirst({
-    where: { AND: [{ buildingId, slug }, sectionVisibilityWhere(session)] },
-  });
+  const section = await sectionAt(session, slug);
 
   if (!section) {
     notFound();

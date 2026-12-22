@@ -6,8 +6,6 @@ import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters"
 import { postLevelsFor } from "@/lib/post-input";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("new_post_title");
-
 type Query = { section?: string | string[]; draft?: string | string[] };
 
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
@@ -25,6 +23,11 @@ async function ownDraft(session: NonNullable<SessionData>, id: string) {
   });
   return draft && { id: draft.id, title: draft.title, content: draft.body, sectionId: draft.sectionId, imageUrls: draft.images.map((image) => image.url) };
 }
+
+export const generateMetadata = titled("new_post_title", (session, _, query) => {
+  const draftId = one(query.draft);
+  return !draftId || ownDraft(session, draftId);
+});
 
 /** Where a post is written, and where a draft is changed or posted (/new-post?draft=<id>). */
 export default async function NewPostPage({ searchParams }: { searchParams: Promise<Query> }) {

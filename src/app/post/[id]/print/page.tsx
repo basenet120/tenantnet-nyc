@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PrintRecord } from "@/components/print-record";
 import { TenantOnlyNotice } from "@/components/tenant-only-notice";
@@ -7,6 +6,7 @@ import { auditWording, newYorkTime, readPostHistory } from "@/lib/audit-log";
 import { getSession, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
+import { titled } from "@/lib/page-title";
 import { stampedRole, type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 import { getSiteUrl } from "@/lib/site-url";
@@ -14,10 +14,7 @@ import { uploadedImageUrl } from "@/lib/uploads";
 
 type Translate = (key: keyof AppStrings) => string;
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getAppStrings();
-  return { title: t("print_post_heading") };
-}
+export const generateMetadata = titled("print_post_heading", (session, { id }) => readPostHistory(session, id));
 
 /**
  * A role on paper, from how it was written down (roleStamp() in permissions.ts): a built-in
@@ -69,9 +66,8 @@ export default async function PostPrintPage({ params }: { params: Promise<{ id: 
   const history = await readPostHistory(session, id);
   if (!history) notFound();
 
-  // A draft is not a post yet: nothing was posted, so there is no record of it to print.
   const post = await prisma.post.findFirst({
-    where: { AND: [{ id, visibility: { not: "draft" } }, postVisibilityWhere(session)] },
+    where: { AND: [{ id }, postVisibilityWhere(session)] },
     select: {
       id: true,
       title: true,

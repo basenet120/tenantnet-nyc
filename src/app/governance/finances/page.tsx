@@ -3,7 +3,7 @@ import { FigureForm } from "@/components/board-forms";
 import { Folded, GovernanceFrame } from "@/components/governance-frame";
 import { newYorkTime } from "@/lib/audit-log";
 import { centsAsTyped, dollars, listFigures, totalOf, type FigureLine } from "@/lib/figures";
-import { isBoard, readsAsTenantSide } from "@/lib/governance";
+import { governanceOf, isBoard, readsAsTenantSide } from "@/lib/governance";
 import { FIGURE_KINDS } from "@/lib/governance-limits";
 import { openGovernancePage } from "@/lib/governance-page";
 import { newYorkLocal } from "@/lib/new-york-time";
@@ -11,7 +11,7 @@ import { can } from "@/lib/permissions";
 import { roleText } from "@/lib/role-wording";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("gov_finances_title");
+export const generateMetadata = titled("gov_finances_title", async (session) => isBoard((await governanceOf(session))?.mode ?? "none") && readsAsTenantSide(session));
 
 /** The figures a board has typed in, by year. For the tenant side of a co-op or a condo. */
 export default async function FinancesPage() {

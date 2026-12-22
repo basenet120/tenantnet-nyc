@@ -9,7 +9,7 @@ import { agentText, roleText, senderText } from "@/lib/report-wording";
 import { readReport } from "@/lib/reports";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("breadcrumb_report");
+export const generateMetadata = titled("breadcrumb_report", (session, { id }) => readReport(session, id));
 
 /**
  * One sent report: what was sent, to whom and when, and what has happened to it since.

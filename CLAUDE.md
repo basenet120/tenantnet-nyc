@@ -83,7 +83,7 @@ src/app/                  pages and route handlers (API under src/app/api/)
 src/app/r/                the two public tracking addresses of a sent report
 src/components/           client and server components; ui/ is shadcn
 src/lib/                  everything shared: see below
-src/proxy.ts              runs before the messages page and its route, and before nothing else
+src/proxy.ts              runs before the pages that are not for everybody, and before nothing else
 src/i18n/                 interface strings, English only; strings.ts puts the files together
 src/generated/prisma/     generated client, gitignored
 scripts/                  prewarm-translations.ts
@@ -147,7 +147,7 @@ code.
 | `db.ts` | the Prisma client singleton |
 | `building-email.ts`, `nyc-records.ts` | a building's report address; links to NYC public records |
 | `use-browser-value.ts`, `use-admin-context.ts` | client hooks |
-| `page-title.ts` | `titled()`, `adminTitled()`: the title of a page, in the reader's language |
+| `page-title.ts` | `titled()`, `adminTitled()`: the title of a page, in the reader's language; that of no page for whoever the page refuses, which is `refuses()` |
 
 ## Prisma 7
 
@@ -367,6 +367,24 @@ does not hold what the route needs (`!can(session, "moderate")`: "Roles and perm
 anything. The `require…()` helpers in `auth.ts` throw instead of answering and no route
 uses them. A route in which an admin changes or removes something does it inside
 `audited()`: see "Audit log".
+
+**In a page** refuse with `notFound()`. That alone still tells that there is a page: Next.js
+sends an empty shell with the page's address in its data, where a made-up address gets a page
+that is drawn. So:
+
+- **A page that is not for somebody at all**, whatever it is asked for (the reports, for a
+  management rep), is on the list in `src/proxy.ts`, with who it is for in the table under it.
+  The proxy marks their request and `next.config.ts` sends it to an address where there is
+  nothing: they get the answer of a made-up address, byte for byte. Two things are left: a
+  header that Next.js adds when it is asked for a page's data by hand
+  (`docs/messages-threat-model.md`, "The landlord"), and the millisecond or two in which the
+  proxy looks up who is asking. The page refuses by itself all the same.
+- **A page that refuses one thing** (this post, not that one) is not on it: it answers as it does
+  for one that is not there, which is the same byte for byte already. Never look a row up in the
+  proxy.
+- Both give their title the rule they refuse by ("Accessibility"), and both are a row in
+  `tests/a9-refused-pages.test.ts`, which asks every page as every kind of visitor and fails when
+  a page that always refuses the management side is not on the list.
 
 ## Roles and permissions
 
@@ -962,7 +980,7 @@ saves as a PDF. There is no PDF library.
 
 - **Who gets one.** A post: whoever may read the building's admin log from inside the
   building and may open the post; `readPostHistory()` in `src/lib/audit-log.ts` asks both
-  and returns null otherwise (404). A draft has none: nothing was posted. A report:
+  and returns null otherwise (404), and for a draft: nothing was posted. A report:
   whoever `readReport()` gives it to. The management side gets neither, not even of a post
   it can read. The post's own page shows the link to the same people and to nobody else.
 - **What is never on one:** a person's name (an admin is a role, a unit a label), who else
@@ -1288,6 +1306,14 @@ cannot see is below.
 - **Every page has a title:** `export const generateMetadata = titled("<key>")`
   (`src/lib/page-title.ts`). A page drawn in the browser gets it from a `layout.tsx` beside it.
   A title names the kind of page, never a post, a report or a document: a browser keeps titles.
+- **A page that calls `notFound()` gives its title the rule it refuses by:**
+  `titled("reports_title", canSeeReports)`, or `(session, { id }) => readReport(session, id)`
+  for a page about one thing. Next.js puts the title in the tab over the 404 as well, so
+  without the rule it tells whoever was refused which page that was. With it they get "Page not
+  found", as at an address that leads nowhere. It stands behind the proxy ("In a page" under
+  "Roles, and who may see what"), and is all there is where a page refuses one thing. A
+  `generateMetadata` that is not made by `titled()` asks `refuses()`: Next.js gives it the parts
+  of the address decoded, and the page gets them encoded.
 - **Whatever is said and not shown is content.** An `aria-label`, a live message or a `sr-only`
   text goes to everyone who gets the page: it follows the same rules as the visible text, and
   tells the management side nothing that the page keeps from it.
@@ -1357,8 +1383,11 @@ cannot see is below.
   phone: four take 328 of 375 pixels. A new page is linked from the dashboard's header and,
   for admins, from `adminNavItems()` in `src/components/admin-nav.tsx`, whose row scrolls
   sideways where it does not fit. `buildBreadcrumb()` in `src/components/breadcrumb.tsx`
-  names it; it is drawn over a 404 as well, so a page that some must not know of is named
-  there only to an `Access` that may open it. A link an admin cannot use is not shown to it:
+  names it. Over a 404 the trail names nothing: the not-found page tells it so, in the browser
+  (`LeadsNowhere`), so a page has nothing to do for that. Keep `src/app/not-found.tsx` the only
+  one, and add no `loading.tsx`: it would be sent, with the trail over it, before the page has
+  refused. No test runs `LeadsNowhere`: after a change to it, open a page that refuses you, on
+  the production build. A link an admin cannot use is not shown to it:
   `adminNavItems()`, `systemNavItems()` and `footerLinks()` choose by an `Access`
   (`accessOf(session)`: the side and the permissions of the role, and nothing else of the
   session), and each link names the permission that shows it. The browser is told no more than
@@ -1395,7 +1424,7 @@ Each change updates the documents it makes false, in the same pull request:
 | add a rate limit, an input limit or a notification | the matching table here |
 | record a new kind of admin action, or change who reads the audit log | the table and the rules under "Audit log" here |
 | add a file to `src/lib/`, or a convention later sessions must follow | "Where things are" or "Conventions" here |
-| add a page | its title, and a row in the table of `tests/b13-accessibility.test.ts` |
+| add a page | its title, and a row in the table of `tests/b13-accessibility.test.ts`; if it can answer 404, the rule in its title, a row in `tests/a9-refused-pages.test.ts` and, when it is not for some role at all, its address in `src/proxy.ts` |
 | change what messages store, show or promise, or who takes part | `docs/messages-threat-model.md`, the `messages_know_…` strings, and "Messages" here |
 | change how tests are written or run | `tests/README.md` |
 | ship a feature from `ROADMAP.md` | mark it shipped in `ROADMAP.md`, and add what a later session needs to know here |

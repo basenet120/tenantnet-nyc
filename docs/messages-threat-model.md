@@ -134,7 +134,8 @@ See [What a court can be given](#what-a-court-can-be-given).
   count, no email, and the answer an address that leads nowhere gives. Asked by hand for the
   page's data (the header `rsc: 1`), that answer has one header more, which Next.js adds
   (`x-nextjs-rewritten-path`). It says that the address is treated in a special way, and
-  nothing about the building. That the site can do this is no secret in any case: the code
+  nothing about the building. It also takes a millisecond or two longer, because the site first
+  looks up who is asking; whoever measures many requests may see that. That the site can do this is no secret in any case: the code
   is public, and so are the words of its pages. Whether anybody here uses it is not said.
 - **With a door code** (a photograph of one is enough) somebody is signed in as that
   household without a password. They then see the page that offers to turn messages on, and

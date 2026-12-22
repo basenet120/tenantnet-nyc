@@ -1,18 +1,15 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PrintRecord } from "@/components/print-record";
 import { newYorkTime } from "@/lib/audit-log";
 import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
+import { titled } from "@/lib/page-title";
 import { agentText, roleText, senderText } from "@/lib/report-wording";
 import { readReport } from "@/lib/reports";
 import { getSiteUrl } from "@/lib/site-url";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getAppStrings();
-  return { title: t("print_report_heading") };
-}
+export const generateMetadata = titled("print_report_heading", (session, { id }) => readReport(session, id));
 
 /**
  * A sent report as a record to print: what was sent, to whom and when, and what has

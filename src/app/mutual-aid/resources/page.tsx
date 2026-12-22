@@ -9,7 +9,7 @@ import { getAppStrings } from "@/lib/get-app-strings";
 import { mutualAidReader } from "@/lib/mutual-aid";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("resources_title");
+export const generateMetadata = titled("resources_title", mutualAidReader);
 
 /**
  * The list of local resources of the viewer's building: businesses and services nearby

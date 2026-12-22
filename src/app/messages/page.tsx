@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Messages } from "@/components/messages";
@@ -9,11 +8,7 @@ import { mayMessage, messageTag } from "@/lib/messages";
 import { titled } from "@/lib/page-title";
 import { roleText } from "@/lib/role-wording";
 
-/** Not titled for whoever is answered as if there were no such page: a 404 has the site's title. */
-export async function generateMetadata(): Promise<Metadata> {
-  const session = await getSession();
-  return session && mayMessage(session) ? titled("messages_title")() : {};
-}
+export const generateMetadata = titled("messages_title", mayMessage);
 
 /**
  * Private messages between two accounts of the building. The server knows only who is signed

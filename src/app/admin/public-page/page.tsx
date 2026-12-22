@@ -11,7 +11,7 @@ import { MIN_SHOWN, readPublicPageSettings } from "@/lib/public-page";
 import { getSiteUrl } from "@/lib/site-url";
 import { adminTitled } from "@/lib/page-title";
 
-export const generateMetadata = adminTitled("public_page_title");
+export const generateMetadata = adminTitled("public_page_title", (session) => can(session, "public_page"));
 
 /**
  * Where the building's public page is opened and closed, with what will be public shown

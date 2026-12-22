@@ -10,7 +10,7 @@ import { getAppStrings } from "@/lib/get-app-strings";
 import { currentSkillListings, mutualAidReader } from "@/lib/mutual-aid";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("skills_title");
+export const generateMetadata = titled("skills_title", mutualAidReader);
 
 /**
  * The skills directory of the viewer's building: the households that chose to say what
