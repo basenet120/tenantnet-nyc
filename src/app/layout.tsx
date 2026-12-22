@@ -5,9 +5,10 @@ import { I18nProvider } from "@/components/i18n-provider";
 import { AppFooter } from "@/components/app-footer";
 import { Breadcrumb, BreadcrumbProvider } from "@/components/breadcrumb";
 import { FocusKeeper } from "@/components/focus-keeper";
+import { LeaveOnSignOut } from "@/components/leave-on-sign-out";
 import { NavigationCursor } from "@/components/navigation-cursor";
 import { getAppStrings } from "@/lib/get-app-strings";
-import { getSession } from "@/lib/auth";
+import { accountTag, getSession } from "@/lib/auth";
 import { accessOf } from "@/lib/permissions";
 import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
@@ -93,8 +94,7 @@ export default async function RootLayout({
   // The footer lists the links this visitor can use, and the trail at the top names only the
   // pages that exist for this visitor: they are told what kind of account is
   // looking and, for an admin, what its role holds. A layout is not rendered again on
-  // navigation, so whatever signs someone in or out calls router.refresh() to have this
-  // read again.
+  // navigation, so whatever signs someone in calls router.refresh() to have this read again.
   const access = accessOf(await getSession());
 
   return (
@@ -112,6 +112,7 @@ export default async function RootLayout({
           <a href="#content" className="skip-link">{t("a11y_skip")}</a>
           <NavigationCursor />
           <FocusKeeper />
+          <LeaveOnSignOut account={await accountTag()} />
           <BreadcrumbProvider>
             <Breadcrumb access={access} />
             {/* The one <main> of every page: a page does not draw its own. */}

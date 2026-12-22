@@ -100,7 +100,6 @@
   "settings_logout": "Log Out",
   "settings_logout_desc": "End your session on this device",
   "settings_logging_out": "Logging out...",
-  "settings_logged_out": "Logged out",
   "settings_error": "Something went wrong",
   "settings_load_error": "Failed to load settings",
 
