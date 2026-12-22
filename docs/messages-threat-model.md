@@ -575,9 +575,10 @@ password unlocks, on a server that could try passwords, would be weaker than non
   address, a page title, the browser's history, an error or a log. It is shown as text, and
   an address in it is not a link. It is dropped when the page is left, when another tab signs
   out and when the session ends. A text that was not sent stays in the form until then.
-- Browsers are asked not to translate the messages and not to check their spelling
-  (`translate="no"`, `spellcheck="false"`): some do both by sending the text to the company
-  that made them. An extension of the browser can read the page all the same.
+- Browsers are asked not to translate the messages, not to check their spelling and not to
+  propose how a sentence goes on (`translate="no"`, `spellcheck="false"`,
+  `writingsuggestions="false"`): some do these things by sending the text to the company that
+  made them. An extension of the browser can read the page all the same.
 - The site does not translate messages: the translation service would have to read them.
 
 ## What a court can be given

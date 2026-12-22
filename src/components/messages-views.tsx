@@ -14,8 +14,9 @@ import { ToggleSwitch } from "./toggle-switch";
 // Each is drawn from what it is given. ./messages.tsx holds that, and does what is asked.
 //
 // A message is shown as text, in the direction of its own letters. An address in it is not a
-// link, and nothing is fetched for it. Browsers are asked not to translate it and not to check
-// its spelling: some do both by sending the text to the company that made them.
+// link, and nothing is fetched for it. Browsers are asked not to translate it, not to check
+// its spelling and not to propose how it goes on: some do these things by sending the text to
+// the company that made them.
 
 /** What a view can ask for. `account` is another account, `lines` are browsers as a View names them. */
 export type Actions = {
@@ -35,6 +36,9 @@ export type Actions = {
 };
 
 type Translate = ReturnType<typeof useI18n>["t"];
+
+/** Asks the browser not to finish sentences. React's types do not know this attribute yet. */
+const NO_SUGGESTIONS = { writingsuggestions: "false" };
 
 const NOTICE = "space-y-3 border-2 border-amber bg-[var(--color-amber)]/10 px-4 py-3 text-sm text-offwhite";
 const SMALL = "text-xs text-[var(--color-text-secondary)]";
@@ -513,6 +517,7 @@ function WriteForm({ name, busy, send }: { name: string; busy: boolean; send: (t
           translate="no"
           autoComplete="off"
           spellCheck={false}
+          {...NO_SUGGESTIONS}
           aria-describedby="message-limit"
           aria-invalid={refused === "long"}
         />

@@ -121,7 +121,8 @@ describe("a conversation", () => {
   });
 
   it("asks the browser to keep the text to itself: not translated, not spell-checked", () => {
-    expect(/<textarea[^>]*>/.exec(conversation())![0]).toMatch(/translate="no".*spellCheck="false"|spellCheck="false".*translate="no"/i);
+    const field = /<textarea[^>]*>/.exec(conversation())![0].toLowerCase();
+    for (const asked of ['translate="no"', 'spellcheck="false"', 'writingsuggestions="false"', 'autocomplete="off"']) expect(field).toContain(asked);
   });
 
   it("says that the clock is wrong, in the list as well", () => {
