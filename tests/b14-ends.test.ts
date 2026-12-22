@@ -135,7 +135,10 @@ describe("a door code that is replaced", () => {
       { account: former, open: false, earlier: true },
       { account: n.account(), open: true, earlier: false },
     ]);
-    await s.b.look(n.account());
+    // It is not taken for the one that was known under this name.
+    expect((await s.b.look(n.account())).conversation!.news).toMatchObject({ another: true });
+    expect(await refusalOf(s.b.send(n.account(), "Still you?"))).toBe("news");
+    await acceptAll(s.b, n);
     await s.b.send(n.account(), "Welcome");
     expect(await reads(n, s.b)).toEqual(["Welcome"]);
 
@@ -151,6 +154,7 @@ describe("a door code that is replaced", () => {
     const n = await browserOfUnit(await moveIn(s.unitA.id));
     await n.send(s.b.account(), "Hello from the new neighbors");
 
+    await acceptAll(s.b, n);
     expect(await reads(s.b, n)).toEqual(["Hello from the new neighbors"]);
   });
 
@@ -478,6 +482,34 @@ describe("a browser that is added while the account changes", () => {
 
     expect(await refusalOf(page.turnOn(PASSWORD))).toBe("changed");
     expect(await countMessages()).toMatchObject({ accounts: 0, browsers: 0 });
+  });
+});
+
+describe("an account that has ended and that nobody has a message of", () => {
+  it("goes with the last message that somebody had of it", async () => {
+    const s = await scene();
+    const former = s.a.account();
+    const isThere = async () => (await prisma.messageAccount.count({ where: { id: former } })) > 0;
+    await rotate(s, s.unitA.id);
+
+    await s.b.deleteConversation(former);
+    expect(await isThere()).toBe(true);
+    await s.rep.deleteConversation(former);
+    expect(await isThere()).toBe(false);
+  });
+
+  it("leaves nothing behind at once, if there never was one", async () => {
+    const building = await createBuilding();
+    const [other, repAccount, unit] = [await createAdmin("tenant_rep", building.id), await createRep(building.id), await createHousehold(building.id, { label: "3A" })];
+    const rep = await browserOfAdmin(repAccount);
+    await (await browserOfUnit(unit)).block(rep.account(), true);
+    const { id } = await prisma.adminMembership.findFirstOrThrow({ where: { adminId: repAccount.id } });
+
+    await signInAsAdmin(other);
+    expect((await takeRole(apiRequest(`/api/admin/members/${id}`, { method: "DELETE" }), withId(id))).status).toBe(200);
+    expect(await countMessages()).toEqual({ accounts: 1, browsers: 1, messages: 0, envelopes: 0, blocks: 0 });
+    expect((await rotate({ repAccount: other }, unit.id)).status).toBe(200);
+    expect(await countMessages()).toEqual({ accounts: 0, browsers: 0, messages: 0, envelopes: 0, blocks: 0 });
   });
 });
 

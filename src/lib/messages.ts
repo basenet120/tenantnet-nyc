@@ -130,16 +130,20 @@ const tagOf = (owner: string) => createHash("sha256").update(`tenantnet messages
  * included.
  */
 export function messageWhere(me: Asker, other?: string): Prisma.SealedMessageWhereInput {
-  return {
-    buildingId: me.buildingId,
-    day: { gte: newYorkDate(MESSAGE_LIMITS.days) },
-    OR: [
-      { fromId: me.account, ...(other !== undefined && { toId: other }) },
-      { toId: me.account, ...(other !== undefined && { fromId: other }) },
-    ],
-    envelopes: { some: { browser: { accountId: me.account } } },
-  };
+  return { ...ofAccount(me, other), day: { gte: newYorkDate(MESSAGE_LIMITS.days) }, envelopes: { some: { browser: { accountId: me.account }, ...A_COPY } } };
 }
+
+/** What `me`'s account wrote or was sent, whatever has become of it: to delete it, and for messageWhere(). */
+const ofAccount = (me: Asker, other?: string): Prisma.SealedMessageWhereInput => ({
+  buildingId: me.buildingId,
+  OR: [
+    { fromId: me.account, ...(other !== undefined && { toId: other }) },
+    { toId: me.account, ...(other !== undefined && { fromId: other }) },
+  ],
+});
+
+/** An envelope with something in it. An empty one is there for the writer's sake alone: see take(). */
+const A_COPY = { sealed: { not: null } } satisfies Prisma.SealedEnvelopeWhereInput;
 
 /** Another account, as `me` is shown it. */
 export type Person = {
@@ -257,7 +261,7 @@ export async function look(me: Asker, other: string | undefined, want: readonly 
     select: { id: true, fromId: true, browserId: true, browserKey: true },
   });
   const envelopes = await prisma.sealedEnvelope.findMany({ where: { browserId: me.browser, messageId: { in: [...want] } }, select: { messageId: true, enc: true, sealed: true } });
-  const envelopeOf = new Map(envelopes.map(({ messageId, enc, sealed }) => [messageId, { enc: toBase64url(enc), sealed: toBase64url(sealed) }]));
+  const envelopeOf = new Map(envelopes.map(({ messageId, enc, sealed }) => [messageId, enc && sealed && { enc: toBase64url(enc), sealed: toBase64url(sealed) }]));
   return {
     ...shown,
     conversation: {
@@ -281,9 +285,11 @@ export type NotTaken = "browsers" | "closed" | "blocking" | "full";
 
 /**
  * Stores a message, once: the same one handed in again is answered as the first time.
- * Null when `to` does not exist for `me`. Whoever blocked `me` gets no copy, and `me` gets the
- * answer it always gets: nothing here may depend on that in a way `me` could see. What
- * follows a stored message is in afterMessage(), once the answer is out.
+ * Null when `to` does not exist for `me`. Whoever blocked `me` gets no copy, and `me` is not
+ * told: the same rows are stored as always, and that account's envelopes are left empty. `me`
+ * can find out which rows there are, by deleting its own copies and handing the same message
+ * in again. So a block may never change which rows there are, here or in sweep(). What follows
+ * a stored message is in afterMessage(), once the answer is out.
  */
 export async function take(me: Asker, { id, to, envelopes }: HandedIn): Promise<"stored" | NotTaken | null> {
   const person = await personOf(me, to);
@@ -304,8 +310,8 @@ export async function take(me: Asker, { id, to, envelopes }: HandedIn): Promise<
     const current = [...own, ...others].map((browser) => browser.id).sort();
     if (!writer || envelopes.map(({ browser }) => browser).sort().join() !== current.join()) return "browsers";
 
-    // Counted over the copies `me` holds. Over all of them, the count would fall when `me`
-    // deletes its own only if the other had been given none: it would tell of the block.
+    // Counted over the copies `me` holds: over all of them it would tell when the other side
+    // deletes its own.
     if ((await tx.sealedMessage.count({ where: { AND: [messageWhere(me, to), { fromId: me.account }] } })) >= MESSAGE_LIMITS.waiting) return "full";
 
     // The writer's browser is written down with its key, so that what it wrote can be opened
@@ -315,8 +321,8 @@ export async function take(me: Asker, { id, to, envelopes }: HandedIn): Promise<
     if (count === 0) return (await tx.sealedMessage.count({ where: stored })) > 0 ? "stored" : "browsers";
 
     const refused = (await tx.messageBlock.count({ where: { blockerId: to, blockedId: me.account } })) > 0;
-    const kept = refused ? envelopes.filter(({ browser }) => own.some((mine) => mine.id === browser)) : envelopes;
-    await tx.sealedEnvelope.createMany({ data: kept.map(({ browser, enc, sealed }) => ({ messageId: id, browserId: browser, enc, sealed })) });
+    const empty = (browser: string) => refused && others.some((theirs) => theirs.id === browser);
+    await tx.sealedEnvelope.createMany({ data: envelopes.map(({ browser, enc, sealed }) => ({ messageId: id, browserId: browser, ...(empty(browser) ? { enc: null, sealed: null } : { enc, sealed }) })) });
     return "stored";
   });
 }
@@ -329,7 +335,7 @@ export async function take(me: Asker, { id, to, envelopes }: HandedIn): Promise<
  */
 export async function afterMessage(id: string): Promise<void> {
   // Asked in one question: a browser may be removed while this runs.
-  const reader = await prisma.messageAccount.findFirst({ where: { received: { some: { id } }, browsers: { some: { envelopes: { some: { messageId: id } } } } }, select: { id: true } });
+  const reader = await prisma.messageAccount.findFirst({ where: { received: { some: { id } }, browsers: { some: { envelopes: { some: { messageId: id, ...A_COPY } } } } }, select: { id: true } });
   if (reader) await tell(reader.id);
   await clearOldMessages();
 }
@@ -360,7 +366,7 @@ export async function deleteConversation(me: Asker, other: string): Promise<bool
   if (!(await personOf(me, other))) return false;
   await prisma.$transaction(async (tx) => {
     await alone(tx);
-    await tx.sealedEnvelope.deleteMany({ where: { browser: { accountId: me.account }, message: messageWhere(me, other) } });
+    await tx.sealedEnvelope.deleteMany({ where: { browser: { accountId: me.account }, message: ofAccount(me, other) } });
     await sweep(tx);
   });
   return true;
@@ -490,18 +496,24 @@ export async function endMessages(tx: Db, of: { unitId: string } | { memberships
   const accounts = (await tx.messageAccount.findMany({ where, select: { id: true } })).map(({ id }) => id);
   await tx.messageBlock.deleteMany({ where: { OR: [{ blockerId: { in: accounts } }, { blockedId: { in: accounts } }] } });
   await removeBrowsers(tx, { accountId: { in: accounts } });
+  await tx.messageAccount.deleteMany({ where: { id: { in: accounts }, ...UNUSED } });
 }
+
+/** No browser, and nobody has a message of it or to it. */
+const UNUSED = { browsers: { none: {} }, written: { none: {} }, received: { none: {} } } satisfies Prisma.MessageAccountWhereInput;
 
 /**
  * Deletes what nobody can read any more: messages that are too old or of which no browser has
- * a copy, and accounts that nothing refers to. An account without a browser wants no email.
- * Who blocked whom stays: turning messages off and on again is no way around a block. Only
- * inside alone().
+ * an envelope, and accounts that have ended and that nobody has a message of. One that lasts
+ * stays without a browser, and so does who blocked whom: turning messages off and on again is
+ * no way around a block. Nor does it tell of one, as it would if only those that are blocked
+ * found their old id again. Only inside alone().
  */
 async function sweep(tx: Db): Promise<void> {
   await tx.sealedMessage.deleteMany({ where: { OR: [{ day: { lt: newYorkDate(MESSAGE_LIMITS.days) } }, { envelopes: { none: {} } }] } });
-  await tx.messageAccount.updateMany({ where: { wantsEmail: true, browsers: { none: {} } }, data: { wantsEmail: false } });
-  await tx.messageAccount.deleteMany({ where: { browsers: { none: {} }, written: { none: {} }, received: { none: {} }, blocks: { none: {} }, blockedBy: { none: {} } } });
+  await tx.messageAccount.updateMany({ where: { browsers: { none: {} } }, data: { wantsEmail: false, emailedOn: null } });
+  const unused = await tx.messageAccount.findMany({ where: UNUSED, select: ACCOUNT });
+  await tx.messageAccount.deleteMany({ where: { id: { in: unused.filter((account) => !lasts(account)).map(({ id }) => id) } } });
 }
 
 /** The same by itself: after a message was sent, and once a week. */

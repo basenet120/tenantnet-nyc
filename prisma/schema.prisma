@@ -1010,14 +1010,16 @@ model SealedMessage {
   @@map("sealed_messages")
 }
 
-// One message, locked for one browser. It goes with either of them.
+// One message, locked for one browser. It goes with either of them. An empty one stands for a
+// message to a household that had blocked the writer: the writer could find out if there was
+// none, by deleting its own and sending the same message again.
 model SealedEnvelope {
   id        String @id @default(uuid())
   messageId String @map("message_id")
   browserId String @map("browser_id")
-  // 65 and 3,088 bytes, whatever the text (CHECK "sealed_envelopes_sizes").
-  enc       Bytes
-  sealed    Bytes
+  // 65 and 3,088 bytes, whatever the text, or neither (CHECK "sealed_envelopes_sizes").
+  enc       Bytes?
+  sealed    Bytes?
 
   message SealedMessage  @relation(fields: [messageId], references: [id], onDelete: Cascade)
   browser MessageBrowser @relation(fields: [browserId], references: [id], onDelete: Cascade)

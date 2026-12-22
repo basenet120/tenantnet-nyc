@@ -44,8 +44,8 @@ CREATE TABLE "sealed_envelopes" (
     "id" TEXT NOT NULL,
     "message_id" TEXT NOT NULL,
     "browser_id" TEXT NOT NULL,
-    "enc" BYTEA NOT NULL,
-    "sealed" BYTEA NOT NULL,
+    "enc" BYTEA,
+    "sealed" BYTEA,
 
     CONSTRAINT "sealed_envelopes_pkey" PRIMARY KEY ("id")
 );
@@ -142,7 +142,11 @@ ALTER TABLE "message_accounts" ADD CONSTRAINT "message_accounts_owner" CHECK (
 ALTER TABLE "message_browsers" ADD CONSTRAINT "message_browsers_public_key" CHECK (octet_length("public_key") = 65 AND get_byte("public_key", 0) = 4);
 ALTER TABLE "message_browsers" ADD CONSTRAINT "message_browsers_secret_hash" CHECK ("secret_hash" ~ '^[0-9a-f]{64}$');
 ALTER TABLE "sealed_messages" ADD CONSTRAINT "sealed_messages_browser_key" CHECK (octet_length("browser_key") = 65);
-ALTER TABLE "sealed_envelopes" ADD CONSTRAINT "sealed_envelopes_sizes" CHECK (octet_length("enc") = 65 AND octet_length("sealed") = 3088);
+-- An envelope is full or empty, and never half of one.
+ALTER TABLE "sealed_envelopes" ADD CONSTRAINT "sealed_envelopes_sizes" CHECK (
+  ("enc" IS NULL AND "sealed" IS NULL)
+  OR ("enc" IS NOT NULL AND "sealed" IS NOT NULL AND octet_length("enc") = 65 AND octet_length("sealed") = 3088)
+);
 
 -- Nobody writes to or blocks their own account.
 ALTER TABLE "sealed_messages" ADD CONSTRAINT "sealed_messages_two_accounts" CHECK ("from_id" <> "to_id");

@@ -14,7 +14,8 @@ import { calendarDay, newYorkLocal } from "./new-york-time";
 //   nothing is written until it is accepted, and what it wrote is held back. Only the first
 //   time an account is looked at are its keys taken as they come, until the two sides
 //   compare their safety number.
-// - what an account is called, once it was accepted under a name.
+// - what an account is called, once it was accepted under a name. Another account under that
+//   name is news as a whole, the first time as well.
 // - what a message says, who wrote it and to whom: open() decides that.
 //
 // The text of a message is in the memory of this page and nowhere else: `opened`, and what
@@ -40,15 +41,15 @@ export type Listed = Omit<Person, "messages"> & { unread: number };
 
 export type Conversation = {
   person: Listed;
-  /** What has to be accepted before anything is written: browsers, or another name than `before`. */
-  news: { browsers: Stranger[]; before: { name: string | null; role: string | null } | null } | null;
+  /** What has to be accepted before anything is written: browsers, another name than `before`, or all of it, if `another` account that is known here has this name. */
+  news: { browsers: Stranger[]; before: { name: string | null; role: string | null } | null; another: boolean } | null;
   /** Oldest first, by the time each says it was written. */
   messages: { id: string; mine: boolean; at: number; text: string }[];
   /** How many were written in a browser that has not been accepted: they are not shown. */
   held: number;
   /** How many could not be opened. */
   unreadable: number;
-  /** The safety number, in twelve groups. Empty if the other side has no browser. */
+  /** The safety number, in twelve groups. Empty if the other side has no browser, and while a browser of the own side is news. */
   number: string[];
   /** The browsers it stands for, on either side. */
   stands: { ours: string[]; theirs: string[] };
@@ -76,6 +77,14 @@ const NOBODY: Known = { name: null, role: null, keys: [], former: [], compared: 
 
 /** Which of `lines` have not been accepted. A browser that was there, went, and is there again has not: it may have been stolen. */
 const strangers = ({ keys, former }: Known, current: string[], writers: string[]) => unique([...current.filter((line) => !keys.includes(line)), ...writers.filter((line) => !keys.includes(line) && !former.includes(line))]);
+
+/**
+ * Whether an account that is known here has the name of `person`, which is not. Which account is
+ * 5B is for the site to say: a new one could take the place of the old, with other keys, and
+ * would come for the first time. So does a new household, or whoever replaced a door code and
+ * registered the unit. Admins without a name are told apart by their role, which is what is shown.
+ */
+const isNamesake = (known: Kept["known"], { name, role }: Person) => name !== null && [...known.values()].some((one) => one.name === name && (name !== "" || one.role === role));
 
 /** Browsers that were accepted and are not there any more are only good for what they wrote. */
 const settled = (known: Known, current: string[], both: string[]): Known => ({
@@ -191,9 +200,11 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
     if (other !== undefined && person && answer.conversation) {
       const theirs = answer.conversation.browsers.map(lineOf);
       // The first time: taken as it comes. Comparing the safety number is what makes up for that.
-      const before = known.get(other) ?? { ...NOBODY, name: person.name, role: person.role, keys: unique([...theirs, ...writersOf(answer, other, false)]) };
-      const after = settled(before, theirs, [...ours, ...theirs]);
-      known.set(other, after);
+      // A namesake is not: nothing is written down of it before it is accepted.
+      const first = isNamesake(known, person) ? undefined : { ...NOBODY, name: person.name, role: person.role, keys: unique([...theirs, ...writersOf(answer, other, false)]) };
+      const before = known.get(other) ?? first;
+      const after = before ? settled(before, theirs, [...ours, ...theirs]) : NOBODY;
+      if (before) known.set(other, after);
       // One that cannot be opened has been told of as well. One that is held back is still to be read.
       const told = person.messages.filter((id) => {
         const one = openedIn(other, id);
@@ -217,10 +228,12 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
 
   const ownNews = (kept: Kept, answer: Look, other?: string) => strangers(kept.known.get(answer.account) ?? NOBODY, answer.browsers.map(lineOf), writersOf(answer, other, true));
 
-  function newsOf(kept: Kept, answer: Look, person: Person): { lines: string[]; before: { name: string | null; role: string | null } | null } {
-    const known = kept.known.get(person.account) ?? NOBODY;
-    const renamed = person.name !== null && (person.name !== known.name || person.role !== known.role);
-    return { lines: strangers(known, answer.conversation!.browsers.map(lineOf), writersOf(answer, person.account, false)), before: renamed ? { name: known.name, role: known.role } : null };
+  /** What is to be accepted of the other side, or null. After a look, only a namesake is not known. */
+  function newsOf(kept: Kept, answer: Look, person: Person): { lines: string[]; before: { name: string | null; role: string | null } | null; another: boolean } | null {
+    const known = kept.known.get(person.account);
+    const lines = strangers(known ?? NOBODY, answer.conversation!.browsers.map(lineOf), writersOf(answer, person.account, false));
+    const renamed = known !== undefined && person.name !== null && (person.name !== known.name || person.role !== known.role);
+    return lines.length > 0 || renamed || !known ? { lines, before: renamed ? { name: known.name, role: known.role } : null, another: !known } : null;
   }
 
   function listed(kept: Kept, { messages, ...person }: Person): Listed {
@@ -232,8 +245,10 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
   async function conversationIn(kept: Kept, answer: Look, person: Person): Promise<Conversation> {
     const { browsers, messages } = answer.conversation!;
     const [self, known] = [kept.known.get(answer.account) ?? NOBODY, kept.known.get(person.account) ?? NOBODY];
-    const { lines, before } = newsOf(kept, answer, person);
+    const news = newsOf(kept, answer, person);
     const stands = { ours: answer.browsers.map(lineOf), theirs: browsers.map(lineOf) };
+    // With a browser in it that the account's own side has not looked at, it would vouch for that one as well.
+    const isReady = browsers.length > 0 && ownNews(kept, answer, person.account).length === 0;
     // Each message once, however often the site lists it.
     const all = unique(messages.map(({ id }) => id)).flatMap((id) => {
       const one = openedIn(person.account, id);
@@ -242,11 +257,11 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
     const shown = all.filter((one) => isShown(one.mine ? self : known, one));
     return {
       person: listed(kept, person),
-      news: lines.length > 0 || before ? { browsers: await named(lines, new Map()), before } : null,
+      news: news && { browsers: await named(news.lines, new Map()), before: news.before, another: news.another },
       messages: shown.map(({ id, mine, message }) => ({ id, mine, ...message! })).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
       held: all.filter(({ message }) => message).length - shown.length,
       unreadable: all.filter(({ message }) => !message).length,
-      number: browsers.length > 0 ? await safetyNumber(subtle, { account: answer.account, browsers: answer.browsers }, { account: person.account, browsers }) : [],
+      number: isReady ? await safetyNumber(subtle, answer.browsers, browsers) : [],
       stands,
       compared: known.compared.length === 0 ? "no" : [...stands.ours, ...stands.theirs].every((line) => known.compared.includes(line)) ? "yes" : "changed",
     };
@@ -280,8 +295,7 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
       const person = answer.people.find(({ account }) => account === other);
       if (isClockWrong(answer)) throw new Refused("clock");
       if (!person?.open || !answer.conversation) throw new Refused("closed");
-      const { lines, before } = newsOf(kept, answer, person);
-      if (lines.length > 0 || before || ownNews(kept, answer, other).length > 0) throw new Refused("news");
+      if (newsOf(kept, answer, person) || ownNews(kept, answer, other).length > 0) throw new Refused("news");
 
       const course = { id, from: answer.account, to: other };
       const readers = [...answer.browsers, ...answer.conversation.browsers];
@@ -315,8 +329,8 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
 
   // ─── What the account's owner decides ───────────────────
 
-  /** Accepts the browsers `lines` of an account, which were shown to its owner, and what it is called now. */
-  async function accept(account: string, lines: string[], called?: { name: string | null; role: string | null }): Promise<void> {
+  /** Accepts the browsers `lines` of an account, and what it is called: both as they were shown. */
+  async function accept(account: string, lines: string[], called: { name: string | null; role: string | null }): Promise<void> {
     await change((kept) => kept && { ...kept, known: new Map(kept.known).set(account, accepted(kept, account, lines, called)) });
   }
 
@@ -332,8 +346,8 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
 
   /** The two sides have compared the number that was shown, and it was the same. */
   async function confirm({ person: { account, name, role }, stands }: Conversation): Promise<void> {
-    // It says that both sides were told of the same browsers. Whether the account's own are its
-    // own only its owner knows: those are accepted by acceptOwn() and not by this.
+    // It says that both sides were told of the same keys. Whether the account's own are its own
+    // only its owner knows: those are accepted by acceptOwn() before there is a number, and not by this.
     await change((kept) => kept && { ...kept, known: new Map(kept.known).set(account, { ...accepted(kept, account, stands.theirs, { name, role }), compared: [...stands.ours, ...stands.theirs] }) });
   }
 

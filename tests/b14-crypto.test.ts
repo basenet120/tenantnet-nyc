@@ -324,40 +324,54 @@ describe("how it travels", () => {
 // ─── The numbers two people compare ──────────────────────
 
 describe("the safety number", () => {
-  const side = async (digit: string, browsers: number) => ({ account: uuid(digit), browsers: await Promise.all(Array.from({ length: browsers }, async (_, index) => shown(await newBrowser(String(6 + index))))) });
+  const browsers = (count: number) => Promise.all(Array.from({ length: count }, async (_, index) => shown(await newBrowser(String(6 + index)))));
 
   it("is what the protocol says, worked out here a second time", async () => {
-    const [one, other] = [await side("1", 2), await side("2", 1)];
-    const half = ({ account, browsers }: typeof one) => {
-      const lines = ["tenantnet messages number v1", account, ...browsers.map(({ id, key }) => `${id} ${key}`).sort()];
+    const [ours, theirs] = [await browsers(2), await browsers(1)];
+    const half = (side: typeof ours) => {
+      const lines = ["tenantnet messages number v1", ...side.map(({ key }) => key).sort()];
       const hash = createHash("sha256").update(lines.join("\n")).digest();
       return [0, 5, 10, 15, 20, 25].map((at) => (BigInt(`0x${hash.subarray(at, at + 5).toString("hex")}`) % BigInt(100_000)).toString().padStart(5, "0"));
     };
-    expect(await halfNumber(subtle, one)).toEqual(half(one));
-    expect(await safetyNumber(subtle, one, other)).toEqual([...half(one), ...half(other)]);
+    expect(await halfNumber(subtle, ours)).toEqual(half(ours));
+    const [first, second] = [half(ours).join(" "), half(theirs).join(" ")].sort();
+    expect((await safetyNumber(subtle, ours, theirs)).join(" ")).toBe(`${first} ${second}`);
   });
 
   it("is the same on both screens, whatever order the browsers come in", async () => {
-    const [one, other] = [await side("1", 3), await side("2", 2)];
-    const number = await safetyNumber(subtle, one, other);
-    expect(number).toHaveLength(12);
-    for (const group of number) expect(group).toMatch(/^[0-9]{5}$/);
-    expect(await safetyNumber(subtle, { ...other, browsers: [...other.browsers].reverse() }, { ...one, browsers: [...one.browsers].reverse() })).toEqual(number);
+    // Several pairs, so that the smaller half is now the one's and now the other's.
+    for (let pair = 0; pair < 8; pair++) {
+      const [ours, theirs] = [await browsers(3), await browsers(2)];
+      const number = await safetyNumber(subtle, ours, theirs);
+      expect(number).toHaveLength(12);
+      for (const group of number) expect(group).toMatch(/^[0-9]{5}$/);
+      expect(await safetyNumber(subtle, [...theirs].reverse(), [...ours].reverse())).toEqual(number);
+    }
   });
 
   it("changes with a browser added, removed or given another key, on either side", async () => {
-    const [one, other] = [await side("1", 2), await side("2", 2)];
-    const number = (await safetyNumber(subtle, one, other)).join(" ");
-    const added = shown(await newBrowser("9"));
+    const [ours, theirs, [added]] = [await browsers(2), await browsers(2), await browsers(1)];
+    const number = (await safetyNumber(subtle, ours, theirs)).join(" ");
     const variants = [
-      [{ ...one, browsers: [...one.browsers, added] }, other],
-      [one, { ...other, browsers: [...other.browsers, added] }],
-      [one, { ...other, browsers: other.browsers.slice(1) }],
-      [one, { ...other, browsers: [other.browsers[0], { ...other.browsers[1], key: added.key }] }],
-      [one, { ...other, browsers: [other.browsers[0], { ...other.browsers[1], id: added.id }] }],
-      [one, { ...other, account: uuid("7") }],
-    ] as const;
+      [[...ours, added], theirs],
+      [ours, [...theirs, added]],
+      [ours, theirs.slice(1)],
+      [ours, [theirs[0], { ...theirs[1], key: added.key }]],
+    ];
     for (const [a, b] of variants) expect((await safetyNumber(subtle, a, b)).join(" ")).not.toBe(number);
+  });
+
+  // Whoever runs the site hands out the ids, and does it when it has seen the keys. With an id in
+  // the number it could try ids for the true keys and for its own until two numbers are the same.
+  it("is made of the keys, and of nothing the site chooses", async () => {
+    const [ours, theirs] = [await browsers(2), await browsers(2)];
+    const renamed = (side: typeof ours) => side.map(({ key }) => ({ id: crypto.randomUUID(), key }));
+    expect(await safetyNumber(subtle, renamed(ours), renamed(theirs))).toEqual(await safetyNumber(subtle, ours, theirs));
+  });
+
+  it("is not worked out from what is no key: two of them in one text would count like two browsers", async () => {
+    const [one, other] = await browsers(2);
+    for (const key of [`${one.key}\n${other.key}`, `${one.key} `, "", one.key.slice(1)]) await expect(halfNumber(subtle, [{ id: one.id, key }]), JSON.stringify(key.length)).rejects.toThrow(TypeError);
   });
 
   it("names a browser by five digits, always the same ones", async () => {

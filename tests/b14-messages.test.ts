@@ -314,8 +314,8 @@ describe("blocking", () => {
     await a.deleteConversation(b.account());
     const usual = await asked(a, b.account());
     await a.deleteConversation(b.account());
-    const copies = () => prisma.sealedEnvelope.count({ where: { browserId: b.id(), message: { fromId: a.account() } } });
-    const before = await copies();
+    const envelopes = async () => (await prisma.sealedEnvelope.findMany({ where: { browserId: b.id(), message: { fromId: a.account() } } })).map(({ enc, sealed }) => (enc === null && sealed === null ? "empty" : "full")).sort();
+    const before = await envelopes();
 
     await b.block(a.account(), true);
 
@@ -324,19 +324,80 @@ describe("blocking", () => {
     expect(await reads(a, b)).toContain("While blocked");
     expect(await reads(b, a)).not.toContain("While blocked");
     expect((await b.look()).people.find(({ account }) => account === a.account())).toMatchObject({ blocked: true, unread: 0 });
-    expect(await copies()).toBe(before);
+    // Two were written since, and what is stored of them for 5B holds nothing. Not even one that is asked for by its id is given out.
+    expect(await envelopes()).toEqual(["empty", "empty", ...before]);
+    const { body } = await b.raw({ action: "look", with: a.account(), want: [lastSent(a).id] });
+    expect(JSON.stringify(body)).not.toContain(lastSent(a).id);
   });
 
-  it("is not told by the count of messages: it falls alike when the writer deletes its copies", async () => {
-    const { a, b } = await neighbors();
-    await b.look(a.account());
-    await b.block(a.account(), true);
-    await a.send(b.account(), "One");
-    await a.deleteConversation(b.account());
+  // Not the page's own requests alone: whoever wants to know can make any. The same ones are
+  // made twice, by somebody who is blocked and by somebody who is not, and answered alike.
+  type Neighbors = Awaited<ReturnType<typeof neighbors>>;
+  it.each<[string, (ask: (body: object) => Promise<void>, first: Sent, s: Neighbors) => Promise<void>]>([
+    ["hands a message in again after deleting it", async (ask, first) => {
+      await ask({ action: "delete", account: first.to });
+      await ask(first);
+    }],
+    ["does so from an account that has another browser by then", async (ask, first, { unitA }) => {
+      await ask({ action: "delete", account: first.to });
+      await browserOfUnit(unitA);
+      await ask(first);
+    }],
+    ["does so when the other side has added a browser", async (ask, first, { unitB }) => {
+      await ask({ action: "delete", account: first.to });
+      await browserOfUnit(unitB);
+      await ask(first);
+    }],
+    ["does so when the other side has turned messages off, and on again", async (ask, first, { b, unitB }) => {
+      await ask({ action: "delete", account: first.to });
+      await b.remove("all");
+      await ask(first);
+      await browserOfUnit(unitB);
+      await ask(first);
+    }],
+    ["does so when the other side has deleted the conversation as well", async (ask, first, { a, b }) => {
+      await ask({ action: "delete", account: first.to });
+      await b.deleteConversation(a.account());
+      await ask(first);
+    }],
+    ["uses its id for a message to somebody else after deleting it", async (ask, first, { b, rep }) => {
+      const envelopes = first.envelopes.map((one) => (one.browser === b.id() ? { ...one, browser: rep.id() } : one));
+      await ask({ action: "delete", account: first.to });
+      await ask({ ...first, to: rep.account(), envelopes });
+    }],
+  ])("answers a blocked account that %s like one that is not blocked", async (_, asks) => {
+    const answers = async (blocked: boolean) => {
+      const s = await neighbors();
+      const { a, b, rep } = s;
+      await b.block(a.account(), blocked);
+      await a.send(b.account(), "Do you get this?");
+      const first = lastSent(a);
+      const names = new Map([[a.account(), "3A"], [a.id(), "3A's browser"], [b.account(), "5B"], [b.id(), "5B's browser"], [rep.account(), "the rep"], [rep.id(), "the rep's browser"], [first.id, "the message"]]);
+      const answered: unknown[] = [];
+      await asks(async (body) => {
+        for (const one of [body, { action: "look", with: first.to }, { action: "look" }]) answered.push(await a.raw(one));
+      }, first, s);
+      // Ids by name, keys and locked texts by their length, and lists in no order: they are sorted by id.
+      const alike = (value: unknown): unknown => {
+        if (typeof value === "string") return names.get(value) ?? (value.length >= 36 ? `${value.length} letters` : value);
+        if (Array.isArray(value)) return value.map(alike).sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y)));
+        return value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, one]) => [key, alike(one)])) : value;
+      };
+      return answered.map(alike);
+    };
+    expect(await answers(true)).toEqual(await answers(false));
+  });
 
-    // Nobody holds a copy: the row is gone. Had it been given to 5B, 3A would see no difference.
-    expect(await prisma.sealedMessage.count()).toBe(0);
-    expect((await a.raw({ ...lastSent(a), id: crypto.randomUUID() })).status).toBe(200);
+  it("does not show in the id an account has after it turned messages off and on again, its own or the other's", async () => {
+    const ids = async (blocked: boolean) => {
+      const { a, b, unitA, unitB } = await neighbors();
+      const before = [a.account(), b.account()];
+      await b.block(a.account(), blocked);
+      for (const one of [a, b]) await one.remove("all");
+      const after = [(await browserOfUnit(unitA)).account(), (await browserOfUnit(unitB)).account()];
+      return after.map((id, i) => (id === before[i] ? "the same" : "a new one"));
+    };
+    expect(await ids(true)).toEqual(await ids(false));
   });
 
   it("stops the one that blocked from writing as well, until it unblocks", async () => {
@@ -478,16 +539,20 @@ describe("the browsers of an account", () => {
     expect(rowsChanged(before, await everyRow())).toEqual([]);
   });
 
-  it("all removed is messages turned off: nothing of the account is left that nobody needs", async () => {
-    const { a, b } = await neighbors();
+  it("all removed is messages turned off: whose account it is stays, and nothing else", async () => {
+    const { a, b, unitA } = await neighbors();
+    const account = a.account();
     await a.email(true);
-    await a.send(b.account(), "Hello");
+    await b.look(account);
+    await b.send(account, "Hello");
+    await runAfterResponse();
     await a.remove("all");
-    expect(await prisma.messageAccount.findFirst({ where: { unitId: { not: null }, browsers: { none: {} } }, select: { wantsEmail: true } })).toEqual({ wantsEmail: false });
+    await b.deleteConversation(account);
 
-    await b.deleteConversation((await prisma.sealedMessage.findFirstOrThrow()).fromId);
-
-    expect(await countMessages()).toMatchObject({ accounts: 2, messages: 0, envelopes: 0 });
+    expect(await countMessages()).toMatchObject({ accounts: 3, browsers: 2, messages: 0, envelopes: 0 });
+    expect(await prisma.messageAccount.findUnique({ where: { id: account } })).toEqual({ id: account, buildingId: unitA.buildingId, unitId: unitA.id, ownerSince: unitA.qrTokenCreatedAt, membershipId: null, wantsEmail: false, emailedOn: null });
+    // The neighbors know it by that when it turns messages on again.
+    expect((await browserOfUnit(unitA)).account()).toBe(account);
   });
 
   it("are added with a new secret each time", async () => {
@@ -844,6 +909,8 @@ describe("the database, by itself", () => {
       ["", () => prisma.sealedMessage.create({ data: { ...message, fromId: elsewhere.account() } })],
       ["sealed_envelopes_sizes", () => prisma.sealedEnvelope.create({ data: { ...envelope, enc: new Uint8Array(64) } })],
       ["sealed_envelopes_sizes", () => prisma.sealedEnvelope.create({ data: { ...envelope, sealed: new Uint8Array(3072) } })],
+      ["sealed_envelopes_sizes", () => prisma.sealedEnvelope.create({ data: { ...envelope, enc: null } })],
+      ["sealed_envelopes_sizes", () => prisma.sealedEnvelope.create({ data: { ...envelope, sealed: null } })],
       ["", () => prisma.sealedEnvelope.create({ data: { ...envelope, browserId: a.id() } })],
       ["message_blocks_two_accounts", () => prisma.messageBlock.create({ data: { blockerId: a.account(), blockedId: a.account() } })],
     ];

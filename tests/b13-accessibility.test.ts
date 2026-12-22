@@ -311,7 +311,8 @@ const messages = (() => {
   };
   const conversation = (of: Listed): Conversation => ({
     person: of,
-    news: { browsers: [stranger(4), stranger(5)], before: { name: "9Z", role: null } },
+    // One of them is an account under a known name, the others have changed.
+    news: { browsers: [stranger(4), stranger(5)], before: of === people[0] ? null : { name: "9Z", role: null }, another: of === people[0] },
     messages: [
       { id: "one", mine: false, at: Date.UTC(2026, 11, 20, 12), text: "المصعد معطل" },
       { id: "two", mine: true, at: Date.UTC(2026, 11, 20, 13), text: "https://example.test/<b>" },
@@ -319,7 +320,7 @@ const messages = (() => {
     held: 1,
     unreadable: 2,
     number: Array.from({ length: 12 }, (_, n) => String(n).repeat(5).slice(0, 5)),
-    stands: { ours: [], theirs: [] },
+    stands: { ours: ["browser-1 key"], theirs: ["browser-4 key"] },
     compared: "changed",
   });
   const nothing = () => {};

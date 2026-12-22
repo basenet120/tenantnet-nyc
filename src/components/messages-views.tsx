@@ -25,7 +25,7 @@ export type Actions = {
   again: () => void;
   /** Why it was not sent, or null. */
   send: (account: string, text: string) => Promise<Reason | null>;
-  accept: (account: string, lines: string[], called?: { name: string | null; role: string | null }) => void;
+  accept: (account: string, lines: string[], called: { name: string | null; role: string | null }) => void;
   acceptOwn: (lines: string[]) => void;
   confirm: (conversation: Conversation) => void;
   remove: (browser: string | "all") => void;
@@ -332,22 +332,24 @@ export function MessagesConversation({ person, view, household, arrived, busy, a
   );
 }
 
-/** What has changed on the other side since it was accepted: another browser, another name. Nothing is written until this is answered. */
+/** What has changed on the other side since it was accepted: another browser, another name, or another account under the name. Nothing is written until this is answered. */
 function News({ conversation: { person, news }, name, busy, actions }: { conversation: Conversation; name: string; busy: boolean; actions: Actions }) {
   const { t } = useI18n();
   if (!news) return null;
-  const { browsers, before } = news;
+  const { browsers, before, another } = news;
+  const added = !another && browsers.length > 0;
   return (
     <div className={NOTICE}>
       <div role="alert" className="space-y-3">
-        {browsers.length > 0 && <p>{fill(t("messages_news"), { name, browsers: browsersText(browsers, t) })}</p>}
+        {another && <p>{fill(t("messages_news_another"), { name })}</p>}
+        {added && <p>{fill(t("messages_news"), { name, browsers: browsersText(browsers, t) })}</p>}
         {before && <p>{fill(t("messages_news_renamed"), { name, before: nameOf({ ...person, ...before }, t) })}</p>}
       </div>
-      {browsers.length > 0 && <p>{t("messages_news_about")}</p>}
+      {added && <p>{t("messages_news_about")}</p>}
       <button
         type="button"
         disabled={busy}
-        onClick={() => actions.accept(person.account, browsers.map(({ line }) => line), before ? { name: person.name, role: person.role } : undefined)}
+        onClick={() => actions.accept(person.account, browsers.map(({ line }) => line), { name: person.name, role: person.role })}
         aria-label={`${t("messages_news_accept")}: ${name}`}
         className="btn btn-warning btn-sm"
       >
@@ -381,7 +383,9 @@ export function SafetyNumber({ groups }: { groups: string[] }) {
 function Compare({ conversation, name, busy, actions }: { conversation: Conversation; name: string; busy: boolean; actions: Actions }) {
   const { t } = useI18n();
   const [shown, setShown] = useState<Conversation | null>(null);
-  if (conversation.number.length === 0) return null;
+  if (conversation.stands.theirs.length === 0) return null;
+  // There is none while a browser of one's own is to be answered for, which is asked above.
+  const isReady = conversation.number.length > 0;
   const moved = shown !== null && shown.number.join() !== conversation.number.join();
 
   return (
@@ -389,9 +393,11 @@ function Compare({ conversation, name, busy, actions }: { conversation: Conversa
       <p role="status" className={SMALL}>
         {fill(t(`messages_compare_${conversation.compared}`), { name })}
       </p>
-      <button type="button" aria-expanded={shown !== null} onClick={() => setShown(shown ? null : conversation)} className="btn btn-outline btn-sm">
-        {t("messages_compare")}
-      </button>
+      {(isReady || shown) && (
+        <button type="button" aria-expanded={shown !== null} onClick={() => setShown(shown ? null : conversation)} className="btn btn-outline btn-sm">
+          {t("messages_compare")}
+        </button>
+      )}
       {shown && (
         <div className="card-dark space-y-4 text-sm">
           <p>{t("messages_compare_first")}</p>
@@ -405,9 +411,11 @@ function Compare({ conversation, name, busy, actions }: { conversation: Conversa
               <p role="alert" className={NOTICE}>
                 {t("messages_compare_moved")}
               </p>
-              <button type="button" onClick={() => setShown(conversation)} className="btn btn-outline btn-sm">
-                {t("messages_compare_new")}
-              </button>
+              {isReady && (
+                <button type="button" onClick={() => setShown(conversation)} className="btn btn-outline btn-sm">
+                  {t("messages_compare_new")}
+                </button>
+              )}
             </>
           ) : (
             <button

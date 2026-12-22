@@ -27,6 +27,9 @@ async function neighbors(options: Parameters<typeof browserOfUnit>[1] = {}) {
   return { building, unitA, unitB, repAccount, a: await browserOfUnit(unitA, options), b: await browserOfUnit(unitB), rep: await browserOfAdmin(repAccount) };
 }
 
+/** The unit once its door code was replaced and somebody registered it anew, as far as messages can tell. */
+const nextHousehold = (unit: { id: string }) => prisma.unit.update({ where: { id: unit.id }, data: { qrTokenCreatedAt: new Date(Date.now() + 1000) } });
+
 const lineOf = (browser: TestBrowser) => `${browser.id()} ${toBase64url(browser.kept()!.keys.publicKey)}`;
 const sends = (browser: TestBrowser) => browser.sent.filter((body) => (JSON.parse(body) as { action: string }).action === "send").map((body) => JSON.parse(body) as { id: string; envelopes: { browser: string }[] });
 
@@ -148,7 +151,7 @@ describe("the browsers of the other side", () => {
     const before = sends(a).length;
 
     const { conversation } = await a.look(b.account());
-    expect(conversation!.news).toEqual({ browsers: [{ line: lineOf(phone), id: phone.id(), name: expect.stringMatching(/^\d{5}$/), day: null }], before: null });
+    expect(conversation!.news).toEqual({ browsers: [{ line: lineOf(phone), id: phone.id(), name: expect.stringMatching(/^\d{5}$/), day: null }], before: null, another: false });
     expect(texts(await a.look(b.account()))).toEqual(["Hello"]);
     expect(conversation).toMatchObject({ held: 1, unreadable: 0 });
     // It is still to be read.
@@ -156,7 +159,7 @@ describe("the browsers of the other side", () => {
     expect(await refusalOf(a.send(b.account(), "Hello again"))).toBe("news");
     expect(sends(a)).toHaveLength(before);
 
-    await a.accept(b.account(), [lineOf(phone)]);
+    await a.accept(b.account(), [lineOf(phone)], { name: "5B", role: null });
     expect(texts(await a.look(b.account()))).toEqual(["Hello", "From the new one"]);
     await a.send(b.account(), "Hello again");
     expect(sends(a).at(-1)!.envelopes.map(({ browser }) => browser).sort()).toEqual([a.id(), b.id(), phone.id()].sort());
@@ -192,7 +195,7 @@ describe("the browsers of the other side", () => {
     const { a, b, rep } = await neighbors();
     await a.look(b.account());
     await a.look(rep.account());
-    await a.accept(b.account(), [lineOf(b)]);
+    await a.accept(b.account(), [lineOf(b)], { name: "5B", role: null });
     a.wire.lies = (answer) => withConversation(answer, ({ browsers }) => ({ browsers: [...browsers, { id: b.id(), key: toBase64url(b.kept()!.keys.publicKey) }] }));
 
     expect((await a.look(rep.account())).conversation!.news!.browsers.map(({ line }) => line)).toEqual([lineOf(b)]);
@@ -206,7 +209,7 @@ describe("what an account is called", () => {
     await a.look(b.account());
     a.wire.lies = (answer) => ({ ...answer, people: answer.people.map((person) => (person.account === b.account() ? { ...person, name: "7C" } : person)) });
 
-    expect((await a.look(b.account())).conversation!.news).toEqual({ browsers: [], before: { name: "5B", role: null } });
+    expect((await a.look(b.account())).conversation!.news).toEqual({ browsers: [], before: { name: "5B", role: null }, another: false });
     expect(await refusalOf(a.send(b.account(), "Hello"))).toBe("news");
 
     await a.accept(b.account(), [], { name: "7C", role: null });
@@ -234,6 +237,66 @@ describe("what an account is called", () => {
 
     expect((await a.look(rep.account())).conversation!.news!.before).toEqual({ name: "Rosa", role: "tenant_rep" });
     expect(await refusalOf(a.send(rep.account(), "Hello"))).toBe("news");
+  });
+
+  // What was accepted is kept by account, and which account is 5B is for the site to say: a new
+  // one would be a way around everything that was accepted. A new household is one as well, and
+  // so is whoever replaces a door code and registers the unit.
+  it("is news when another account has the name of one that is known: nothing of it is believed", async () => {
+    const { a, b, unitB } = await neighbors();
+    await b.look(a.account());
+    await b.send(a.account(), "From the household you know");
+    await a.look(b.account());
+    const next = await browserOfUnit(await nextHousehold(unitB));
+    await next.look(a.account());
+    await next.send(a.account(), "From whoever lives there now");
+
+    const { conversation } = await a.look(next.account());
+    expect(conversation).toMatchObject({ news: { browsers: [{ line: lineOf(next) }], before: null, another: true }, messages: [], held: 1, compared: "no", person: { name: "5B", unread: 1 } });
+    expect(await refusalOf(a.send(next.account(), "Hello"))).toBe("news");
+    expect(sends(a)).toEqual([]);
+    // Looking again changes nothing, and neither does the account that is known.
+    expect((await a.look(next.account())).conversation!.news!.another).toBe(true);
+    expect((await a.look(b.account())).conversation).toMatchObject({ news: null, messages: [{ text: "From the household you know" }] });
+
+    await a.accept(next.account(), [lineOf(next)], { name: "5B", role: null });
+    expect((await a.look(next.account())).conversation).toMatchObject({ news: null, messages: [{ text: "From whoever lives there now" }], held: 0 });
+    await a.send(next.account(), "Hello");
+    expect(await reads(next, a)).toEqual(["From whoever lives there now", "Hello"]);
+  });
+
+  it("is news under a known name whichever of the two came first, and comparing numbers answers it as well", async () => {
+    const { a, b, rep, building } = await neighbors();
+    const c = await browserOfUnit(await createHousehold(building.id, { label: "7C" }));
+    await a.look(c.account());
+    a.wire.lies = (answer) => ({ ...answer, people: answer.people.map((person) => (person.account === b.account() ? { ...person, name: "7C" } : person)) });
+
+    const { conversation } = await a.look(b.account());
+    expect(conversation!.news).toMatchObject({ before: null, another: true });
+    await a.confirm(conversation!);
+    expect((await a.look(b.account())).conversation).toMatchObject({ news: null, compared: "yes" });
+
+    // In whatever role: that is for the site to say as well.
+    a.wire.lies = (answer) => ({ ...answer, people: answer.people.map((person) => (person.account === rep.account() ? { ...person, name: "7C" } : person)) });
+    expect((await a.look(rep.account())).conversation).toMatchObject({ news: { another: true }, person: { name: "7C", role: "tenant_rep" } });
+  });
+
+  it("is no news under a name that nobody known here has, nor for two admins without a name in different roles", async () => {
+    const { a, b, rep, building } = await neighbors();
+    await a.look(b.account());
+    expect((await a.look(rep.account())).conversation!.news).toBeNull();
+
+    const role = await prisma.role.create({ data: { name: "Secretary", side: "tenant", permissions: ["messages"] } });
+    const [chair, secretary] = [await createRep(building.id), await createRep(building.id)];
+    await prisma.admin.updateMany({ where: { id: { in: [chair.id, secretary.id] } }, data: { name: null } });
+    await prisma.adminMembership.updateMany({ where: { adminId: secretary.id }, data: { builtIn: null, roleId: role.id } });
+    const [first, second] = [await browserOfAdmin(chair), await browserOfAdmin(secretary)];
+    for (const one of [first, second]) expect((await a.look(one.account())).conversation).toMatchObject({ news: null, person: { name: "" } });
+
+    // Two of the same role look the same.
+    const third = await createRep(building.id);
+    await prisma.admin.update({ where: { id: third.id }, data: { name: null } });
+    expect((await a.look((await browserOfAdmin(third)).account())).conversation!.news).toMatchObject({ another: true });
   });
 
   it("is what it was last accepted as, once the site names nobody", async () => {
@@ -410,7 +473,11 @@ describe("the safety number", () => {
     const { a, b } = await neighbors();
     const spy = await madeUp();
     const sound = await number(b, a);
+    // One of its own is in the number once its owner has said that it is theirs.
     a.wire.lies = (answer) => ({ ...answer, browsers: [...answer.browsers, { id: spy.id, key: spy.key, day: answer.today }] });
+    const [news] = (await a.look(b.account())).news;
+    await a.acceptOwn([news.line]);
+    expect(await number(a, b)).toHaveLength(12);
     expect(await number(a, b)).not.toEqual(sound);
     a.wire.lies = (answer) => withConversation(answer, ({ browsers }) => ({ browsers: [...browsers, { id: spy.id, key: spy.key }] }));
     expect(await number(a, b)).not.toEqual(sound);
@@ -442,15 +509,49 @@ describe("the safety number", () => {
     expect(await compared(a, b)).toBe("changed");
   });
 
+  it("is not shown while a browser of one's own is still to be answered for: it would be in it", async () => {
+    const { a, b, unitA, unitB } = await neighbors();
+    const phone = await browserOfUnit(unitA);
+
+    expect(await a.look(b.account())).toMatchObject({ news: [{ line: lineOf(phone) }], conversation: { number: [], compared: "no" } });
+    // The other side sees one: it cannot know. There is nothing on the first screen to compare it with.
+    expect(await number(b, a)).toHaveLength(12);
+
+    await a.acceptOwn([lineOf(phone)]);
+    expect(await number(a, b)).toEqual(await number(b, a));
+
+    // What the other side has to be answered for does not matter: that is what it is compared for.
+    await browserOfUnit(unitB);
+    expect((await a.look(b.account())).conversation).toMatchObject({ news: { another: false }, number: expect.objectContaining({ length: 12 }) });
+  });
+
+  it("is the same in every browser of a household, so that two of one's own can be checked with it too", async () => {
+    const { a, b, unitA } = await neighbors();
+    const phone = await browserOfUnit(unitA);
+    await a.acceptOwn([lineOf(phone)]);
+    await acceptAll(phone, b);
+    expect(await number(phone, b)).toEqual(await number(a, b));
+
+    // The site shows this one a browser of its own making in the place of the telephone.
+    const spy = await madeUp();
+    a.wire.lies = (answer) => ({ ...answer, browsers: answer.browsers.map((browser) => (browser.id === phone.id() ? { ...browser, key: spy.key } : browser)) });
+    await a.acceptOwn([`${phone.id()} ${spy.key}`]);
+    expect(await number(a, b)).toHaveLength(12);
+    expect(await number(a, b)).not.toEqual(await number(phone, b));
+  });
+
   it("that was compared vouches for the other side's browsers, and not for the own ones", async () => {
     const { a, b, unitA, unitB } = await neighbors();
     await a.look(b.account());
-    const [ownSecond, theirSecond] = [await browserOfUnit(unitA), await browserOfUnit(unitB)];
+    const theirSecond = await browserOfUnit(unitB);
+    const { conversation } = await a.look(b.account());
+    // It comes while the number is on the screen.
+    const ownSecond = await browserOfUnit(unitA);
 
-    await a.confirm((await a.look(b.account())).conversation!);
+    await a.confirm(conversation!);
 
     const view = await a.look(b.account());
-    expect(view.conversation).toMatchObject({ news: null, compared: "yes" });
+    expect(view.conversation).toMatchObject({ news: null, compared: "changed" });
     expect(a.kept()!.known.get(b.account())!.keys).toContain(lineOf(theirSecond));
     expect(view.news.map(({ line }) => line)).toEqual([lineOf(ownSecond)]);
     expect(await refusalOf(a.send(b.account(), "Hello"))).toBe("news");

@@ -114,9 +114,6 @@ export async function open(subtle: SubtleCrypto, course: Course, writer: Browser
 
 // ─── Numbers to compare ──────────────────────────────────
 
-/** An account with the browsers it has now. */
-export type Side = { account: string; browsers: readonly Browser[] };
-
 async function groups(subtle: SubtleCrypto, text: string, count: number): Promise<string[]> {
   const hash = new Uint8Array(await subtle.digest("SHA-256", utf8.encode(text)));
   return Array.from({ length: count }, (_, group) => {
@@ -126,16 +123,19 @@ async function groups(subtle: SubtleCrypto, text: string, count: number): Promis
   });
 }
 
-const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+/**
+ * One side's half of a safety number: six groups of five digits, for the public keys of its
+ * browsers and for nothing else. Ids are the site's to give, and it gives them when it has seen
+ * the keys. With an id in here it could look for a true half and a false one that are the same,
+ * by changing both: that takes the square root of the work of matching a half that stands still.
+ */
+export const halfNumber = async (subtle: SubtleCrypto, browsers: readonly Browser[]): Promise<string[]> =>
+  groups(subtle, ["tenantnet messages number v1", ...browsers.map((browser) => toBase64url(publicKeyOf(browser))).sort()].join("\n"), 6);
 
-/** One side's half of a safety number: six groups of five digits, for the account and every browser it has. */
-export const halfNumber = (subtle: SubtleCrypto, { account, browsers }: Side): Promise<string[]> =>
-  groups(subtle, ["tenantnet messages number v1", account, ...[...browsers].sort(byId).map(({ id, key }) => `${id} ${key}`)].join("\n"), 6);
-
-/** The safety number of two accounts: twelve groups, the same whichever of the two works it out. */
-export async function safetyNumber(subtle: SubtleCrypto, one: Side, other: Side): Promise<string[]> {
-  const [first, second] = one.account < other.account ? [one, other] : [other, one];
-  return [...(await halfNumber(subtle, first)), ...(await halfNumber(subtle, second))];
+/** The safety number of two accounts: twelve groups, the lower half first, so the same whichever of the two works it out. */
+export async function safetyNumber(subtle: SubtleCrypto, ours: readonly Browser[], theirs: readonly Browser[]): Promise<string[]> {
+  const halves = [await halfNumber(subtle, ours), await halfNumber(subtle, theirs)];
+  return halves.sort((a, b) => (a.join() < b.join() ? -1 : 1)).flat();
 }
 
 /** Five digits to tell a household's browsers apart. A name, not a check: another key with the same five is found in a moment. */

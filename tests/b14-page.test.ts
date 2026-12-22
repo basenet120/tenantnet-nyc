@@ -13,7 +13,7 @@ import type { Conversation, Listed, View } from "@/lib/message-client";
 
 const day = "2026-12-20";
 const person = (overrides: Partial<Listed> = {}): Listed => ({ account: "5B", household: true, name: "5B", role: null, open: true, earlier: false, blocked: false, unread: 0, ...overrides });
-const talk = (overrides: Partial<Conversation> = {}): Conversation => ({ person: person(), news: null, messages: [], held: 0, unreadable: 0, number: Array(12).fill("00000"), stands: { ours: [], theirs: [] }, compared: "no", ...overrides });
+const talk = (overrides: Partial<Conversation> = {}): Conversation => ({ person: person(), news: null, messages: [], held: 0, unreadable: 0, number: Array(12).fill("00000"), stands: { ours: ["a k"], theirs: ["b k"] }, compared: "no", ...overrides });
 const view = (overrides: Partial<View> = {}): View => ({ browsers: [{ id: "one", name: "10001", day, here: true }], news: [], email: false, wrongClock: false, people: [person()], conversation: null, ...overrides });
 
 const nothing = () => {};
@@ -65,11 +65,26 @@ describe("a conversation", () => {
 
   it("puts what is new before the messages, with one button that accepts it", () => {
     const browsers = [{ line: "b k", id: "b", name: "10002", day: null }];
-    const news = said(conversation({ news: { browsers, before: null } }));
+    const news = said(conversation({ news: { browsers, before: null, another: false } }));
     expect(news).toEqual(expect.arrayContaining(["messages_news", "messages_news_about", "messages_news_accept"]));
     expect(news.indexOf("messages_news")).toBeLessThan(news.indexOf("messages_none"));
-    expect(said(conversation({ news: { browsers: [], before: { name: "5C", role: null } } }))).toEqual(expect.arrayContaining(["messages_news_renamed", "messages_news_accept"]));
+    expect(said(conversation({ news: { browsers: [], before: { name: "5C", role: null }, another: false } }))).toEqual(expect.arrayContaining(["messages_news_renamed", "messages_news_accept"]));
     expect(said(conversation()).filter((key) => key.startsWith("messages_news"))).toEqual([]);
+  });
+
+  it("says that it is another account under a known name, and not that browsers were added to that one", () => {
+    const news = { browsers: [{ line: "b k", id: "b", name: "10002", day: null }], before: null, another: true };
+    // The second time as the name of the button.
+    expect(said(conversation({ news })).filter((key) => key.startsWith("messages_news"))).toEqual(["messages_news_another", "messages_news_accept", "messages_news_accept"]);
+    expect(strings.messages_news_another).toMatch(/not the same account.*someone else.*cannot write/);
+  });
+
+  it("offers no number to compare while there is none, and none at all where nobody is on the other side", () => {
+    expect(said(conversation()).filter((key) => key.startsWith("messages_compare"))).toEqual(["messages_compare_no", "messages_compare"]);
+    // A browser of one's own is to be answered for first.
+    expect(said(conversation({ number: [] })).filter((key) => key.startsWith("messages_compare"))).toEqual(["messages_compare_no"]);
+    expect(strings.messages_own_news_about).toMatch(/cannot write or compare numbers/);
+    expect(said(conversation({ number: [], stands: { ours: ["a k"], theirs: [] } })).filter((key) => key.startsWith("messages_compare"))).toEqual([]);
   });
 
   it("says in the list and here that the own account has another browser, and offers to remove it", () => {
