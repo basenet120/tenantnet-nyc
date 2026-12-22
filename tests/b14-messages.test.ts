@@ -16,14 +16,16 @@ import { POST as rotate } from "@/app/api/admin/units/[id]/rotate/route";
 import { GET as weeklyDigest } from "@/app/api/cron/weekly-digest/route";
 import { POST } from "@/app/api/messages/route";
 import { PATCH as saveSettings } from "@/app/api/settings/route";
+import type { Prisma } from "@/generated/prisma/client";
+import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { MESSAGE_LIMITS } from "@/lib/message-limits";
-import { afterMessage, clearOldMessages, deleteConversation, endMessages, look, removeBrowser, setBlocked, take } from "@/lib/messages";
+import { afterMessage, askerOf, clearOldMessages, deleteConversation, endMessages, look, removeBrowser, setBlocked, take, type Asker, type Look } from "@/lib/messages";
 import { cheapPasswordHashing, passwordHashFor } from "./helpers/accounts";
 import { afterResponseTasks, forgetAfterResponse, runAfterResponse } from "./helpers/after-response";
 import { everyRow, rowsChanged } from "./helpers/database";
 import { createAdmin, createAdminWithRole, createBuilding, createRole, createUnit } from "./helpers/factories";
-import { PASSWORD, acceptAll, browserOfAdmin, browserOfUnit, bytesOf, countMessages, createHousehold, createRep, newKey, pageOfUnit, reads, refusalOf, type TestBrowser } from "./helpers/messages";
+import { PASSWORD, acceptAll, browserOfAdmin, browserOfUnit, bytesOf, countMessages, createHousehold, createRep, newKey, pageOfUnit, inTheMiddleOf, reads, refusalOf, turnedOn, type TestBrowser } from "./helpers/messages";
 import { acceptEmail, linksIn, sentEmails } from "./helpers/outbox";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
@@ -122,7 +124,24 @@ describe("who exists for whom", () => {
     expect((await a.look()).people.find(({ name }) => name === "5B")).toMatchObject({ open: false, earlier: false });
     expect(await reads(a, lastSent(a).to)).toEqual(["Before"]);
     expect(await refusalOf(a.send(lastSent(a).to, "After"))).toBe("closed");
+    // Nor is a message taken that is locked for the writer alone, who is all that is left.
+    const { envelopes, ...message } = lastSent(a);
+    expect(await a.raw({ ...message, id: crypto.randomUUID(), envelopes: envelopes.filter(({ browser }) => browser === a.id()) })).toMatchObject({ status: 409, body: { reason: "closed" } });
     expect((await rep.look()).people.map(({ name }) => name)).toEqual(["3A"]);
+  });
+});
+
+describe("a conversation", () => {
+  it("holds what its two sides wrote to each other, and nothing that either wrote to or was sent by somebody else", async () => {
+    const { a, b, rep } = await neighbors();
+    for (const [from, to, text] of [[a, b, "a to b"], [b, a, "b to a"], [a, rep, "a to rep"], [rep, a, "rep to a"], [b, rep, "b to rep"], [rep, b, "rep to b"]] as const) {
+      await acceptAll(from, to);
+      await from.send(to.account(), text);
+    }
+
+    const given = async (one: TestBrowser, other: TestBrowser) => ((await one.raw({ action: "look", with: other.account() })).body as Look).conversation!.messages.length;
+    for (const [one, other] of [[a, b], [b, a], [a, rep], [rep, a], [b, rep], [rep, b]] as const) expect(await given(one, other)).toBe(2);
+    expect([...(await reads(a, b))].sort()).toEqual(["a to b", "b to a"]);
   });
 });
 
@@ -203,6 +222,10 @@ describe("sending", () => {
 
     expect(again.map(({ status }) => status)).toEqual([200, 200, 200]);
     expect(await countMessages()).toMatchObject({ messages: 1, envelopes: 2 });
+    // Though nothing new could be sent by now: it was, and the writer is to be told so.
+    await b.remove("all");
+    expect((await a.raw({ ...message, id: crypto.randomUUID() })).status).toBe(409);
+    expect((await a.raw(message)).status).toBe(200);
   });
 
   it("stores it once when the first time and the second arrive together", async () => {
@@ -232,17 +255,18 @@ describe("sending", () => {
     const { a, b } = await neighbors();
     await a.send(b.account(), "Hello");
     const { id } = lastSent(a);
-    // As many as it may have but one, each with its own copy.
+    // As many as it may have but one, each with a copy on either side.
     await prisma.$executeRaw`INSERT INTO sealed_messages SELECT gen_random_uuid()::text, building_id, from_id, to_id, day, browser_id, browser_key FROM sealed_messages, generate_series(3, ${MESSAGE_LIMITS.waiting})`;
-    await prisma.$executeRaw`INSERT INTO sealed_envelopes (id, message_id, browser_id, enc, sealed) SELECT gen_random_uuid()::text, m.id, ${a.id()}, e.enc, e.sealed FROM sealed_messages m, (SELECT enc, sealed FROM sealed_envelopes LIMIT 1) e WHERE m.id <> ${id}`;
+    await prisma.$executeRaw`INSERT INTO sealed_envelopes (id, message_id, browser_id, enc, sealed) SELECT gen_random_uuid()::text, m.id, browser, e.enc, e.sealed FROM sealed_messages m, unnest(ARRAY[${a.id()}, ${b.id()}]) AS browser, (SELECT enc, sealed FROM sealed_envelopes LIMIT 1) e WHERE m.id <> ${id}`;
 
     const next = () => a.raw({ ...lastSent(a), id: crypto.randomUUID() });
     expect((await next()).status).toBe(200);
     expect(await next()).toMatchObject({ status: 409, body: { reason: "full" } });
-    // The other direction has a count of its own, and deleting makes room.
+    // The other direction has a count of its own. Deleting the own copies makes room, though the other side keeps its own.
     expect((await b.raw({ ...lastSent(a), id: crypto.randomUUID(), to: a.account() })).status).toBe(200);
     await a.deleteConversation(b.account());
     expect((await next()).status).toBe(200);
+    expect(await prisma.sealedEnvelope.count({ where: { browserId: b.id() } })).toBe(MESSAGE_LIMITS.waiting + 2);
   });
 });
 
@@ -251,17 +275,26 @@ describe("a household's second browser", () => {
     const { a, b, unitA } = await neighbors();
     await a.send(b.account(), "Before");
     const phone = await browserOfUnit(unitA);
+    // It is not told that there is one it has no copy of.
+    const { people, conversation } = (await phone.raw({ action: "look", with: b.account() })).body as Look;
+    expect([conversation!.messages, people.find(({ account }) => account === b.account())!.messages]).toEqual([[], []]);
     await acceptAll(a, b);
     await acceptAll(b, a);
     await acceptAll(phone, b);
+    await b.send(a.account(), "From the neighbor, before all");
+    await b.look(a.account());
+    const later = await browserOfUnit(unitA);
+    expect(((await later.raw({ action: "look" })).body as Look).people.find(({ account }) => account === b.account())!.messages).toEqual([]);
+    await later.remove(later.id());
 
     await a.send(b.account(), "From the first");
     await b.send(a.account(), "From the neighbor");
     await phone.send(b.account(), "From the second");
 
-    expect(await reads(phone, b)).toEqual(["From the first", "From the neighbor", "From the second"]);
-    expect(await reads(a, b)).toEqual(["Before", "From the first", "From the neighbor", "From the second"]);
-    expect(await reads(b, a)).toEqual(["Before", "From the first", "From the neighbor", "From the second"]);
+    const after = ["From the neighbor, before all", "From the first", "From the neighbor", "From the second"];
+    expect(await reads(phone, b)).toEqual(after);
+    expect(await reads(a, b)).toEqual(["Before", ...after]);
+    expect(await reads(b, a)).toEqual(["Before", ...after]);
   });
 });
 
@@ -315,6 +348,16 @@ describe("blocking", () => {
     await b.block(a.account(), false);
     await b.send(a.account(), "Hello");
     expect(await reads(a, b)).toEqual(["Hello"]);
+  });
+
+  it("is lifted by the one that blocked, for itself alone", async () => {
+    const { building, a, b } = await neighbors();
+    const c = await browserOfUnit(await createHousehold(building.id, { label: "7C" }));
+    for (const one of [b, c]) await one.block(a.account(), true);
+    await b.block(a.account(), false);
+
+    const blocked = async (one: TestBrowser) => (await one.look()).people.find(({ account }) => account === a.account())!.blocked;
+    expect([await blocked(b), await blocked(c)]).toEqual([false, true]);
   });
 
   it("does not bring back what was written in the meantime", async () => {
@@ -525,6 +568,12 @@ describe("the email", () => {
     await a.send(rep.account(), "Hello");
     await runAfterResponse();
     expect(sent().map(({ to }) => to)).toEqual([repAccount.email]);
+
+    // Changed behind the back of the routes, which would have ended the account with it.
+    await prisma.messageAccount.updateMany({ data: { emailedOn: null } });
+    await prisma.adminMembership.updateMany({ where: { adminId: repAccount.id }, data: { builtIn: "mgmt_rep" } });
+    await afterMessage(lastSent(a).id);
+    expect(sent()).toHaveLength(1);
   });
 
   it("is not sent for what a blocked account writes, and waits until the writer has been answered", async () => {
@@ -720,6 +769,21 @@ describe("what a request holds is looked at, every field of it", () => {
   });
 });
 
+describe("a request that fails", () => {
+  it("is answered and logged with the kind of failure, and nothing of what was asked or what the database said", async () => {
+    const { a, b } = await neighbors();
+    await a.send(b.account(), "Hello");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await prisma.$executeRaw`ALTER TABLE message_blocks RENAME TO message_blocks_away`;
+    try {
+      expect(await a.raw({ ...lastSent(a), id: crypto.randomUUID() })).toEqual({ status: 500, body: { error: "Something went wrong", reason: "failed" } });
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE message_blocks_away RENAME TO message_blocks`;
+    }
+    expect(log.mock.calls).toEqual([["[messages] A request failed:", "P2021"]]);
+  });
+});
+
 describe("how often an account may ask", () => {
   it.each([["look", 600], ["send", 120], ["delete", 60], ["add", 10]])("%s: %i times, whatever comes of it, from however many browsers", async (action, limit) => {
     const building = await createBuilding();
@@ -746,6 +810,50 @@ describe("how often an account may ask", () => {
     page.wire.meddle = async (_, reach) => (answer = await reach()).clone();
     expect(await refusalOf(page.turnOn(PASSWORD))).toBe("later");
     expect(Number(answer!.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+});
+
+describe("the database, by itself", () => {
+  const day = new Date("2026-12-20T00:00:00Z");
+  const point = (first = 4) => Uint8Array.from({ length: 65 }, (_, at) => (at === 0 ? first : 1));
+
+  it("refuses an account of two owners, bytes of another size, and a message or a block that is not between two accounts of one building", async () => {
+    const { building, unitA, repAccount, a, b } = await neighbors();
+    const [unitC, elsewhere] = [await createHousehold(building.id, { label: "7C" }), await browserOfUnit(await createHousehold((await createBuilding()).id))];
+    await a.send(b.account(), "Hello");
+    const [{ id: messageId }, membership] = [await prisma.sealedMessage.findFirstOrThrow(), await prisma.adminMembership.findFirstOrThrow({ where: { adminId: repAccount.id } })];
+    await prisma.messageAccount.deleteMany({ where: { membershipId: membership.id } });
+    const extra = await prisma.messageBrowser.create({ data: { accountId: a.account(), publicKey: point(), secretHash: "0".repeat(64), addedOn: day } });
+    const before = await everyRow();
+
+    const [account, browser] = [{ buildingId: building.id }, { accountId: a.account(), publicKey: point(), secretHash: "1".repeat(64), addedOn: day }];
+    const message = { id: crypto.randomUUID(), buildingId: building.id, fromId: a.account(), toId: b.account(), day, browserId: a.id(), browserKey: point() };
+    const envelope = { messageId, browserId: extra.id, enc: point(), sealed: new Uint8Array(3088) };
+    const refused: [string, () => Promise<unknown>][] = [
+      ["message_accounts_owner", () => prisma.messageAccount.create({ data: { ...account, unitId: unitC.id } })],
+      ["message_accounts_owner", () => prisma.messageAccount.create({ data: { ...account, ownerSince: day } })],
+      ["message_accounts_owner", () => prisma.messageAccount.create({ data: { ...account, unitId: unitC.id, ownerSince: day, membershipId: membership.id } })],
+      ["", () => prisma.messageAccount.create({ data: { ...account, unitId: unitA.id, ownerSince: unitA.qrTokenCreatedAt } })],
+      ["message_browsers_public_key", () => prisma.messageBrowser.create({ data: { ...browser, publicKey: new Uint8Array(64) } })],
+      ["message_browsers_public_key", () => prisma.messageBrowser.create({ data: { ...browser, publicKey: point(2) } })],
+      ["message_browsers_secret_hash", () => prisma.messageBrowser.create({ data: { ...browser, secretHash: a.kept()!.secret } })],
+      ["", () => prisma.messageBrowser.create({ data: { ...browser, secretHash: extra.secretHash } })],
+      ["sealed_messages_browser_key", () => prisma.sealedMessage.create({ data: { ...message, browserKey: new Uint8Array(32) } })],
+      ["sealed_messages_two_accounts", () => prisma.sealedMessage.create({ data: { ...message, toId: a.account() } })],
+      ["", () => prisma.sealedMessage.create({ data: { ...message, toId: elsewhere.account() } })],
+      ["", () => prisma.sealedMessage.create({ data: { ...message, fromId: elsewhere.account() } })],
+      ["sealed_envelopes_sizes", () => prisma.sealedEnvelope.create({ data: { ...envelope, enc: new Uint8Array(64) } })],
+      ["sealed_envelopes_sizes", () => prisma.sealedEnvelope.create({ data: { ...envelope, sealed: new Uint8Array(3072) } })],
+      ["", () => prisma.sealedEnvelope.create({ data: { ...envelope, browserId: a.id() } })],
+      ["message_blocks_two_accounts", () => prisma.messageBlock.create({ data: { blockerId: a.account(), blockedId: a.account() } })],
+    ];
+    for (const [constraint, attempt] of refused) await expect(attempt(), `${constraint} ${attempt}`).rejects.toThrow(constraint);
+    expect(rowsChanged(before, await everyRow())).toEqual([]);
+
+    // The same rows as they should be: it was not something else about them.
+    await prisma.messageBrowser.create({ data: browser });
+    await prisma.sealedMessage.create({ data: message });
+    await prisma.sealedEnvelope.create({ data: envelope });
   });
 });
 
@@ -794,6 +902,51 @@ describe("the code", () => {
       const [, , named] = rows.find(([, name]) => name === table) ?? [];
       expect([...(named ?? "").matchAll(/`(\w+)`/g)].map(([, column]) => column).sort(), table).toEqual(list!.map(({ column }) => column).sort());
     }
+  });
+});
+
+describe("a browser that is removed while something it asked for is under way", () => {
+  // Prisma reads a row and the rows it points at one after the other. What was there for the
+  // first may be gone for the second, and is then null where the type says that it cannot be.
+  const table = (name: string) => (tx: Prisma.TransactionClient) => tx.$executeRawUnsafe(`LOCK TABLE "${name}" IN ACCESS EXCLUSIVE MODE`);
+  // What together() and alone() in src/lib/messages.ts take turns by.
+  const theirTurn = (tx: Prisma.TransactionClient) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('tenantnet messages'))`;
+  const remove = ({ browser }: Asker) => (tx: Prisma.TransactionClient) => tx.messageBrowser.delete({ where: { id: browser } });
+
+  it("asks for nothing any more", async () => {
+    const own = await browserOfUnit(await createHousehold((await createBuilding()).id));
+    const me = await own.asker();
+    const session = (await getSession())!;
+    const asking = () => askerOf(session, own.kept()!.secret);
+
+    expect(await asking()).toEqual(me);
+    const gone = (tx: Prisma.TransactionClient) => remove(me)(tx).then(() => tx.messageAccount.delete({ where: { id: me.account } }));
+    expect(await inTheMiddleOf(table("message_accounts"), asking, gone)).toBeNull();
+  });
+
+  it("is told of no message, and nothing breaks", async () => {
+    const { a, b } = await neighbors();
+    await b.email(true);
+    await a.send(b.account(), "Hello");
+
+    await inTheMiddleOf(table("message_browsers"), () => afterMessage(lastSent(a).id), remove(await b.asker()));
+    expect(sentEmails(send, sendBatch)).toEqual([]);
+  });
+
+  it("has blocked nobody, and written nothing", async () => {
+    const { a, b } = await neighbors();
+    await a.send(b.account(), "Hello");
+    await b.look(a.account());
+    const { envelopes, to } = lastSent(a);
+    const write = (me: Asker) => () => take(me, { id: crypto.randomUUID(), to, envelopes: envelopes.map(bytesOf) });
+    const [me, other] = [await a.asker(), await b.asker()];
+
+    expect(await inTheMiddleOf(theirTurn, () => setBlocked(other, me.account, true), remove(other))).toBe(false);
+    await turnedOn(b);
+    expect(await inTheMiddleOf(theirTurn, write(me), remove(await b.asker()))).toBe("closed");
+    await turnedOn(b);
+    expect(await inTheMiddleOf(theirTurn, write(me), remove(me))).toBe("browsers");
+    expect(await countMessages()).toMatchObject({ messages: 1, blocks: 0 });
   });
 });
 

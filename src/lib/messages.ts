@@ -90,29 +90,25 @@ function lasts({ ownerSince, unit, membership }: StoredAccount): boolean {
  * building the session is in. Null for everything else, and the caller is not told what else.
  */
 export async function askerOf(session: Session, secret: string): Promise<Asker | null> {
-  if (!mayMessage(session)) return null;
-  const browser = await prisma.messageBrowser.findUnique({ where: { secretHash: hashOf(secret) }, select: { id: true, account: { select: ACCOUNT } } });
-  if (!browser) return null;
-  const { account } = browser;
-  const own =
-    session.type === "unit"
-      ? account.unitId === session.unitId && account.ownerSince?.getTime() === session.since.getTime()
-      : account.membership?.adminId === session.adminId;
-  if (!own || account.buildingId !== session.buildingId || !lasts(account)) return null;
-  return { account: account.id, buildingId: account.buildingId, browser: browser.id, household: account.unitId !== null };
+  const { buildingId } = session;
+  if (!mayMessage(session) || !buildingId) return null;
+  const owner = session.type === "unit" ? { unitId: session.unitId, ownerSince: session.since } : { membership: { adminId: session.adminId } };
+  const browser = await prisma.messageBrowser.findFirst({ where: { secretHash: hashOf(secret), account: { buildingId, ...owner } }, select: { id: true, accountId: true } });
+  return browser && { account: browser.accountId, buildingId, browser: browser.id, household: session.type === "unit" };
 }
 
 /**
  * The names under which a browser keeps the keys of the account that is signed in: one for a
- * household, one for each building in which an admin may write messages. They say which
- * account it is and not whether it writes messages: a door code gives a session as well. In a
- * building where messages do not exist for an admin there are none, whatever it is elsewhere.
+ * household, one for each building an admin has a role in, so that signing out finds them all.
+ * They say which account it is and not whether it writes messages: a door code gives a session
+ * as well. In a building where messages do not exist for an admin there are none, whatever it
+ * is elsewhere.
  */
 export async function messageTags(session: Session): Promise<string[]> {
   if (!mayMessage(session)) return [];
   if (session.type === "unit") return [tagOf(`${session.unitId} ${session.since.toISOString()}`)];
-  const memberships = await prisma.adminMembership.findMany({ where: { adminId: session.adminId }, select: { id: true, ...MEMBERSHIP_ROLE } });
-  return memberships.filter((membership) => can({ type: "admin", ...resolveRole(membership) }, "messages")).map(({ id }) => tagOf(id));
+  const memberships = await prisma.adminMembership.findMany({ where: { adminId: session.adminId }, select: { id: true } });
+  return memberships.map(({ id }) => tagOf(id));
 }
 
 /** The one of them for the building the session is in, or null where messages do not exist. */
@@ -260,8 +256,7 @@ export async function look(me: Asker, other: string | undefined, want: readonly 
     where: { AND: [messageWhere(me, other), { envelopes: { some: { browserId: me.browser } } }] },
     select: { id: true, fromId: true, browserId: true, browserKey: true },
   });
-  const asked = messages.map(({ id }) => id).filter((id) => want.includes(id));
-  const envelopes = await prisma.sealedEnvelope.findMany({ where: { browserId: me.browser, messageId: { in: asked } }, select: { messageId: true, enc: true, sealed: true } });
+  const envelopes = await prisma.sealedEnvelope.findMany({ where: { browserId: me.browser, messageId: { in: [...want] } }, select: { messageId: true, enc: true, sealed: true } });
   const envelopeOf = new Map(envelopes.map(({ messageId, enc, sealed }) => [messageId, { enc: toBase64url(enc), sealed: toBase64url(sealed) }]));
   return {
     ...shown,
@@ -333,8 +328,9 @@ export async function take(me: Asker, { id, to, envelopes }: HandedIn): Promise<
  * whom. At most once a day, New York time. Then old messages are cleared away.
  */
 export async function afterMessage(id: string): Promise<void> {
-  const message = await prisma.sealedMessage.findUnique({ where: { id }, select: { toId: true, envelopes: { select: { browser: { select: { accountId: true } } } } } });
-  if (message?.envelopes.some(({ browser }) => browser.accountId === message.toId)) await tell(message.toId);
+  // Asked in one question: a browser may be removed while this runs.
+  const reader = await prisma.messageAccount.findFirst({ where: { received: { some: { id } }, browsers: { some: { envelopes: { some: { messageId: id } } } } }, select: { id: true } });
+  if (reader) await tell(reader.id);
   await clearOldMessages();
 }
 

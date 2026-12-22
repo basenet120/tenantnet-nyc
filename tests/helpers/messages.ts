@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import { POST } from "@/app/api/messages/route";
+import type { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
@@ -161,6 +162,24 @@ export async function newKey() {
 
 /** An envelope of a request, as the route hands it to the rule. */
 export const bytesOf = ({ browser, enc, sealed }: { browser: string; enc: string; sealed: string }) => ({ browser, enc: fromBase64url(enc, 65)!, sealed: fromBase64url(sealed, SEALED_BYTES)! });
+
+/**
+ * Two things at once, in the order that is hardest to meet by chance: a transaction does
+ * `first`, `other` begins and gets as far as what that holds (a table, a row, a lock), the
+ * transaction does `then` and ends, and `other` goes on. Fails if `other` does not wait for it.
+ */
+export async function inTheMiddleOf<T>(first: (tx: Prisma.TransactionClient) => Promise<unknown>, other: () => Promise<T>, then: (tx: Prisma.TransactionClient) => Promise<unknown> = async () => {}): Promise<T> {
+  let going: Promise<T> | undefined;
+  await prisma.$transaction(async (tx) => {
+    await first(tx);
+    going = other();
+    going.catch(() => {});
+    const waits = () => tx.$queryRaw<unknown[]>`SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+    while ((await waits()).length === 0);
+    await then(tx);
+  });
+  return going!;
+}
 
 /** Every row of the five tables, counted. */
 export async function countMessages() {

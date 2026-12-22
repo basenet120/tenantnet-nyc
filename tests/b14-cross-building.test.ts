@@ -5,7 +5,7 @@ import MessagesPage from "@/app/messages/page";
 import { prisma } from "@/lib/db";
 import { seal, padded, toBase64url } from "@/lib/message-crypto";
 import { MESSAGES_API } from "@/lib/message-limits";
-import { look } from "@/lib/messages";
+import { look, messageWhere } from "@/lib/messages";
 import { cheapPasswordHashing, passwordHashFor } from "./helpers/accounts";
 import { CALLERS, MARK, expectNothingOfOther, expectOutOfReach, fromOther, twoBuildings, type Attempt, type Caller } from "./helpers/cross-building";
 import { PASSWORD, acceptAll, browserOfAdmin, browserOfUnit, createHousehold, newKey, type TestBrowser } from "./helpers/messages";
@@ -108,6 +108,14 @@ describe.each(CALLERS)("the messages of another building, for $who", ({ caller }
 });
 
 describe("the messages of a building", () => {
+  it("are asked for with the building: the rule finds none of an account's in another one", async () => {
+    const f = await twoBuildingsWithMessages();
+    const me = await f.own.unit!.asker();
+    const found = (building: string) => prisma.sealedMessage.count({ where: messageWhere({ ...me, buildingId: building }) });
+
+    expect([await found(f.home.building.id), await found(f.other.building.id)]).toEqual([1, 0]);
+  });
+
   it("are blocked by its own households alone", async () => {
     const f = await twoBuildingsWithMessages();
     await expectOutOfReach(f, "unit", { attempt: "", request: () => ask(f, "unit", () => ({ action: "block", account: f.theirs.account(), on: true })), status: answered(404) });

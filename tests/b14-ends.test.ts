@@ -6,15 +6,17 @@ import { POST as rotateRoute } from "@/app/api/admin/units/[id]/rotate/route";
 import { POST as signOutRoute } from "@/app/api/auth/logout/route";
 import { POST as registerRoute } from "@/app/api/register/route";
 import { GET as readSettings, PATCH as saveSettings } from "@/app/api/settings/route";
+import type { Prisma } from "@/generated/prisma/client";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
+import type { Look } from "@/lib/messages";
 import { createPasswordResetToken, resetPassword } from "@/lib/password-reset";
 import { cheapPasswordHashing, passwordHashFor } from "./helpers/accounts";
 import { acceptAuditEntries, auditEntries, refuseAuditEntries } from "./helpers/audit-log";
 import { requestCookies } from "./helpers/cookies";
 import { everyRow, rowsChanged } from "./helpers/database";
 import { createAdmin, createAdminWithRole, createBuilding, createRole, giveRole } from "./helpers/factories";
-import { PASSWORD, acceptAll, browserOfAdmin, browserOfUnit, countMessages, createHousehold, createRep, pageOfAdmin, pageOfUnit, reads, refusalOf, turnedOn, type TestBrowser } from "./helpers/messages";
+import { PASSWORD, acceptAll, browserOfAdmin, browserOfUnit, countMessages, createHousehold, createRep, inTheMiddleOf, pageOfAdmin, pageOfUnit, reads, refusalOf, turnedOn, type TestBrowser } from "./helpers/messages";
 import { apiRequest } from "./helpers/request";
 import { signInAsAdmin, signInAsUnit } from "./helpers/session";
 
@@ -111,6 +113,16 @@ describe("a door code that is replaced", () => {
     expect(JSON.stringify(body)).not.toContain(former);
   });
 
+  it("is out of the next household's reach, and closed to the others, by the date alone: nothing has to be deleted for it", async () => {
+    const s = await scene();
+    await prisma.unit.update({ where: { id: s.unitA.id }, data: { qrTokenCreatedAt: new Date(Date.now() + 1000) } });
+
+    const next = await pageOfUnit(s.unitA);
+    expect(await next.raw({ action: "look", secret: s.a.kept()!.secret })).toMatchObject({ status: 403, body: { reason: "browser" } });
+    expect(await listedAs(s.b, "3A")).toEqual([{ account: s.a.account(), open: false, earlier: false }]);
+    expect(await refusalOf(s.b.send(s.a.account(), "Are you there?"))).toBe("closed");
+  });
+
   it("shows the others the next household beside the former one, once it has turned messages on", async () => {
     const s = await scene();
     const former = s.a.account();
@@ -197,6 +209,9 @@ describe("a role", () => {
     expect((await s.rep.raw({ action: "look" })).status).toBe(404);
     expect(await refusalOf(s.rep.look())).toBe("session");
     expect(await refusalOf(s.a.send(s.rep.account(), "Hello?"))).toBe("closed");
+    // The role it has now is nobody's business here, and neither is its name any more.
+    const { people } = (await s.a.raw({ action: "look" })).body as Look;
+    expect(people.find(({ household }) => !household)).toMatchObject({ name: null, role: null, open: false });
 
     // Given back, it starts anew: the keys of before are no good.
     expect((await change("tenant_rep")).status).toBe(200);
@@ -373,6 +388,20 @@ describe("signing out", () => {
   });
 });
 
+describe("the keys an admin's browser is told to forget", () => {
+  it("are those of every building it has a role in, one that holds messages no more included", async () => {
+    const s = await scene();
+    const second = await giveRole(s.repAccount, (await createBuilding()).id, "tenant_rep");
+    const here = await browserOfAdmin(second, { store: s.rep.store });
+    await prisma.adminMembership.updateMany({ where: { adminId: s.repAccount.id, buildingId: s.building.id }, data: { builtIn: "mgmt_rep" } });
+
+    requestCookies.set(COOKIE_NAME, here.token);
+    const { messageTags } = (await (await readSettings()).json()) as { messageTags: string[] };
+    expect([...messageTags].sort()).toEqual([...s.rep.store.records.keys()].sort());
+    expect(messageTags).toContain(s.rep.tag);
+  });
+});
+
 describe("another account in the same browser", () => {
   it("does not find the keys of the first, and turns messages on for itself", async () => {
     const s = await scene();
@@ -424,6 +453,15 @@ describe("a browser that is added while the account changes", () => {
     expect(await page.isOn()).toBe(false);
     expect((await countMessages()).browsers).toBeLessThanOrEqual(browsers);
     expect(await prisma.messageBrowser.count({ where: { account: { unitId: s.unitA.id }, id: { not: s.a.id() } } })).toBe(0);
+  });
+
+  it("waits for a rotation that has begun, and is refused with it", async () => {
+    const unit = await createHousehold((await createBuilding()).id);
+    const page = await pageOfUnit(unit);
+    const rotated = (tx: Prisma.TransactionClient) => tx.unit.update({ where: { id: unit.id }, data: { qrTokenCreatedAt: new Date(Date.now() + 1000) } });
+
+    expect(await inTheMiddleOf(rotated, () => refusalOf(page.turnOn(PASSWORD)))).toBe("changed");
+    expect(await countMessages()).toMatchObject({ accounts: 0, browsers: 0 });
   });
 
   it.each([
