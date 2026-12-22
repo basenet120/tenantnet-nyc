@@ -4,8 +4,9 @@ import { audited, roleValue } from "./audit-log";
 import type { SessionData } from "./auth";
 import { prisma } from "./db";
 import { sendAdminInvite, sendMgmtRepInvite, sendRoleAddedEmail } from "./email";
-import { BUILDING_ROLES, MANAGEMENT_REP, builtInRole, can, holdsAll, permissionsFor, roleStamp, type Role } from "./permissions";
+import { BUILDING_ROLES, MANAGEMENT_REP, builtInRole, can, holdsAll, permissionsFor, roleStamp, type Permission, type Role } from "./permissions";
 import { hashPassword } from "./passwords";
+import { endMessages } from "./messages";
 import { roleInEnglish } from "./role-wording";
 import { MEMBERSHIP_ROLE, membersOf, type RoleChoice } from "./roles";
 
@@ -17,7 +18,8 @@ import { MEMBERSHIP_ROLE, membersOf, type RoleChoice } from "./roles";
 //    the role of an account that holds more than they do: mayGive(). One permission is
 //    apart: a role that holds "board" is given, changed and taken away by a system admin
 //    alone, who does not hold it. A board member cannot make another, and a tenant rep can
-//    neither make one nor remove one. Each time is in the building's admin log.
+//    neither make one nor remove one. Each time is in the building's admin log. "messages"
+//    is not a system admin's either, and it gives a role that holds it: the tenant rep's does.
 // 3. Nobody changes their own role.
 // 4. A building is never left with nobody who can give roles.
 // 5. A system admin's account is given no role: what it may do is not a building's to give,
@@ -34,11 +36,13 @@ export const INVITE_RATE_LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 };
 /**
  * Whether `session` may give `role`, or touch an account that has it: it gives roles, and
  * holds everything the role holds. "board" is held by no built-in role, so it goes by who
- * defines roles instead: a system admin, and nobody else, whatever they hold.
+ * defines roles instead: a system admin, and nobody else, whatever they hold. A system admin
+ * takes no part in messages, and still gives a building its tenant rep.
  */
 export function mayGive(session: AdminSession, role: Pick<Role, "permissions">): boolean {
   if (role.permissions.includes("board") && !can(session, "define_roles")) return false;
-  return can(session, "assign_roles") && holdsAll(session, role.permissions.filter((permission) => permission !== "board"));
+  const notHeldByWhoGives: readonly Permission[] = can(session, "define_roles") ? ["board", "messages"] : [];
+  return can(session, "assign_roles") && holdsAll(session, role.permissions.filter((permission) => !notHeldByWhoGives.includes(permission)));
 }
 
 // One at a time for each building: two requests cannot both take the last account that gives roles.
@@ -155,8 +159,11 @@ export async function changeRoleOf(session: AdminSession, buildingId: string, id
 
     if (choice) {
       await tx.adminMembership.update({ where: { id }, data: { builtIn: choice.builtIn, roleId: choice.roleId } });
+      if (!choice.role.permissions.includes("messages")) await endMessages(tx, { memberships: [id] });
       await record({ kind: "role_changed", buildingId, subjectId: member.adminId, details: { from: roleValue(roleStamp(role)), to: roleValue(stampOf(choice)) } });
     } else {
+      // Before the row goes: its message account is found by it.
+      await endMessages(tx, { memberships: [id] });
       await tx.adminMembership.delete({ where: { id } });
       // Out of the building at once: a session there has nothing to stand on, and is removed.
       await tx.session.deleteMany({ where: { adminId: member.adminId, buildingId } });

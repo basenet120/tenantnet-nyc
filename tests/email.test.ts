@@ -65,6 +65,8 @@ const TEMPLATES: [name: Sender, call: (email: Email) => Promise<number>, fields:
   ["sendAdminInvite", (email) => email.sendAdminInvite("to@example.test", hostile("buildingName"), hostile("roleName"), hostile("tempPassword")), ["buildingName", "roleName", "tempPassword"]],
   ["sendRoleAddedEmail", (email) => email.sendRoleAddedEmail("to@example.test", hostile("buildingName"), hostile("roleName")), ["buildingName", "roleName"]],
   ["sendBuildingSignupConfirmation", (email) => email.sendBuildingSignupConfirmation("to@example.test"), []],
+  // It takes the address and nothing else: there is nothing it could say about a message.
+  ["sendMessageNotice", (email) => email.sendMessageNotice("to@example.test"), []],
   ["sendPostForwardEmail", (email) => email.sendPostForwardEmail(["to@example.test"], hostile("postTitle"), hostile("sectionName"), HOSTILE_URL), ["postTitle", "sectionName"]],
   [
     "sendWeeklyDigest",

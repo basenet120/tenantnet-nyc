@@ -123,7 +123,8 @@ export async function adminHome(adminId: string): Promise<{ buildingId: string |
  * is rotated is therefore older than the new account, by construction.
  *
  * A later kind of row that a rule gives a unit "since" its door code was issued is added
- * here. (The vault needs no line: a document is tied to the date itself, which changes.)
+ * here. (The vault and the messages need no line: a document, and an account that writes
+ * messages, is tied to the date itself, which changes.)
  */
 export async function nextAccountStart(tx: Prisma.TransactionClient, unitId: string): Promise<Date> {
   const { qrTokenCreatedAt } = await tx.unit.findUniqueOrThrow({ where: { id: unitId }, select: { qrTokenCreatedAt: true } });

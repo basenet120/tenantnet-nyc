@@ -5,15 +5,12 @@ import { ACCOUNT_LIMITS, USERNAME_PATTERN, boundedText, normalizeEmail, password
 import { getSession } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
-import { hashPassword, passwordMatches } from "@/lib/passwords";
+import { messageTags, removeOtherBrowsers, secretsIn } from "@/lib/messages";
+import { hashPassword, limitPasswordGuesses, passwordMatches } from "@/lib/passwords";
 import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 type Body = Record<string, unknown>;
-
-// A signed-in caller may be someone at an unlocked phone: the current password is asked for
-// before a password or an email changes, and may be guessed only so often.
-const PASSWORD_CHECK_RATE_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
 
 // "Username is taken" and "email is in use" cannot be avoided, and they tell the caller that
 // an account exists somewhere on the site. A unit gets ten changes of either an hour.
@@ -42,6 +39,8 @@ export async function GET() {
         name: true,
       },
     });
+    // Left out for an admin who takes no part in messages: nothing tells it that others do.
+    const tags = await messageTags(session);
     // The role the account has in the building it is in, as a session names one.
     return NextResponse.json({
       type: "admin",
@@ -56,6 +55,7 @@ export async function GET() {
       notifyComments: false,
       notifyStatusChange: false,
       notifyBulletins: false,
+      ...(tags.length > 0 && { messageTags: tags }),
     });
   }
 
@@ -75,7 +75,7 @@ export async function GET() {
     },
   });
 
-  return NextResponse.json({ type: "unit", ...unit });
+  return NextResponse.json({ type: "unit", ...unit, messageTags: await messageTags(session) });
 }
 
 // PATCH update settings
@@ -93,7 +93,9 @@ export async function PATCH(request: NextRequest) {
 
 /**
  * Refuses unless the request carries the caller's current password. Returns the response to
- * send, or null if the password is right.
+ * send, or null if the password is right. A signed-in caller may be someone at an unlocked
+ * phone: that is why it is asked for before a password or an email changes, and may be
+ * guessed only so often.
  */
 async function wrongCurrentPassword(session: Session, body: Body, storedHash: string | null) {
   const currentPassword = body.currentPassword;
@@ -101,7 +103,7 @@ async function wrongCurrentPassword(session: Session, body: Body, storedHash: st
     return badRequest("Your current password is required to change your email or password");
   }
 
-  const limited = enforceRateLimitFor(callerKey(session), "settings:password", PASSWORD_CHECK_RATE_LIMIT);
+  const limited = limitPasswordGuesses(session);
   if (limited) return tooManyRequests(limited.retryAfterSeconds);
 
   if (!(await passwordMatches(currentPassword, storedHash))) {
@@ -128,12 +130,16 @@ async function changeAdminPassword(session: Extract<Session, { type: "admin" }>,
   const refusal = await wrongCurrentPassword(session, body, admin?.passwordHash ?? null);
   if (refusal) return refusal;
 
-  // Whoever else holds a session, or a reset link, for this admin loses it with the old password.
-  await prisma.$transaction([
-    prisma.admin.update({ where: { id: session.adminId }, data: { passwordHash: await hashPassword(newPassword) } }),
-    prisma.session.deleteMany({ where: { adminId: session.adminId, token: { not: await currentSessionToken() } } }),
-    prisma.passwordResetToken.deleteMany({ where: { adminId: session.adminId } }),
-  ]);
+  // Whoever else holds a session, or a reset link, for this admin loses it with the old password,
+  // and so does every browser that reads its messages, but the one this comes from.
+  const passwordHash = await hashPassword(newPassword);
+  const token = await currentSessionToken();
+  await prisma.$transaction(async (tx) => {
+    await tx.admin.update({ where: { id: session.adminId }, data: { passwordHash } });
+    await tx.session.deleteMany({ where: { adminId: session.adminId, token: { not: token } } });
+    await tx.passwordResetToken.deleteMany({ where: { adminId: session.adminId } });
+    await removeOtherBrowsers(tx, { adminId: session.adminId }, secretsIn(body.messageSecrets));
+  });
 
   return NextResponse.json({ success: true });
 }
@@ -237,18 +243,19 @@ async function updateUnit(session: Extract<Session, { type: "unit" }>, body: Bod
     return badRequest("No changes provided");
   }
 
+  const token = await currentSessionToken();
   try {
-    await prisma.$transaction([
-      prisma.unit.update({ where: { id: session.unitId }, data }),
+    await prisma.$transaction(async (tx) => {
+      await tx.unit.update({ where: { id: session.unitId }, data });
       // A reset link already sent would otherwise outlive the password or the address it was sent to.
-      ...(email !== undefined || newPassword !== undefined
-        ? [prisma.passwordResetToken.deleteMany({ where: { unitId: session.unitId } })]
-        : []),
-      // Whoever else holds a session for this unit loses it with the old password.
-      ...(newPassword !== undefined
-        ? [prisma.session.deleteMany({ where: { unitId: session.unitId, token: { not: await currentSessionToken() } } })]
-        : []),
-    ]);
+      if (email !== undefined || newPassword !== undefined) await tx.passwordResetToken.deleteMany({ where: { unitId: session.unitId } });
+      if (newPassword !== undefined) {
+        // Whoever else holds a session for this unit loses it with the old password, and so does
+        // every browser that reads its messages, but the one this comes from.
+        await tx.session.deleteMany({ where: { unitId: session.unitId, token: { not: token } } });
+        await removeOtherBrowsers(tx, { unitId: session.unitId }, secretsIn(body.messageSecrets));
+      }
+    });
   } catch (error) {
     // Another unit took the username or the address between the checks above and this write.
     if ((error as { code?: string }).code === "P2002") {

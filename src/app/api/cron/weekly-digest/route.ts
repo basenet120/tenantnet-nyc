@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendWeeklyDigest } from "@/lib/email";
+import { clearOldMessages } from "@/lib/messages";
 import { postUrl } from "@/lib/notifications";
 import { resolveRole, viewerFor } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
@@ -27,6 +28,10 @@ export async function GET(request: NextRequest) {
   if (!isCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Nothing to do with the digest: this is what runs once a week, whether or not anybody
+  // writes a message in the meantime. A failure must not keep the digests back.
+  await clearOldMessages().catch(() => console.error("[messages] Could not clear old messages"));
 
   const oneWeekAgo = new Date();
   oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
