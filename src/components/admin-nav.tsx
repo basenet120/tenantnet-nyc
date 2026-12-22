@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MESSAGES_PATH } from "@/lib/message-limits";
 import { can, onTenantSide, type Access } from "@/lib/permissions";
 import { useAdminContext } from "@/lib/use-admin-context";
 import { BuildingSwitcher } from "./building-switcher";
@@ -20,6 +21,8 @@ const allNavItems = [
   { key: "building_log" as const, href: "/audit-log", shows: onTenantSide },
   // The building's inbox of sent reports is a tenant-side page, like the log. A management rep has none.
   { key: "building_reports" as const, href: "/reports", shows: (access: Access) => can(access, "reports") },
+  // Private messages with tenants. A management rep takes no part, and is not told that there are any.
+  { key: "building_messages" as const, href: MESSAGES_PATH, shows: (access: Access) => can(access, "messages") },
   // One page for every role: a management rep reads there the documents shared with it.
   { key: "building_vault" as const, href: "/vault", shows: isAdmin },
   // Who has which role in the building: for whoever gives roles there.
@@ -74,20 +77,24 @@ export default function AdminNav({
           the wrapper's, so that the row can scroll and the current link still sits on it. */}
       <div className="border-b-2 border-border">
         <nav aria-label={t("a11y_nav_admin")} className="flex gap-0 overflow-x-auto -mb-[2px]">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={current === item.href ? "page" : undefined}
-              className={`shrink-0 whitespace-nowrap px-5 py-3 font-display text-[0.8125rem] tracking-[0.08em] uppercase no-underline transition-colors duration-150 border-b-[3px] ${
-                current === item.href
-                  ? "text-terracotta border-b-terracotta"
-                  : "text-offwhite-dim hover:text-offwhite border-b-transparent"
-              }`}
-            >
-              {t(item.key)}
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            // The messages page has a policy of its own, which a browser takes with a whole page.
+            const Anchor = item.href === MESSAGES_PATH ? "a" : Link;
+            return (
+              <Anchor
+                key={item.href}
+                href={item.href}
+                aria-current={current === item.href ? "page" : undefined}
+                className={`shrink-0 whitespace-nowrap px-5 py-3 font-display text-[0.8125rem] tracking-[0.08em] uppercase no-underline transition-colors duration-150 border-b-[3px] ${
+                  current === item.href
+                    ? "text-terracotta border-b-terracotta"
+                    : "text-offwhite-dim hover:text-offwhite border-b-transparent"
+                }`}
+              >
+                {t(item.key)}
+              </Anchor>
+            );
+          })}
           {isSystemAdmin && !isSystemAdminInBuilding && (
             <Link
               href="/admin/system"

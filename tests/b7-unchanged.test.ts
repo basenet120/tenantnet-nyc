@@ -25,7 +25,8 @@ import { VAULT_TOKEN, fakeVaultStore, type FakeVaultStore } from "./helpers/vaul
 // it sent.
 //
 // The result was recorded on the code as it was before B7 (tests/b7-unchanged/), and this
-// file has not been changed since. Run it against the code as it is now:
+// file has not been changed since, but for a placeholder in steady(), for the tags that the
+// settings are told since phase B14. Run it against the code as it is now:
 //
 //   B7_WALK=check npx vitest run tests/b7-unchanged.test.ts
 //
@@ -266,6 +267,7 @@ function steady(text: string): string {
     .replace(/\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}/g, "<password hash>")
     .replace(/\b[0-9a-f]{16,64}\b/g, "<token>")
     .replace(/\/r\/([ol])\/[A-Za-z0-9_-]{20,}/g, "/r/$1/<token>")
+    .replace(/"messageTags":\[[^\]]*\]/g, (tags) => tags.replace(/[\w-]{43}/g, "<tag>"))
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, (time) => (SCENE_TIMES.has(time) ? time : "<now>"));
 }
 

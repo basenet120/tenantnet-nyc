@@ -41,3 +41,17 @@ export const dayText = (day: Date, lang: string): string => new Intl.DateTimeFor
 
 /** The day in New York on which something was written, in the reader's language: the date on a post. */
 export const newYorkDay = (at: Date | string, lang: string): string => new Intl.DateTimeFormat([lang, "en"], { timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric" }).format(new Date(at));
+
+/** A moment as someone in New York reads it, whatever time zone the server keeps. */
+export function newYorkTime(at: Date, lang: string): string {
+  // English when Node has no dates for the language (Haitian Creole), wherever the server runs.
+  return new Intl.DateTimeFormat([lang, "en"], {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(at);
+}

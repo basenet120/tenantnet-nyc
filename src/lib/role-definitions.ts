@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { audited } from "./audit-log";
 import type { SessionData } from "./auth";
 import { prisma } from "./db";
+import { endMessages } from "./messages";
 import { BUILT_IN_ROLES, builtInRole, isPermission, permissionsFor, roleNameProblem, type BuiltInRole, type Permission, type RoleSide } from "./permissions";
 import { membersOf } from "./roles";
 
@@ -148,6 +149,7 @@ export async function changeRole(session: AdminSession, id: string, body: unknow
     }
 
     const changed = await tx.role.update({ where: { id }, data: { name, permissions }, select: SHOWN });
+    if (removed.includes("messages")) await endMessages(tx, { memberships: held.map((membership) => membership.id) });
     // Recorded where no building is, as what a system admin did to the role, and in each
     // building where it is held: there it is a permission given to an admin, or taken away.
     for (const buildingId of [null, ...buildings]) {

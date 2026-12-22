@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useI18n } from "@/components/i18n-provider";
 import { ToggleSwitch } from "@/components/toggle-switch";
 import { ACCOUNT_LIMITS, PASSWORD_MAX_LENGTH } from "@/lib/account-input";
+import { forgetUnder, secretsUnder } from "@/lib/message-store";
 import { isSystemAdminRole } from "@/lib/permissions";
 import { roleText } from "@/lib/role-wording";
 import { clearTranslationCacheInEveryTab } from "@/lib/translation-cache";
@@ -25,6 +26,8 @@ type Settings = {
   notifyComments: boolean;
   notifyStatusChange: boolean;
   notifyBulletins: boolean;
+  /** The names this account's keys for private messages have in a browser. Missing for an account that takes no part in them. */
+  messageTags?: string[];
 };
 
 export default function SettingsPage() {
@@ -33,6 +36,9 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+  // Whether this browser holds keys for the account's messages, and whether they go when it signs out.
+  const [hasMessages, setHasMessages] = useState(false);
+  const [forgetMessages, setForgetMessages] = useState(true);
 
   // Profile form
   const [firstName, setFirstName] = useState("");
@@ -77,12 +83,20 @@ export default function SettingsPage() {
         setNotifyStatusChange(data.notifyStatusChange);
         setNotifyBulletins(data.notifyBulletins);
         setLoading(false);
+        // A browser that keeps nothing holds no keys either.
+        secretsUnder(data.messageTags ?? []).then(
+          (secrets) => setHasMessages(secrets.length > 0),
+          () => {},
+        );
       })
       .catch(() => {
         toast.error(t("settings_load_error"));
         setLoading(false);
       });
   }, [t]);
+
+  /** What tells the site which of the account's browsers this one is, if messages are on in it. */
+  const messageSecrets = () => secretsUnder(settings?.messageTags ?? []).catch(() => []);
 
   // Addresses are stored trimmed and in lowercase.
   const typedEmail = email.trim().toLowerCase();
@@ -136,7 +150,8 @@ export default function SettingsPage() {
       const res = await fetch("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword, newPassword }),
+        // A new password turns messages off in every other browser of the account: this one says which it is.
+        body: JSON.stringify({ currentPassword, newPassword, ...(settings?.messageTags && { messageSecrets: await messageSecrets() }) }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -362,6 +377,11 @@ export default function SettingsPage() {
                 <input id="settings-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required maxLength={PASSWORD_MAX_LENGTH} />
               </div>
             </div>
+            {settings?.messageTags && (
+              <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+                {t("messages_new_password")}
+              </p>
+            )}
             <button type="submit" disabled={savingPassword} className="btn btn-outline">
               {savingPassword ? t("settings_changing") : t("settings_change_password")}
             </button>
@@ -422,6 +442,11 @@ export default function SettingsPage() {
           >
             {t("settings_account")}
           </h2>
+          {hasMessages && (
+            <div className="mb-4">
+              <ToggleSwitch label={t("messages_signout")} description={t("messages_signout_about")} checked={forgetMessages} onChange={setForgetMessages} />
+            </div>
+          )}
           <div
             className="flex items-center justify-between p-4 border-2"
             style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-charcoal-light)" }}
@@ -436,7 +461,13 @@ export default function SettingsPage() {
               onClick={async () => {
                 setLoggingOut(true);
                 try {
-                  await fetch("/api/auth/logout", { method: "POST" });
+                  const secrets = hasMessages && forgetMessages ? await messageSecrets() : [];
+                  await fetch("/api/auth/logout", {
+                    method: "POST",
+                    ...(secrets.length > 0 && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messageSecrets: secrets }) }),
+                  });
+                  // Once the site has removed this browser: until then the keys are still good for something.
+                  if (secrets.length > 0) await forgetUnder(settings?.messageTags ?? []).catch(() => {});
                   // Translations of the posts this person could read, private ones included,
                   // are cached in each open tab. They leave with the session.
                   try {

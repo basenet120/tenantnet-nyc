@@ -30,6 +30,7 @@ Tenantnet.nyc
 Unit 2B
 <a href="/send-report">Send Report</a>
 <a href="/reports">Sent Reports</a>
+<a href="/messages">Messages</a>
 <a href="/vault">Documents</a>
 <a href="/new-post">+ New Post</a>
 <h2>Pinned Bulletins</h2>
@@ -2007,7 +2008,7 @@ First time?
 
 ## GET /api/settings
 200
-{"type":"unit","firstName":"Ben","lastName":"Brown","email":"unit-2b@example.test","username":"home_2b","phone":null,"label":"2B","notifyNewPosts":true,"notifyComments":true,"notifyStatusChange":true,"notifyBulletins":true}
+{"type":"unit","firstName":"Ben","lastName":"Brown","email":"unit-2b@example.test","username":"home_2b","phone":null,"label":"2B","notifyNewPosts":true,"notifyComments":true,"notifyStatusChange":true,"notifyBulletins":true,"messageTags":["<tag>"]}
 
 ## GET /api/sections
 200

@@ -120,6 +120,7 @@ model Building {
   offices        OfficeHolder[]
   committees     Committee[]
   figures        FinancialFigure[]
+  messageAccounts MessageAccount[]
 
   @@map("buildings")
 }
@@ -194,6 +195,7 @@ model Unit {
   offices  OfficeHolder[]
   committeeSeats CommitteeSeat[]
   weight         UnitWeight?
+  messageAccounts MessageAccount[]
 
   @@unique([buildingId, label])
   @@map("units")
@@ -267,6 +269,7 @@ model AdminMembership {
   admin    Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
   building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   role     Role?    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  messageAccount MessageAccount?
 
   @@unique([adminId, buildingId])
   @@index([buildingId])
@@ -929,6 +932,115 @@ model FinancialFigure {
 
   @@index([buildingId, year])
   @@map("financial_figures")
+}
+
+// Messages between two accounts of one building: who wrote to whom on which day, and text
+// that the server has nothing to open with. docs/messages-threat-model.md has the protocol
+// and what each of the five tables tells. src/lib/messages.ts reads and writes them, and no
+// other file does (tests/b14-messages.test.ts). None of them keeps a time of day, or a number
+// that says which row came first: do not add one.
+
+// An account that turned messages on: a household (a unit, and since when it has had its door
+// code), or an admin in the role it has in one building. Neither: that role was taken away. The
+// row stays while a message or a block refers to it. Never both (CHECK "message_accounts_owner").
+model MessageAccount {
+  id           String    @id @default(uuid())
+  buildingId   String    @map("building_id")
+  unitId       String?   @map("unit_id")
+  ownerSince   DateTime? @map("owner_since")
+  membershipId String?   @unique @map("membership_id")
+  wantsEmail   Boolean   @default(false) @map("wants_email")
+  // The day in New York on which the last email about a message went out.
+  emailedOn    DateTime? @map("emailed_on") @db.Date
+
+  building   Building         @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unit       Unit?            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  membership AdminMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  browsers   MessageBrowser[]
+  written    SealedMessage[]  @relation("written")
+  received   SealedMessage[]  @relation("received")
+  blocks     MessageBlock[]   @relation("blocks")
+  blockedBy  MessageBlock[]   @relation("blocked by")
+
+  @@unique([id, buildingId])
+  @@unique([unitId, ownerSince])
+  @@index([buildingId])
+  @@map("message_accounts")
+}
+
+// One browser in which an account turned messages on, with the public half of its key. The
+// other half has never left that browser.
+model MessageBrowser {
+  id         String   @id @default(uuid())
+  accountId  String   @map("account_id")
+  // 65 bytes (CHECK "message_browsers_public_key").
+  publicKey  Bytes    @map("public_key")
+  // SHA-256, in hex, of the secret this browser shows with every request.
+  secretHash String   @unique @map("secret_hash")
+  addedOn    DateTime @map("added_on") @db.Date
+
+  account   MessageAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  envelopes SealedEnvelope[]
+
+  @@index([accountId])
+  @@map("message_browsers")
+}
+
+// That one account wrote to another, on a day in New York. Its text is in the envelopes, once
+// for each browser that may read it. Both accounts are of the building the row names: the
+// foreign keys say so.
+model SealedMessage {
+  // Made in the browser that wrote it, so that a request sent twice stores one message.
+  id         String   @id
+  buildingId String   @map("building_id")
+  fromId     String   @map("from_id")
+  toId       String   @map("to_id")
+  day        DateTime @db.Date
+  // Which browser wrote it, and its public key. It may have been removed since: no relation.
+  browserId  String   @map("browser_id")
+  browserKey Bytes    @map("browser_key")
+
+  from      MessageAccount   @relation("written", fields: [fromId, buildingId], references: [id, buildingId], onDelete: Cascade)
+  to        MessageAccount   @relation("received", fields: [toId, buildingId], references: [id, buildingId], onDelete: Cascade)
+  envelopes SealedEnvelope[]
+
+  @@index([fromId, toId])
+  @@index([toId])
+  @@index([day])
+  @@map("sealed_messages")
+}
+
+// One message, locked for one browser. It goes with either of them. An empty one stands for a
+// message to a household that had blocked the writer: the writer could find out if there was
+// none, by deleting its own and sending the same message again.
+model SealedEnvelope {
+  id        String @id @default(uuid())
+  messageId String @map("message_id")
+  browserId String @map("browser_id")
+  // 65 and 3,088 bytes, whatever the text, or neither (CHECK "sealed_envelopes_sizes").
+  enc       Bytes?
+  sealed    Bytes?
+
+  message SealedMessage  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  browser MessageBrowser @relation(fields: [browserId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, browserId])
+  @@index([browserId])
+  @@map("sealed_envelopes")
+}
+
+// A household that does not want to be written to by an account. The account is not told.
+model MessageBlock {
+  id        String @id @default(uuid())
+  blockerId String @map("blocker_id")
+  blockedId String @map("blocked_id")
+
+  blocker MessageAccount @relation("blocks", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked MessageAccount @relation("blocked by", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("message_blocks")
 }
 
 model Translation {

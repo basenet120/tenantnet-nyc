@@ -1,9 +1,11 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createElement, type ComponentProps, type ReactNode } from "react";
+import { createElement, Fragment, type ComponentProps, type ReactNode } from "react";
 import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MessagesConversation, MessagesList, MessagesOff, SafetyNumber, Stale, type Actions } from "@/components/messages-views";
 import { LANG_COOKIE } from "@/lib/languages";
+import type { Conversation, Listed, Stranger, View } from "@/lib/message-client";
 import { requestCookies } from "./helpers/cookies";
 import { resetDatabase } from "./helpers/database";
 import { createAdmin, createBuilding, createComment, createPost, createSection, createUnit } from "./helpers/factories";
@@ -282,6 +284,59 @@ async function buildScene() {
   return { building, issues, organizing, unit, neighbor, rep, mgmt, system, post, draft, report, meeting, motion };
 }
 
+/**
+ * The messages page is drawn in the browser, from what only the browser can read: the server
+ * sends its title and "Loading". What it shows then is drawn here from data that has something
+ * to show in every part of it.
+ */
+const messages = (() => {
+  const day = "2026-12-20";
+  const stranger = (n: number): Stranger => ({ line: `${n} key`, id: `browser-${n}`, name: `1000${n}`, day });
+  const person = (account: string, overrides: Partial<Listed> = {}): Listed => ({ account, household: true, name: account, role: null, open: true, earlier: false, blocked: false, unread: 0, ...overrides });
+  const people = [
+    person("2B", { unread: 3 }),
+    person("3A", { open: false }),
+    person("4C", { earlier: true, open: false }),
+    person("5B", { blocked: true }),
+    person("rep", { household: false, name: "Rosa", role: "tenant_rep" }),
+    person("gone", { household: false, name: null, open: false }),
+  ];
+  const view: View = {
+    browsers: [{ id: "browser-1", name: "10001", day, here: true }, { id: "browser-2", name: "10002", day, here: false }, { id: "browser-3", name: "10003", day, here: false }],
+    news: [stranger(2), stranger(3)],
+    email: false,
+    wrongClock: true,
+    people,
+    conversation: null,
+  };
+  const conversation = (of: Listed): Conversation => ({
+    person: of,
+    // One of them is an account under a known name, the others have changed.
+    news: { browsers: [stranger(4), stranger(5)], before: of === people[0] ? null : { name: "9Z", role: null }, another: of === people[0] },
+    messages: [
+      { id: "one", mine: false, at: Date.UTC(2026, 11, 20, 12), text: "المصعد معطل" },
+      { id: "two", mine: true, at: Date.UTC(2026, 11, 20, 13), text: "https://example.test/<b>" },
+    ],
+    held: 1,
+    unreadable: 2,
+    number: Array.from({ length: 12 }, (_, n) => String(n).repeat(5).slice(0, 5)),
+    stands: { ours: ["browser-1 key"], theirs: ["browser-4 key"] },
+    compared: "changed",
+  });
+  const nothing = () => {};
+  const actions: Actions = { turnOn: nothing, enter: nothing, leave: nothing, again: nothing, send: async () => null, accept: nothing, acceptOwn: nothing, confirm: nothing, remove: nothing, deleteConversation: nothing, block: nothing, email: nothing };
+  const props = { view, arrived: true, busy: false, actions };
+  const drawn = (...parts: ReactNode[]) => html("/messages", Promise.resolve({ default: async () => createElement(Fragment, null, createElement("h1", null, "Title"), ...parts) }));
+  return {
+    off: (household: boolean) => drawn(createElement(MessagesOff, { household, arrived: true, busy: false, refused: "crowded", actions })),
+    list: (household: boolean) => drawn(createElement(Stale, { reason: "offline", actions }), createElement(MessagesList, { ...props, household })),
+    empty: () => drawn(createElement(MessagesList, { ...props, household: true, view: { ...view, news: [], wrongClock: false, people: [] } })),
+    /** The conversation with each of the people in the list. */
+    conversations: (household: boolean) => people.map((of) => () => drawn(createElement(MessagesConversation, { ...props, household, person: of, view: { ...view, conversation: conversation(of) } }))),
+    number: () => drawn(createElement(SafetyNumber, { groups: conversation(people[0]).number })),
+  };
+})();
+
 type Visitor = "nobody" | "unit" | "rep" | "mgmt" | "system";
 type Row = [path: string, visitors: Visitor[], draw: (scene: Scene) => Promise<string>];
 
@@ -311,6 +366,15 @@ const PAGES: Row[] = [
   ["/governance/offices", ["unit", "rep"], () => html("/governance/offices", import("@/app/governance/offices/page"))],
   ["/governance/meetings/[id]", ["unit", "rep"], ({ meeting }) => html(`/governance/meetings/${meeting.id}`, import("@/app/governance/meetings/[id]/page"), params({ id: meeting.id }))],
   ["/governance/motions/[id]", ["unit", "rep"], ({ motion }) => html(`/governance/motions/${motion.id}`, import("@/app/governance/motions/[id]/page"), params({ id: motion.id }))],
+  ["/messages", ["unit", "rep"], () => html("/messages", import("@/app/messages/page"))],
+  ["/messages, not turned on, for a unit", ["unit"], () => messages.off(true)],
+  ["/messages, not turned on, for an admin", ["rep"], () => messages.off(false)],
+  ["/messages, the list, for a unit", ["unit"], () => messages.list(true)],
+  ["/messages, the list, for an admin", ["rep"], () => messages.list(false)],
+  ["/messages, the list with nobody on it", ["unit"], () => messages.empty()],
+  ...messages.conversations(true).map((draw, n): Row => [`/messages, conversation ${n + 1}, for a unit`, ["unit"], draw]),
+  ...messages.conversations(false).map((draw, n): Row => [`/messages, conversation ${n + 1}, for an admin`, ["rep"], draw]),
+  ["/messages, the safety number", ["unit"], () => messages.number()],
   ["/admin", ["rep", "mgmt"], () => html("/admin", import("@/app/admin/page"))],
   ["/admin/notifications", ["rep"], () => html("/admin/notifications", import("@/app/admin/notifications/page"))],
   ["/admin/admins", ["rep"], () => html("/admin/admins", import("@/app/admin/admins/page"))],
@@ -408,6 +472,34 @@ describe("the language of a page and of what is in it", () => {
     expect(languageOf(list, "La puerta no cierra")).toEqual(["es"]);
     expect(languageOf(print, "La puerta no cierra")).toEqual(["es"]);
     expect(languageOf(print, "المصعد أيضا")).toEqual(["ar"]);
+  });
+});
+
+describe("the messages", () => {
+  beforeEach(newScene);
+
+  it.each(["en", "ar"])("show a text as it was written, in the direction of its letters, to a reader of %s: not as a link, and not to be translated", async (language) => {
+    await enterAs("unit");
+    read(language);
+    const page = all(tree(await messages.conversations(true)[0]()));
+
+    for (const text of ["المصعد معطل", "https://example.test/<b>"]) {
+      const [shown, ...more] = page.filter((tag) => tag.children.includes(text));
+      expect(more).toEqual([]);
+      expect(shown).toMatchObject({ name: "p", attributes: { dir: "auto", lang: "", translate: "no" } });
+      expect(up(shown).map(({ name }) => name)).not.toContain("a");
+    }
+  });
+
+  it("have a number that is read out digit by digit, and is the same signs from left to right in every language", async () => {
+    await enterAs("unit");
+    read("ar");
+    const page = all(tree(await messages.number()));
+
+    const spelled = page.find((tag) => tag.children.some((child) => typeof child === "string" && child.startsWith("0 0 0 0 0, 1 1 1 1 1, ")));
+    expect(spelled && up(spelled)[0].attributes).toMatchObject({ dir: "ltr" });
+    const [list] = page.filter((tag) => tag.name === "ol" && tag.attributes["aria-hidden"] === "true");
+    expect(all(list).filter(({ name }) => name === "li").map(({ children }) => children[0])).toHaveLength(12);
   });
 });
 

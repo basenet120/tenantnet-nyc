@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { callerKey, enforceRateLimitFor } from "./rate-limit";
 
 const BCRYPT_COST = 12;
 
@@ -21,3 +22,10 @@ export async function passwordMatches(password: string, hash: string | null | un
   const matches = await bcrypt.compare(password, hash || DECOY_PASSWORD_HASH);
   return matches && Boolean(hash);
 }
+
+/**
+ * Counts a guess at the signed-in account's own password, wherever it is asked for: ten in
+ * fifteen minutes for one account, in the settings and on the messages page together. Returns
+ * null if this one may be made.
+ */
+export const limitPasswordGuesses = (session: Parameters<typeof callerKey>[0]) => enforceRateLimitFor(callerKey(session), "settings:password", { limit: 10, windowMs: 15 * 60 * 1000 });

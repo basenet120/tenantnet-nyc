@@ -299,6 +299,8 @@ management.
 
 ### Encrypted Direct Messaging
 
+**Status:** Shipped in December 2026 (phase B14), as a web page and with the limits of one.
+
 **What:** End-to-end encrypted DMs between any two tenants, or between a
 tenant and the tenant rep. The platform server cannot read message
 content. Useful for sensitive coordination, accommodation requests, and
@@ -316,6 +318,23 @@ making the platform able to read content gets the best of both worlds.
 - Compliance: subpoenas can compel platforms to turn over data. E2E means
   we have nothing to turn over — this is a feature, but documenting it
   matters.
+
+**As built:** `/messages`, for the units of a building and its tenant rep. A tenant turns
+messages on with the account's password, in each browser they use, and can then write to
+whoever else in the building did the same. The browser makes the key and keeps it. A message
+is locked for each browser of the two sides, with a published standard (HPKE, RFC 9180) and
+the browser's own cryptography. Two neighbors can compare a number to be sure that the site
+gave them the right keys, and a browser says so, and stops, when the other side has a new one.
+A household can block another, or the tenant rep. Management is not told that messages exist.
+
+It is not as strong as an app made for it, and the page says so before the first message. The
+program that opens the messages comes from the server, so whoever controls the site can change
+it. There is no forward secrecy, and no way to get a lost key back: there is no backup, and a
+message is deleted after 30 days. And there *is* something to turn over: who wrote to whom, on
+which day and how often. There is no search, no photo and no translation.
+`docs/messages-threat-model.md` has all of it; `CLAUDE.md` ("Messages") the rules for changing
+it. Not done: a site of its own for messages, browsers that vouch for each other, a backup of
+keys.
 
 ---
 

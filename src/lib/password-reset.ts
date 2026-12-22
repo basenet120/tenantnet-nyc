@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "./db";
 import { FROM_ADDRESS, escapeHtml, resend, wrapHtml } from "./email";
+import { removeOtherBrowsers } from "./messages";
 import { hashPassword } from "./passwords";
 import { getSiteUrl } from "./site-url";
 
@@ -112,8 +113,9 @@ function logFailure(error: unknown) {
  * Sets a new password with a reset token. Returns the kind of account it belonged to, or
  * null if the token is wrong, expired or already used: the caller is told no more than that.
  *
- * A reset also ends every session of the account and every other link sent for it.
- * Whoever knew the old password, or had a device signed in, has to sign in again.
+ * A reset also ends every session of the account and every other link sent for it, and
+ * removes every browser that reads the account's messages. Whoever knew the old password, or
+ * had a device signed in, has to sign in again.
  */
 export async function resetPassword(token: string, newPassword: string): Promise<"unit" | "admin" | null> {
   const tokenHash = hashToken(token);
@@ -134,12 +136,14 @@ export async function resetPassword(token: string, newPassword: string): Promise
       if (changed.count === 0) return null;
       await tx.passwordResetToken.deleteMany({ where: { unitId: link.unitId } });
       await tx.session.deleteMany({ where: { unitId: link.unitId } });
+      await removeOtherBrowsers(tx, { unitId: link.unitId });
       return "unit";
     }
     if (link.adminId) {
       await tx.admin.update({ where: { id: link.adminId }, data: { passwordHash } });
       await tx.passwordResetToken.deleteMany({ where: { adminId: link.adminId } });
       await tx.session.deleteMany({ where: { adminId: link.adminId } });
+      await removeOtherBrowsers(tx, { adminId: link.adminId });
       return "admin";
     }
     return null;

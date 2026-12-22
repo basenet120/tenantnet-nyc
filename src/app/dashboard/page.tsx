@@ -9,6 +9,8 @@ import { SectionNav } from "@/components/section-nav";
 import { BuildingRecordsBrowser } from "@/components/building-records-browser";
 import { RentStabilizedNotice } from "@/components/rent-stabilized-notice";
 import { governanceOf } from "@/lib/governance";
+import { MESSAGES_PATH } from "@/lib/message-limits";
+import { mayMessage } from "@/lib/messages";
 import { mutualAidReader } from "@/lib/mutual-aid";
 import { can, onTenantSide, type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
@@ -144,6 +146,12 @@ export default async function DashboardPage() {
               <Link href="/reports" className="btn btn-outline btn-sm no-underline">
                 {t("dashboard_reports")}
               </Link>
+            )}
+            {/* Not a <Link>: the page has a policy of its own, which a browser takes with a whole page. */}
+            {mayMessage(session) && (
+              <a href={MESSAGES_PATH} className="btn btn-outline btn-sm no-underline">
+                {t("messages_title")}
+              </a>
             )}
             {governance && (
               <Link href="/governance" className="btn btn-outline btn-sm no-underline">

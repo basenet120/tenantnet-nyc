@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { MESSAGES_PATH } from "./message-limits";
 import { getSiteUrl } from "./site-url";
 
 // The client, sender and page frame are exported for modules that send their own emails.
@@ -353,6 +354,31 @@ export async function sendRoleAddedEmail(
         <a href="${esc(`${getSiteUrl()}/admin/login`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
           Sign In
         </a>
+      `),
+  }]);
+}
+
+/**
+ * That there is a message, for an account that asked to be told. It says nothing else, and in
+ * particular not from whom: an inbox is read by more people than messages are.
+ */
+export async function sendMessageNotice(to: string) {
+  return deliver("message notice", [{
+    to,
+    subject: "You have a message on TENANTNET.NYC",
+    html: wrapHtml(`
+        <h2 style="margin:0 0 8px;font-size:24px;font-weight:900;text-transform:uppercase;color:#c45d3e;font-family:'Archivo Black',Impact,sans-serif;">
+          A New Message
+        </h2>
+        <p style="margin:0 0 20px;font-size:15px;color:#f5f0eb;">
+          There is a message for you on TENANTNET.NYC. It can only be read on the site, in a browser where you turned messages on.
+        </p>
+        <a href="${esc(`${getSiteUrl()}${MESSAGES_PATH}`)}" style="display:inline-block;background:#c45d3e;color:#f5f0eb;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:12px 24px;text-decoration:none;">
+          Open Messages
+        </a>
+        <p style="margin:16px 0 0;font-size:12px;color:#a8a29e;">
+          You asked for this email, which comes at most once a day. You can turn it off on the messages page.
+        </p>
       `),
   }]);
 }

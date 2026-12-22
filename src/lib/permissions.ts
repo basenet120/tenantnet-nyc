@@ -31,7 +31,7 @@ export type RoleSide = "tenant" | "management";
 
 /** The roles every installation has. Their permissions are in PERMISSIONS, under `builtIn`. */
 export const BUILT_IN_ROLES = {
-  /** The platform's own operator: belongs to no building, and holds everything but "board" in the one it has entered. */
+  /** The platform's own operator: belongs to no building, and holds everything but "board" and "messages" in the one it has entered. */
   system_admin: { side: "tenant" },
   tenant_rep: { side: "tenant" },
   mgmt_rep: { side: "management" },
@@ -85,6 +85,12 @@ export const PERMISSIONS = {
    * ./role-assignment.ts.
    */
   board: { holds: "tenant side", builtIn: [] },
+  /**
+   * Take part in messages: write to a unit and be written to by one. Not the system admin's:
+   * whoever runs the platform is no tenant's counterpart. It gives and takes away a role that
+   * holds this all the same: mayGive() in ./role-assignment.ts.
+   */
+  messages: { holds: "tenant side", builtIn: ["tenant_rep"] },
   /** Give admin accounts a role in the building, change it or take it away. */
   assign_roles: { holds: "tenant side", builtIn: ["system_admin", "tenant_rep"] },
   /** Onboard buildings, review signup requests, enter any building. */

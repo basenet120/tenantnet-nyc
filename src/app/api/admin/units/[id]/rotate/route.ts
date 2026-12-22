@@ -4,6 +4,7 @@ import { afterResponse } from "@/lib/after-response";
 import { audited } from "@/lib/audit-log";
 import { getSession, nextAccountStart, sessionBuildingId } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { endMessages } from "@/lib/messages";
 import { can } from "@/lib/permissions";
 import { clearAbandonedDocuments } from "@/lib/vault";
 
@@ -82,6 +83,11 @@ export async function POST(
         notifyBulletins: true,
       },
     });
+
+    // Its messages: the browsers it read them in, and every copy those had. Whoever it wrote
+    // to keeps theirs, and can write to that account no more. Nothing is recorded about it:
+    // no admin is ever told that a unit writes messages.
+    await endMessages(tx, { unitId: id });
 
     // Which unit it was is for that unit and the tenant side's admins: a rotation says a
     // unit has no registered tenant for now, and units are not told that about each other.

@@ -40,6 +40,7 @@ import ReportsPage from "@/app/reports/page";
 import { canReadAuditLog, readAuditLog } from "@/lib/audit-log";
 import { getSession, type SessionData } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { mayMessage } from "@/lib/messages";
 import { mutualAidReader } from "@/lib/mutual-aid";
 import { PERMISSIONS, permissionsFor, type AdminViewer, type Permission } from "@/lib/permissions";
 import { canSeeTenantNames, postVisibilityWhere, sectionVisibilityWhere } from "@/lib/post-filters";
@@ -140,12 +141,13 @@ const asked = (v: AdminViewer) => {
     keeps: vaultKeeper(v),
     readsLog: canReadAuditLog(session),
     mutualAid: mutualAidReader(session),
+    messages: mayMessage(session),
     levels: postLevelsFor(session),
   };
 };
 
 const BUILDING_LEVEL = [TITLES.open, TITLES.closed, TITLES.aid].sort();
-const NOTHING_ASKED = { names: false, reports: false, keeps: null, readsLog: true, mutualAid: null, levels: [] };
+const NOTHING_ASKED = { names: false, reports: false, keeps: null, readsLog: true, mutualAid: null, messages: false, levels: [] };
 
 describe("a role on the tenant side that holds nothing", () => {
   it("is shown no more than any unit of the building is", async () => {
@@ -198,6 +200,7 @@ describe("what each permission opens, and nothing else", () => {
     ["reports", { reports: ["Heat complaint"] }, { reports: true }],
     ["keep_vault", { documents: ["House rules", "Notes for the reps", "Tenants' handbook"] }, { keeps: "building" }],
     ["mutual_aid", {}, { mutualAid: "keeper" }],
+    ["messages", {}, { messages: true }],
     ["post", {}, { levels: ["building"] }],
     ["comment", {}, {}],
     ["moderate", {}, {}],
@@ -219,7 +222,7 @@ describe("what each permission opens, and nothing else", () => {
 
   it("the list above names every permission a role of a building can hold", () => {
     // A permission added later is added to the table above, with what it opens.
-    expect(OF_A_BUILDING).toHaveLength(15);
+    expect(OF_A_BUILDING).toHaveLength(16);
   });
 
   it("no admin is ever shown a post to chosen units, a draft or a unit's own document, whatever it holds", async () => {
@@ -267,7 +270,7 @@ describe("the wall: a viewer on the management side", () => {
     }
     // And that is: the posts for the whole building outside a tenant-only section, and the documents shared with management.
     expect(await shown(managementRep)).toEqual({ posts: [TITLES.open], sections: ["issues"], documents: ["House rules"], reports: [] });
-    expect(asked(managementRep)).toEqual({ names: false, reports: false, keeps: null, readsLog: false, mutualAid: null, levels: [] });
+    expect(asked(managementRep)).toEqual({ names: false, reports: false, keeps: null, readsLog: false, mutualAid: null, messages: false, levels: [] });
   });
 
   it("keeps nothing in the vault and is refused every page of the tenant side, with a role defined for it", async () => {
@@ -303,7 +306,7 @@ describe("failing closed", () => {
     const malformed = { type: "admin", buildingId: s.building.id, ...fields } as unknown as AdminViewer;
 
     expect(await shown(malformed)).toEqual({ posts: [TITLES.open], sections: ["issues"], documents: ["House rules"], reports: [] });
-    expect(asked(malformed)).toEqual({ names: false, reports: false, keeps: null, readsLog: false, mutualAid: null, levels: [] });
+    expect(asked(malformed)).toEqual({ names: false, reports: false, keeps: null, readsLog: false, mutualAid: null, messages: false, levels: [] });
   });
 
   it.each([
@@ -364,8 +367,9 @@ type Probe = { route: string; request: (s: Scene) => Promise<Response> };
 const withId = (id: string) => ({ params: Promise.resolve({ id }) });
 const json = (path: string, method: string, body?: unknown) => apiRequest(path, { method, body });
 
-// "public_page" is asked for by phase B12, whose own tests ask its routes.
-const PROBES: Record<Exclude<Permission, "manage_buildings" | "define_roles" | "tenant_names" | "audit_details" | "read_rep_posts" | "public_page">, Probe[]> = {
+// "public_page" is asked for by phase B12, whose own tests ask its routes. So is "messages" by
+// phase B14 (tests/b14-visitors.test.ts): its route answers 404 and not 403 to whoever does not hold it.
+const PROBES: Record<Exclude<Permission, "manage_buildings" | "define_roles" | "tenant_names" | "audit_details" | "read_rep_posts" | "public_page" | "messages">, Probe[]> = {
   comment: [{ route: "POST /api/comments", request: (s) => createComment(json("/api/comments", "POST", { postId: s.posts.open.id, content: "A comment" })) }],
   post: [
     { route: "POST /api/posts", request: (s) => createPostRoute(json("/api/posts", "POST", { title: "A post", content: "Text", sectionId: s.sections.open.id })) },
