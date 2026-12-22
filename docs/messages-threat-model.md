@@ -576,12 +576,13 @@ password unlocks, on a server that could try passwords, would be weaker than non
   an address in it is not a link. It is dropped when the page is left, when another tab signs
   out and when the session ends. A text that was not sent stays in the form until then.
 - **On the disk.** Browsers write down what is typed into a form, to bring a tab back after a
-  crash. The form of a message asks them not to (`autocomplete="off"`: Chrome and Firefox go
-  by the field, Safari, as its source says, by the form). The profiles of Chrome and Firefox
-  were searched on the disk while such a page was open and afterwards: nothing that was read,
-  sent or typed was in them, and what was typed with the attribute taken away was. Below the
-  browser this page has no say: a system that is short of memory writes some of it to the
-  disk, and a telephone keeps a picture of the screen for its list of open apps.
+  crash. The form of a message asks them not to: `autocomplete="off"`, on the form, where
+  Safari looks (its source says so), and on the field, where Firefox does. The profiles of
+  Chrome and Firefox were searched on the disk while such a page was open and afterwards:
+  nothing that was read, sent or typed was in them, and what was typed with the attributes
+  taken away was. Below the browser this page has no say: a system that is short of memory
+  writes some of it to the disk, and a telephone keeps a picture of the screen for its list
+  of open apps.
 - Browsers are asked not to translate the messages, not to check their spelling and not to
   propose how a sentence goes on (`translate="no"`, `spellcheck="false"`,
   `writingsuggestions="false"`): some do these things by sending the text to the company that
