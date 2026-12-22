@@ -17,6 +17,7 @@
 /admin/notifications
 /audit-log
 /reports
+/messages
 /vault
 /admin/public-page
 
@@ -42,6 +43,7 @@ Tenantnet.nyc
 Tenant Rep
 <a href="/send-report">Send Report</a>
 <a href="/reports">Sent Reports</a>
+<a href="/messages">Messages</a>
 <a href="/vault">Documents</a>
 <a href="/new-post">+ New Post</a>
 <h2>Pinned Bulletins</h2>
@@ -2280,6 +2282,7 @@ Home House
 <a href="/admin/notifications">Notifications</a>
 <a href="/audit-log">Admin Log</a>
 <a href="/reports">Reports</a>
+<a href="/messages">Messages</a>
 <a href="/vault">Documents</a>
 <a href="/admin/public-page">Public page</a>
 Open Issues
@@ -2394,6 +2397,7 @@ Building Admin
 <a href="/admin/notifications">Notifications</a>
 <a href="/audit-log">Admin Log</a>
 <a href="/reports">Reports</a>
+<a href="/messages">Messages</a>
 <a href="/vault">Documents</a>
 <a href="/admin/public-page">Public page</a>
 These emails go to the address you sign in with. They only ever cover posts you can open on the site, and carry a title and a link, never the text of a post.
@@ -2794,7 +2798,7 @@ First time?
 
 ## GET /api/settings
 200
-{"type":"admin","firstName":"Rita Rep","lastName":null,"email":"rep@example.test","username":null,"phone":null,"label":"tenant_rep","role":"tenant_rep","notifyNewPosts":false,"notifyComments":false,"notifyStatusChange":false,"notifyBulletins":false}
+{"type":"admin","firstName":"Rita Rep","lastName":null,"email":"rep@example.test","username":null,"phone":null,"label":"tenant_rep","role":"tenant_rep","notifyNewPosts":false,"notifyComments":false,"notifyStatusChange":false,"notifyBulletins":false,"messageTags":["<tag>"]}
 
 ## GET /api/sections
 200
