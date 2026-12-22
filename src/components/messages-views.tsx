@@ -139,7 +139,7 @@ export function MessagesOff({ household, arrived, busy, refused, actions }: { ho
             <label htmlFor="messages-password">{t("messages_off_password")}</label>
             <input id="messages-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required aria-invalid={refused === "password"} />
             <p className="mt-2 text-xs">
-              <Link href="/auth/forgot-password" className="underline">
+              <Link href="/auth/forgot-password" className="inline-block py-1 underline">
                 {t("login_forgot_password")}
               </Link>
             </p>
@@ -452,7 +452,7 @@ function Log({ conversation: { messages, held, unreadable }, name }: { conversat
           {messages.map(({ id, mine, at, text }) => (
             <li key={id} className={`w-fit max-w-[90%] border-2 px-3 py-2 ${mine ? "ms-auto border-[var(--color-terracotta-dark)]" : "border-[var(--color-border-light)]"}`}>
               <p className={SMALL}>
-                {mine ? t("messages_you") : name}, <time dateTime={new Date(at).toISOString()}>{newYorkTime(new Date(at), lang)}</time>
+                <bdi>{mine ? t("messages_you") : name}</bdi>, <time dateTime={new Date(at).toISOString()}>{newYorkTime(new Date(at), lang)}</time>
               </p>
               {/* The language is not known: nobody was asked, and the site is not told. */}
               <p dir="auto" lang="" translate="no" className="mt-1 text-sm whitespace-pre-wrap text-offwhite wrap-anywhere">

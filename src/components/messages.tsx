@@ -193,9 +193,8 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
   const poll = useEffectEvent(() => {
     if (phase === "on" && waiting.current === 0 && document.visibilityState === "visible") void refresh();
   });
-  // A step in the history has a state, which Next.js gives it. The skip link's has none: that is no step back.
-  const goBack = useEffectEvent((event: PopStateEvent) => {
-    if (open !== null && event.state) show(null);
+  const goBack = useEffectEvent(() => {
+    if (open !== null) show(null);
   });
   // A browser can keep a page that was left as it was, for its back button.
   const drop = useEffectEvent(() => flushSync(() => empty("starting")));
@@ -208,7 +207,7 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
     );
     const timer = setInterval(() => poll(), EVERY);
     const looked = () => poll();
-    const wentBack = (event: PopStateEvent) => goBack(event);
+    const wentBack = () => goBack();
     const left = () => drop();
     const returned = (event: PageTransitionEvent) => {
       if (event.persisted) window.location.reload();
@@ -217,7 +216,14 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
     // policy, which the rest of the site could not work under. Nothing but the browser is to
     // hear of the click.
     const followed = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest("a")) event.stopPropagation();
+      const link = event.target instanceof Element && event.target.closest("a");
+      if (!link) return;
+      event.stopPropagation();
+      // The skip link leads to this same page. A step of its own in the history would be taken
+      // for one out of a conversation.
+      if (link.getAttribute("href") !== "#content") return;
+      event.preventDefault();
+      document.getElementById("content")?.focus();
     };
     document.addEventListener("visibilitychange", looked);
     window.addEventListener("popstate", wentBack);

@@ -29,8 +29,8 @@ export default async function MessagesPage() {
   return (
     <div className="min-h-dvh" dir={dir}>
       <header className="border-b-2 border-[var(--color-border)] px-5 sm:px-6 py-5">
-        <div className="container-narrow flex items-center gap-4">
-          <Link href="/dashboard" className="text-[var(--color-text-secondary)] hover:text-offwhite transition-colors" aria-label={t("nav_back_dashboard")}>
+        <div className="container-narrow flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link href="/dashboard" className="-m-0.5 p-0.5 text-[var(--color-text-secondary)] hover:text-offwhite transition-colors" aria-label={t("nav_back_dashboard")}>
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 rtl:-scale-x-100" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path
                 fillRule="evenodd"
@@ -39,7 +39,7 @@ export default async function MessagesPage() {
               />
             </svg>
           </Link>
-          <h1 className="min-w-0 flex-1 font-display text-2xl uppercase tracking-tight text-offwhite">{t("messages_title")}</h1>
+          <h1 className="min-w-0 flex-auto font-display text-2xl uppercase tracking-tight text-offwhite">{t("messages_title")}</h1>
           <span className="badge badge-terracotta">{session.type === "unit" ? `${t("common_unit")} ${session.unitLabel}` : roleText(session.role, t, session.side)}</span>
         </div>
       </header>
