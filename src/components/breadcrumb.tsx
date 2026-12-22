@@ -1,16 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegment } from "next/navigation";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { MESSAGES_PATH } from "@/lib/message-limits";
 import { can, type Access } from "@/lib/permissions";
 import { useI18n } from "./i18n-provider";
 import { LanguagePicker } from "./language-picker";
 
+/** Whether the page under the trail was not found, and how the page in its place says so. */
+const Nowhere = createContext<[nowhere: boolean, say: (nowhere: boolean) => void]>([false, () => {}]);
+
+/** Around the trail and the page, in the root layout: what lets the page tell the trail. */
+export function BreadcrumbProvider({ children }: { children: ReactNode }) {
+  return <Nowhere value={useState(false)}>{children}</Nowhere>;
+}
+
+/**
+ * For src/app/not-found.tsx, which stands in for every page that refuses: tells the trail not
+ * to name that page. Whether somebody may open a page is decided on the server, by the page,
+ * and the 404 is all the browser hears of it. It draws the trail and the 404 at the same time,
+ * and this runs before either is painted.
+ */
+export function LeadsNowhere() {
+  const [, say] = useContext(Nowhere);
+  useLayoutEffect(() => {
+    say(true);
+    return () => say(false);
+  }, [say]);
+  return null;
+}
+
+/** What Next.js calls the page of an address that has none. It draws that one on the server, where no effect runs. */
+const NO_PAGE = "/_not-found";
+
 /** `access` is the visitor's, read from their session by the layout; null with no session. */
 export function Breadcrumb({ access }: { access: Access }) {
   const { t } = useI18n();
   const pathname = usePathname();
+  const noPage = useSelectedLayoutSegment() === NO_PAGE;
+  const [notFound] = useContext(Nowhere);
 
   // Don't show on landing, login, register, admin login, or auth pages
   if (
@@ -23,7 +52,7 @@ export function Breadcrumb({ access }: { access: Access }) {
     return null;
   }
 
-  const segments = buildBreadcrumb(pathname, t, access);
+  const segments = buildBreadcrumb(pathname, t, access, noPage || notFound);
 
   return (
     <nav
@@ -65,11 +94,18 @@ type Segment = { href: string; label: string };
 
 /**
  * The trail shown on `pathname`: the last segment is the page itself, the ones before it are links.
- * It is drawn over a page that was not found as well, so a page whose very existence is not for
- * everybody is named only to whoever has `access` to it.
+ * Where nothing was found (`nowhere`) it has its first segment only, whatever the address: a
+ * name would tell whoever was refused that there is such a page. The messages page is named
+ * only to whoever has `access` to it, found or not.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function buildBreadcrumb(pathname: string, t: (key: any) => string, access: Access = null): Segment[] {
+export function buildBreadcrumb(pathname: string, t: (key: any) => string, access: Access = null, nowhere = false): Segment[] {
+  const trail = trailTo(pathname, t, access);
+  return nowhere ? trail.slice(0, 1) : trail;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function trailTo(pathname: string, t: (key: any) => string, access: Access): Segment[] {
   // Admin routes
   if (pathname.startsWith("/admin")) {
     return buildAdminBreadcrumb(pathname, t);

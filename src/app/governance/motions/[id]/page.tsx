@@ -15,7 +15,7 @@ import { readMotion } from "@/lib/motions";
 import { votersIn } from "@/lib/weights";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("gov_crumb_motion");
+export const generateMetadata = titled("gov_crumb_motion", (session, { id }) => readMotion(session, id));
 
 /**
  * One motion: what it says, the rules it is decided by, the vote of the reader's unit, and

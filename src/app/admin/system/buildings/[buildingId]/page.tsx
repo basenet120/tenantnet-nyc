@@ -15,7 +15,10 @@ import { newYorkDay } from "@/lib/new-york-time";
 import { adminTitled } from "@/lib/page-title";
 import { roleText } from "@/lib/role-wording";
 
-export const generateMetadata = adminTitled("building_info");
+export const generateMetadata = adminTitled(
+  "building_info",
+  (session, { buildingId }) => can(session, "manage_buildings") && prisma.building.count({ where: { id: buildingId } }),
+);
 
 export default async function BuildingDetailPage({
   params,

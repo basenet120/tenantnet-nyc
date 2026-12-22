@@ -329,8 +329,9 @@ const POST_HISTORY_KINDS: AuditKind[] = ["post_status_changed", "post_pinned", "
 /**
  * What the admins did to one post, oldest first: the lines of its building's log that are
  * about it. Null unless `viewer` may read that log (canReadAuditLog(), inside the building)
- * and may open the post now, which is also who gets the print view of a post. Whoever may
- * open the post is shown the details of its lines, as on the log's own page.
+ * and may open the post now, which is also who gets the print view of a post. Null for a
+ * draft, whoever asks: it is not a post yet, so there is no record of it to print. Whoever
+ * may open the post is shown the details of its lines, as on the log's own page.
  */
 export async function readPostHistory(viewer: Session, postId: string): Promise<AuditLine[] | null> {
   // Prisma drops an undefined filter, which would turn this into "any post I may see".
@@ -339,7 +340,7 @@ export async function readPostHistory(viewer: Session, postId: string): Promise<
   if (!buildingId) return null;
 
   const post = await prisma.post.findFirst({
-    where: { AND: [{ id: postId, buildingId }, postVisibilityWhere(viewer)] },
+    where: { AND: [{ id: postId, buildingId, visibility: { not: "draft" } }, postVisibilityWhere(viewer)] },
     select: { id: true, title: true, titleEn: true, language: true },
   });
   if (!post) return null;

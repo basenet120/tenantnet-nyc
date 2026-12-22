@@ -12,7 +12,7 @@ import { newYorkLocal } from "@/lib/new-york-time";
 import { roleText } from "@/lib/role-wording";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("gov_crumb_meeting");
+export const generateMetadata = titled("gov_crumb_meeting", (session, { id }) => readMeeting(session, id));
 
 /** One meeting: when and where, its agenda, its motions and its published minutes with every correction. */
 export default async function MeetingPage({ params }: { params: Promise<{ id: string }> }) {

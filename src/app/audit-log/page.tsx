@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TranslatedText } from "@/components/translated-text";
-import { auditWording, newYorkTime, readAuditLog } from "@/lib/audit-log";
+import { auditWording, canReadAuditLog, newYorkTime, readAuditLog } from "@/lib/audit-log";
 import { getSession, sessionBuildingId, signedOutPath } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("audit_title");
+export const generateMetadata = titled("audit_title", canReadAuditLog);
 
 /** The page asked for: 1 unless the address carries a plain page number. */
 function pageNumber(value: string | string[] | undefined): number {

@@ -3,7 +3,7 @@ import { DM_Sans, Archivo_Black } from "next/font/google";
 import { ToasterProvider } from "@/components/toaster-provider";
 import { I18nProvider } from "@/components/i18n-provider";
 import { AppFooter } from "@/components/app-footer";
-import { Breadcrumb } from "@/components/breadcrumb";
+import { Breadcrumb, BreadcrumbProvider } from "@/components/breadcrumb";
 import { FocusKeeper } from "@/components/focus-keeper";
 import { NavigationCursor } from "@/components/navigation-cursor";
 import { getAppStrings } from "@/lib/get-app-strings";
@@ -112,11 +112,13 @@ export default async function RootLayout({
           <a href="#content" className="skip-link">{t("a11y_skip")}</a>
           <NavigationCursor />
           <FocusKeeper />
-          <Breadcrumb access={access} />
-          {/* The one <main> of every page: a page does not draw its own. */}
-          <main id="content" tabIndex={-1} className="pb-16">
-            {children}
-          </main>
+          <BreadcrumbProvider>
+            <Breadcrumb access={access} />
+            {/* The one <main> of every page: a page does not draw its own. */}
+            <main id="content" tabIndex={-1} className="pb-16">
+              {children}
+            </main>
+          </BreadcrumbProvider>
           <AppFooter access={access} />
           <ToasterProvider />
         </I18nProvider>

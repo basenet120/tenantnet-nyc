@@ -12,12 +12,12 @@ import { TranslatedText } from "@/components/translated-text";
 import { getAppStrings, type AppStrings } from "@/lib/get-app-strings";
 import { newYorkDay } from "@/lib/new-york-time";
 import { can, type RoleSide } from "@/lib/permissions";
-import { postVisibilityWhere } from "@/lib/post-filters";
+import { canViewPost, postVisibilityWhere } from "@/lib/post-filters";
 import { roleText } from "@/lib/role-wording";
 import { uploadedImageUrl } from "@/lib/uploads";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("breadcrumb_post");
+export const generateMetadata = titled("breadcrumb_post", (session, { id }) => canViewPost(session, id));
 
 type Translate = (key: keyof AppStrings) => string;
 

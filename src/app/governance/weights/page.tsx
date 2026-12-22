@@ -3,13 +3,13 @@ import { WeightsForm } from "@/components/board-forms";
 import { GovernanceFrame } from "@/components/governance-frame";
 import { WeightTotals } from "@/components/weight-totals";
 import { prisma } from "@/lib/db";
-import { isBoard } from "@/lib/governance";
+import { governanceOf, isBoard } from "@/lib/governance";
 import { openGovernancePage } from "@/lib/governance-page";
 import { can } from "@/lib/permissions";
 import { listWeights, votersIn } from "@/lib/weights";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("gov_weights_title");
+export const generateMetadata = titled("gov_weights_title", async (session) => isBoard((await governanceOf(session))?.mode ?? "none") && can(session, "board"));
 
 /** What each unit's vote weighs: shares in a co-op, percent of the common interest in a condo. For the board alone. */
 export default async function WeightsPage() {

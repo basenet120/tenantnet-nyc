@@ -10,7 +10,7 @@ import { senderText } from "@/lib/report-wording";
 import { canSeeReports, listReports, listReportThreads, REPORT_LIST_LIMIT, type ReportSummary, type ReportThreadName } from "@/lib/reports";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("reports_title");
+export const generateMetadata = titled("reports_title", canSeeReports);
 
 const STATUSES = ["sent", "opened", "replied", "resolved", "unresolved"] as const;
 

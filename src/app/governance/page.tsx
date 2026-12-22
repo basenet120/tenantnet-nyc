@@ -5,14 +5,14 @@ import { MotionForm, RulesForm } from "@/components/motion-forms";
 import { MotionList } from "@/components/motion-list";
 import { VotingRules } from "@/components/voting-rules";
 import { newYorkTime } from "@/lib/audit-log";
-import { isBoard, readsAsTenantSide } from "@/lib/governance";
+import { governanceOf, isBoard, readsAsTenantSide } from "@/lib/governance";
 import { openGovernancePage } from "@/lib/governance-page";
 import { keepsMeetings, listMeetings } from "@/lib/meetings";
 import { listMotions } from "@/lib/motions";
 import { can } from "@/lib/permissions";
 import { titled } from "@/lib/page-title";
 
-export const generateMetadata = titled("gov_crumb");
+export const generateMetadata = titled("gov_crumb", governanceOf);
 
 /**
  * A building's association or board: its meetings, its motions and the rules they are

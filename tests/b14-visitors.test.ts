@@ -144,7 +144,7 @@ describe("somebody who does not", () => {
     const before = await everyRow();
 
     await expect(MessagesPage()).rejects.toMatchObject(NOT_FOUND);
-    expect(await titleOf()).toBe("{}");
+    expect(await titleOf()).toBe(JSON.stringify({ title: appStrings.not_found_title }));
     const { secret } = a.kept()!;
     for (const body of [undefined, {}, { action: "look" }, { action: "look", tag: a.tag, secret, with: b.account() }, { action: "add", tag: a.tag, password: PASSWORD, key: "x", secret }, { action: "remove", tag: a.tag, secret, browser: "all" }]) {
       await expect(ask(apiRequest(MESSAGES_API, { method: "POST", body })), JSON.stringify(body)).rejects.toMatchObject(NOT_FOUND);
@@ -203,7 +203,7 @@ describe("somebody who is not signed in", () => {
     await signIn[who]();
 
     await expect(MessagesPage()).rejects.toMatchObject(redirectTo(path));
-    expect(await titleOf()).toBe("{}");
+    expect(await titleOf()).toBe(JSON.stringify({ title: appStrings.not_found_title }));
     const response = await ask(apiRequest(MESSAGES_API, { body: { action: "look" } }));
     expect([response.status, await response.json()]).toEqual([401, { error: "Unauthorized", reason: "session" }]);
     expect(handedOn(await proxy(requestFor(MESSAGES_PATH)), "x-leads-nowhere")).toBeNull();
