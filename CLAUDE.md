@@ -83,7 +83,7 @@ src/app/                  pages and route handlers (API under src/app/api/)
 src/app/r/                the two public tracking addresses of a sent report
 src/components/           client and server components; ui/ is shadcn
 src/lib/                  everything shared: see below
-src/proxy.ts              runs before the messages page and its route, and before nothing else
+src/proxy.ts              runs before the pages that are not for everybody, and before nothing else
 src/i18n/                 interface strings, English only; strings.ts puts the files together
 src/generated/prisma/     generated client, gitignored
 scripts/                  prewarm-translations.ts
@@ -366,6 +366,24 @@ does not hold what the route needs (`!can(session, "moderate")`: "Roles and perm
 anything. The `require…()` helpers in `auth.ts` throw instead of answering and no route
 uses them. A route in which an admin changes or removes something does it inside
 `audited()`: see "Audit log".
+
+**In a page** refuse with `notFound()`. That alone still tells that there is a page: Next.js
+sends an empty shell with the page's address in its data, where a made-up address gets a page
+that is drawn. So:
+
+- **A page that is not for somebody at all**, whatever it is asked for (the reports, for a
+  management rep), is on the list in `src/proxy.ts`, with who it is for in the table under it.
+  The proxy marks their request and `next.config.ts` sends it to an address where there is
+  nothing: they get the answer of a made-up address, byte for byte. Two things are left: a
+  header that Next.js adds when it is asked for a page's data by hand
+  (`docs/messages-threat-model.md`, "The landlord"), and the millisecond or two in which the
+  proxy looks up who is asking. The page refuses by itself all the same.
+- **A page that refuses one thing** (this post, not that one) is not on it: it answers as it does
+  for one that is not there, which is the same byte for byte already. Never look a row up in the
+  proxy.
+- Both give their title the rule they refuse by ("Accessibility"), and both are a row in
+  `tests/a9-refused-pages.test.ts`, which asks every page as every kind of visitor and fails when
+  a page that always refuses the management side is not on the list.
 
 ## Roles and permissions
 
@@ -1285,9 +1303,10 @@ cannot see is below.
   `titled("reports_title", canSeeReports)`, or `(session, { id }) => readReport(session, id)`
   for a page about one thing. Next.js puts the title in the tab over the 404 as well, so
   without the rule it tells whoever was refused which page that was. With it they get "Page not
-  found", as at an address that leads nowhere. `tests/a9-refused-pages.test.ts` asks every such
-  page as every kind of visitor. A `generateMetadata` that is not made by `titled()` asks
-  `refuses()`: Next.js gives it the parts of the address decoded, and the page gets them encoded.
+  found", as at an address that leads nowhere. It stands behind the proxy ("In a page" under
+  "Roles, and who may see what"), and is all there is where a page refuses one thing. A
+  `generateMetadata` that is not made by `titled()` asks `refuses()`: Next.js gives it the parts
+  of the address decoded, and the page gets them encoded.
 - **Whatever is said and not shown is content.** An `aria-label`, a live message or a `sr-only`
   text goes to everyone who gets the page: it follows the same rules as the visible text, and
   tells the management side nothing that the page keeps from it.
@@ -1398,7 +1417,7 @@ Each change updates the documents it makes false, in the same pull request:
 | add a rate limit, an input limit or a notification | the matching table here |
 | record a new kind of admin action, or change who reads the audit log | the table and the rules under "Audit log" here |
 | add a file to `src/lib/`, or a convention later sessions must follow | "Where things are" or "Conventions" here |
-| add a page | its title, and a row in the table of `tests/b13-accessibility.test.ts`; if it can answer 404, the rule in its title and a row in `tests/a9-refused-pages.test.ts` |
+| add a page | its title, and a row in the table of `tests/b13-accessibility.test.ts`; if it can answer 404, the rule in its title, a row in `tests/a9-refused-pages.test.ts` and, when it is not for some role at all, its address in `src/proxy.ts` |
 | change what messages store, show or promise, or who takes part | `docs/messages-threat-model.md`, the `messages_know_…` strings, and "Messages" here |
 | change how tests are written or run | `tests/README.md` |
 | ship a feature from `ROADMAP.md` | mark it shipped in `ROADMAP.md`, and add what a later session needs to know here |

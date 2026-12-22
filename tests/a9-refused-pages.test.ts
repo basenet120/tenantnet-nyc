@@ -2,6 +2,8 @@ import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Metadata } from "next";
 import { NOT_FOUND_SEGMENT_KEY } from "next/dist/shared/lib/segment";
+import { getRewrittenUrl, unstable_doesMiddlewareMatch, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
+import { NextRequest } from "next/server";
 import { createElement, type ComponentProps, type ReactNode } from "react";
 import { prerender } from "react-dom/static";
 import { describe, expect, it, vi } from "vitest";
@@ -13,6 +15,8 @@ import { getSession } from "@/lib/auth";
 import { closeMotion } from "@/lib/motions";
 import type { AdminSession } from "@/lib/governance";
 import { accessOf } from "@/lib/permissions";
+import { config, proxy } from "@/proxy";
+import nextConfig from "../next.config";
 import { createAdmin, createAdminWithRole, createBuilding, createPost, createRole, createSection, createUnit } from "./helpers/factories";
 import { createDraft, createMeeting, createOpenMotion, setMode } from "./helpers/governance";
 import { NOT_FOUND, elementsNamed } from "./helpers/page";
@@ -22,6 +26,11 @@ import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
 // A page that refuses somebody with a 404 does not tell them its name in the tab or in the
 // trail at the top: both are those of an address that leads nowhere. Every page that can
 // refuse, asked by every kind of visitor.
+//
+// Whoever a page is not for at all does not even reach it: src/proxy.ts and next.config.ts lead
+// the request to an address where there is nothing, so that the whole answer is that of one, to
+// the byte. This looks where they lead it. That the bytes are the same is looked at by hand, on
+// the production build.
 //
 // The trail over a refused page is drawn in the browser, where the page that stands in for it
 // says that nothing was found (LeadsNowhere). There is no browser here: this looks whether that
@@ -146,6 +155,13 @@ async function answer(page: Page, pathname: string, { params = {}, query = {} }:
   return { title: (await page.generateMetadata({ params: Promise.resolve(params), searchParams })).title, trail };
 }
 
+/** Where a request for `pathname` by whoever is signed in is led before any page is asked, or null: to the page. */
+async function ledTo(pathname: string) {
+  const url = `http://localhost:3000${pathname}`;
+  const mark = unstable_doesMiddlewareMatch({ config, url, nextConfig }) && (await proxy(new NextRequest(url))).headers.get("x-middleware-request-x-leads-nowhere");
+  return getRewrittenUrl(await unstable_getResponseFromNextConfig({ url, nextConfig, headers: mark ? { "x-leads-nowhere": mark } : {} }));
+}
+
 const everybodyBut = (...shown: Visitor[]) => VISITORS.filter((visitor) => !shown.includes(visitor));
 const EVERYBODY = everybodyBut();
 const MANAGEMENT: Visitor[] = ["mgmt", "manager"];
@@ -170,15 +186,24 @@ type Row = {
   trail: string[];
   sent: Sent;
   /** Who is refused. Everybody who is neither refused nor sent away is shown the page, under its own name. */
-  refused: Visitor[] | Partial<Record<Mode, Visitor[]>>;
+  refused: InMode;
+  /**
+   * Of a page about one thing: who it is not for, whatever it is asked for. Whoever else it
+   * refuses is told what it says of a thing that is not there. Any other page is not for
+   * whoever it refuses.
+   */
+  notFor?: InMode;
 };
+type InMode = Visitor[] | Partial<Record<Mode, Visitor[]>>;
 
 const { audit_title, skills_title, resources_title, reports_title, breadcrumb_report, print_report_heading, breadcrumb_post, print_post_heading, new_post_title, messages_title } = appStrings;
 const { gov_crumb, gov_finances_title, gov_offices_title, gov_weights_title, gov_crumb_meeting, gov_crumb_motion } = appStrings;
-const report = { trail: ["nav_dashboard", "reports_title", "breadcrumb_report"], sent: ACCOUNTS };
+const report = { trail: ["nav_dashboard", "reports_title", "breadcrumb_report"], sent: ACCOUNTS, notFor: WITHOUT_THE_PERMISSION };
 const post = { trail: ["nav_dashboard", "breadcrumb_post"], sent: ACCOUNTS };
-const meeting = { route: "/governance/meetings/[id]", title: gov_crumb_meeting, trail: ["nav_dashboard", "gov_crumb", "gov_crumb_meeting"], sent: IN_A_BUILDING };
-const motion = { route: "/governance/motions/[id]", title: gov_crumb_motion, trail: ["nav_dashboard", "gov_crumb", "gov_crumb_motion"], sent: IN_A_BUILDING };
+const printedPost = { ...post, route: "/post/[id]/print", title: print_post_heading, notFor: MANAGEMENT };
+const NOT_GOVERNED = { none: EVERYBODY, association: MANAGEMENT };
+const meeting = { route: "/governance/meetings/[id]", title: gov_crumb_meeting, trail: ["nav_dashboard", "gov_crumb", "gov_crumb_meeting"], sent: IN_A_BUILDING, notFor: NOT_GOVERNED };
+const motion = { route: "/governance/motions/[id]", title: gov_crumb_motion, trail: ["nav_dashboard", "gov_crumb", "gov_crumb_motion"], sent: IN_A_BUILDING, notFor: NOT_GOVERNED };
 const draft = { route: "/new-post", title: new_post_title, trail: ["nav_dashboard", "new_post_title"], sent: WRITERS };
 const section = { route: "/section/[slug]", sent: IN_A_BUILDING };
 const publicPage = { route: "/building/[slug]", trail: ["TENANTNET.NYC", "breadcrumb_public_page"], sent: {} };
@@ -203,19 +228,20 @@ const ROWS: Row[] = [
   { ...post, route: "/post/[id]", title: breadcrumb_post, of: "leftPost", refused: everybodyBut("rep", "system", "outside") },
   { ...post, route: "/post/[id]", title: breadcrumb_post, of: "nothing", refused: EVERYBODY },
   // Of a post it can read, management has no print view; of a draft, nobody.
-  { ...post, route: "/post/[id]/print", title: print_post_heading, of: "post", refused: [...MANAGEMENT, "outside", "elsewhere"] },
-  { ...post, route: "/post/[id]/print", title: print_post_heading, of: "draft", refused: EVERYBODY },
-  { ...post, route: "/post/[id]/print", title: print_post_heading, of: "nothing", refused: EVERYBODY },
+  { ...printedPost, of: "post", refused: [...MANAGEMENT, "outside", "elsewhere"] },
+  { ...printedPost, of: "draft", refused: EVERYBODY },
+  { ...printedPost, of: "nothing", refused: EVERYBODY },
   { ...draft, refused: [] },
   { ...draft, query: "draft", refused: everybodyBut("unit") },
   { ...draft, query: "post", refused: EVERYBODY },
+  { ...section, of: "/issues", title: "issues", trail: ["nav_dashboard", "issues"], refused: ["elsewhere"] },
   { ...section, of: "/organizing", title: "organizing", trail: ["nav_dashboard", "organizing"], refused: [...MANAGEMENT, "elsewhere"] },
   { ...section, of: "/no-such-section", title: "no such section", trail: ["nav_dashboard", "no such section"], refused: EVERYBODY },
   { ...publicPage, of: "/elm-house", title: "Elm House", refused: [] },
   { ...publicPage, of: "/closed", title: "Elm House", refused: EVERYBODY },
 
-  { route: "/governance", title: gov_crumb, trail: ["nav_dashboard", "gov_crumb"], sent: IN_A_BUILDING, refused: { none: EVERYBODY, association: MANAGEMENT, coop: [] } },
-  { route: "/governance/offices", title: gov_offices_title, trail: ["nav_dashboard", "gov_crumb", "gov_crumb_offices"], sent: IN_A_BUILDING, refused: { none: EVERYBODY, association: MANAGEMENT, coop: MANAGEMENT } },
+  { route: "/governance", title: gov_crumb, trail: ["nav_dashboard", "gov_crumb"], sent: IN_A_BUILDING, refused: { ...NOT_GOVERNED, coop: [] } },
+  { route: "/governance/offices", title: gov_offices_title, trail: ["nav_dashboard", "gov_crumb", "gov_crumb_offices"], sent: IN_A_BUILDING, refused: { ...NOT_GOVERNED, coop: MANAGEMENT } },
   { route: "/governance/finances", title: gov_finances_title, trail: ["nav_dashboard", "gov_crumb", "gov_finances_title"], sent: IN_A_BUILDING, refused: { none: EVERYBODY, association: EVERYBODY, coop: MANAGEMENT } },
   { route: "/governance/weights", title: gov_weights_title, trail: ["nav_dashboard", "gov_crumb", "gov_weights_title"], sent: IN_A_BUILDING, refused: { none: EVERYBODY, association: EVERYBODY, coop: everybodyBut("board") } },
   { ...meeting, of: "meeting", refused: { none: EVERYBODY, association: [...MANAGEMENT, "elsewhere"], coop: ["elsewhere"] } },
@@ -234,11 +260,16 @@ const ROWS: Row[] = [
 
 const fileOf = (route: string) => `src/app${route}/page.tsx`;
 const CASES = ROWS.flatMap((row) =>
-  Object.entries(Array.isArray(row.refused) ? { association: row.refused } : row.refused).map(([mode, refused]) => ({ ...row, mode: mode as Mode, refused, what: [row.route, row.of ?? row.query].filter(Boolean).join(" of ") })),
+  Object.entries(Array.isArray(row.refused) ? { association: row.refused } : row.refused).map(([key, refused]) => {
+    const mode = key as Mode;
+    const { notFor = row.of || row.query ? [] : refused } = row;
+    const stays = (visitor: Visitor) => !row.sent[visitor];
+    return { ...row, mode, refused: refused.filter(stays), notFor: (Array.isArray(notFor) ? notFor : (notFor[mode] ?? [])).filter(stays), what: [row.route, row.of ?? row.query].filter(Boolean).join(" of ") };
+  }),
 );
 
 describe("the title and the trail: the page's own for whoever is shown it, those of no page for whoever is refused", () => {
-  it.each(CASES)("$what, in a building whose mode is $mode", async ({ route, of, query, title, trail, sent, refused, mode }) => {
+  it.each(CASES)("$what, in a building whose mode is $mode", async ({ route, of, query, title, trail, sent, refused, notFor, mode }) => {
     const { ids, signIn } = await house(mode);
     const page = (await import(resolve(fileOf(route)))) as Page;
     const value = of?.startsWith("/") ? of.slice(1) : ids[of as Id];
@@ -246,13 +277,16 @@ describe("the title and the trail: the page's own for whoever is shown it, those
     const values = { params: { id: value, slug: value, buildingId: value }, query: query && { draft: ids[query] } };
 
     const answers: Partial<Record<Visitor, unknown>> = {};
+    const led: Partial<Record<Visitor, string | null>> = {};
     for (const visitor of VISITORS) {
       await signIn[visitor]();
       answers[visitor] = await answer(page, pathname, values);
+      led[visitor] = await ledTo(pathname);
     }
 
     const expected = (visitor: Visitor) => (sent[visitor] ? `sent to ${sent[visitor]}` : refused.includes(visitor) ? { title: "Page not found", trail: trail.slice(0, 1) } : { title, trail });
     expect(answers).toEqual(Object.fromEntries(VISITORS.map((visitor) => [visitor, expected(visitor)])));
+    expect(led).toEqual(Object.fromEntries(VISITORS.map((visitor) => [visitor, notFor.includes(visitor) ? `http://localhost:3000/leads-nowhere${pathname}` : null])));
   });
 
   // Postgres cannot look up a NUL character. The page is never given one ("%00"), its title is.
@@ -269,6 +303,13 @@ describe("the title and the trail: the page's own for whoever is shown it, those
     const refusing = globSync("src/app/**/page.tsx").filter((file) => /\b(notFound|openGovernancePage)\(/.test(readFileSync(file, "utf8")));
 
     expect([...new Set(ROWS.map(({ route }) => fileOf(route)))].sort()).toEqual(refusing.sort());
+  });
+
+  it("is not reached by the management side where it is always refused", () => {
+    for (const { route, mode, notFor } of CASES) {
+      const always = MANAGEMENT.filter((visitor) => CASES.filter((other) => other.route === route && other.mode === mode).every(({ refused }) => refused.includes(visitor)));
+      expect(notFor, `${route}, ${mode}`).toEqual(expect.arrayContaining(always));
+    }
   });
 });
 
