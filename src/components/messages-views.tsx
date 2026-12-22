@@ -139,7 +139,7 @@ export function MessagesOff({ household, arrived, busy, refused, actions }: { ho
             <label htmlFor="messages-password">{t("messages_off_password")}</label>
             <input id="messages-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required aria-invalid={refused === "password"} />
             <p className="mt-2 text-xs">
-              <Link href="/auth/forgot-password" className="inline-block py-1 underline">
+              <Link href="/auth/forgot-password" className="inline-block py-1.5 underline">
                 {t("login_forgot_password")}
               </Link>
             </p>
