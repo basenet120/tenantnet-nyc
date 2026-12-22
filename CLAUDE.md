@@ -127,6 +127,7 @@ code.
 | `message-client.ts` | `messageClient()`: what a browser believes of what the site tells it, what it writes and what it shows. No DOM, so the tests run it |
 | `message-store.ts` | the only file that touches IndexedDB: the keys of a browser and what its owner accepted; `secretsUnder()`, `forgetUnder()` for the settings page |
 | `message-limits.ts` | `MESSAGE_LIMITS`, `MESSAGES_PATH`, `MESSAGES_API`: imports nothing, so both sides read it |
+| `page-pictures.ts` | `dropPictures()`: the header with which an answer makes Safari drop the pictures it keeps of pages it has left; imports nothing |
 | `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`; passes on `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()`; `limitPasswordGuesses()`: how often a signed-in account may be asked for its own password, wherever that is |
@@ -147,7 +148,6 @@ code.
 | `building-email.ts`, `nyc-records.ts` | a building's report address; links to NYC public records |
 | `use-browser-value.ts`, `use-admin-context.ts` | client hooks |
 | `page-title.ts` | `titled()`, `adminTitled()`: the title of a page, in the reader's language |
-| `page-pictures.ts` | `dropPictures()`: the header with which an answer makes Safari drop the pictures it keeps of pages it has left; imports nothing |
 
 ## Prisma 7
 
