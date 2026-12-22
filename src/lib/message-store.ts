@@ -7,6 +7,9 @@ import type { KeyPair } from "./hpke";
 // IndexedDB is not in Node, so no test reaches this file: it reads and writes a record and
 // decides nothing. What is in the record is decided in ./message-client.ts, whose tests put
 // a Map in the place of this.
+//
+// A record is kept under a tag, which says whose it is (messageTags() in ./messages.ts): in a
+// browser that several people use, each account finds its own and no other.
 
 /** What this browser's owner has accepted of one account. A browser is written "<id> <public key>". */
 export type Known = {
@@ -81,3 +84,14 @@ export const messageStore: MessageStore = {
       };
     }),
 };
+
+// For the settings page. An admin can have messages in several buildings, so there may be
+// several tags, with a secret for each.
+
+/** The secrets kept here under `tags`: with one of them the site knows which of an account's browsers this is. */
+export const secretsUnder = async (tags: string[]): Promise<string[]> => (await Promise.all(tags.map(messageStore.read))).flatMap((kept) => (kept ? [kept.secret] : []));
+
+/** Forgets the keys kept here under `tags`. */
+export async function forgetUnder(tags: string[]): Promise<void> {
+  await Promise.all(tags.map((tag) => messageStore.change(tag, () => undefined)));
+}

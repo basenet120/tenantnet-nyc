@@ -90,7 +90,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const { t, strings, lang, dir } = await getAppStrings();
-  // The footer lists the links this visitor can use: it is told what kind of account is
+  // The footer lists the links this visitor can use, and the trail at the top names only the
+  // pages that exist for this visitor: they are told what kind of account is
   // looking and, for an admin, what its role holds. A layout is not rendered again on
   // navigation, so whatever signs someone in or out calls router.refresh() to have this
   // read again.
@@ -111,7 +112,7 @@ export default async function RootLayout({
           <a href="#content" className="skip-link">{t("a11y_skip")}</a>
           <NavigationCursor />
           <FocusKeeper />
-          <Breadcrumb />
+          <Breadcrumb access={access} />
           {/* The one <main> of every page: a page does not draw its own. */}
           <main id="content" tabIndex={-1} className="pb-16">
             {children}

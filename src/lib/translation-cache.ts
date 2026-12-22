@@ -42,7 +42,12 @@ export function clearTranslationCacheInEveryTab(storage: CachedIn): void {
  * another tab signs out. Returns what stops it listening.
  */
 export function clearTranslationCacheOnSignOutElsewhere(storage: CachedIn): () => void {
+  return onSignOutElsewhere(() => clearTranslationCache(storage));
+}
+
+/** Calls `react` whenever another tab signs out. Returns what stops it listening. */
+export function onSignOutElsewhere(react: () => void): () => void {
   const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
-  channel.onmessage = () => clearTranslationCache(storage);
+  channel.onmessage = react;
   return () => channel.close();
 }

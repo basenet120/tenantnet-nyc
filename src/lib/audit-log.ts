@@ -317,19 +317,8 @@ export function auditWording(line: AuditLine, strings: Strings): { actor: string
   return { actor, action, detail };
 }
 
-/** A moment as someone in New York reads it, whatever time zone the server keeps. */
-export function newYorkTime(at: Date, lang: string): string {
-  // English when Node has no dates for the language (Haitian Creole), wherever the server runs.
-  return new Intl.DateTimeFormat([lang, "en"], {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(at);
-}
+// A moment as someone in New York reads it. In a file of its own, which a Client Component can load too.
+export { newYorkTime } from "./new-york-time";
 
 // ─── One post's history ──────────────────────────────────
 

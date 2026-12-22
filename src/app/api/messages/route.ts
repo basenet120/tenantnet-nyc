@@ -20,7 +20,7 @@ import { callerKey, enforceRateLimitFor, type RateLimitResult } from "@/lib/rate
 
 const HOUR = 60 * 60 * 1000;
 const LIMITS = {
-  /** Looking, which is how keys are asked for: a page does it twice a minute, and once more for each new message. */
+  /** Looking, which is how keys are asked for: a page does it three times a minute, and once more for new messages. */
   look: { limit: 600, windowMs: 15 * 60 * 1000 },
   send: { limit: 120, windowMs: HOUR },
   add: { limit: 10, windowMs: HOUR },

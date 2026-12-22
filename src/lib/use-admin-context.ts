@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { TENANT_REP, builtInRole, isPermission, type Access } from "./permissions";
+import { TENANT_REP, builtInRole, isPermission, type Access, type Permission } from "./permissions";
 import { useBrowserValue } from "./use-browser-value";
 
 // The admin layout writes both attributes on the element that wraps every admin page.
@@ -9,14 +9,15 @@ const adminAttribute = (name: string) => document.querySelector("[data-admin-acc
 
 // What a page shows until it has read the attribute: the links a tenant rep had before
 // roles could be given, as before. The server draws that for whoever asks for the page, so
-// the links to the page where roles are given and to the one where the public page is opened
-// are not among them: each is drawn once the page has read that its reader may use it. It is
-// the navigation only: the routes behind every link ask the session.
+// the links to the page where roles are given, to the one where the public page is opened and
+// to the private messages are not among them: each is drawn once the page has read that its
+// reader may use it. It is the navigation only: the routes behind every link ask the session.
 const tenantRep = builtInRole(TENANT_REP);
+const DRAWN_ONCE_READ: readonly Permission[] = ["assign_roles", "public_page", "messages"];
 export const ACCESS_UNTIL_READ: Access = {
   type: "admin",
   side: tenantRep.side,
-  permissions: tenantRep.permissions.filter((permission) => permission !== "assign_roles" && permission !== "public_page"),
+  permissions: tenantRep.permissions.filter((permission) => !DRAWN_ONCE_READ.includes(permission)),
 };
 
 /** What the layout wrote, read as an Access: anything else in it is not one. */

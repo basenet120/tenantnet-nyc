@@ -21,7 +21,7 @@ import { calendarDay, newYorkLocal } from "./new-york-time";
 // the caller does with a View. Nothing here logs.
 
 /** Why something was not done. The page has words for each: `messages_refused_<reason>`. */
-const REASONS = ["offline", "unsure", "session", "browser", "password", "later", "account", "closed", "blocking", "full", "crowded", "changed", "browsers", "clock", "news", "storage", "failed"] as const;
+const REASONS = ["offline", "unsure", "session", "browser", "password", "later", "account", "closed", "blocking", "full", "crowded", "changed", "browsers", "clock", "news", "long", "storage", "failed"] as const;
 export type Reason = (typeof REASONS)[number];
 
 export class Refused extends Error {
@@ -33,7 +33,7 @@ export class Refused extends Error {
 const isRefused = (error: unknown, reason: Reason) => error instanceof Refused && error.reason === reason;
 
 /** A browser that has not been accepted. `day`: when it was added, if the site says it is still there. */
-export type Stranger = { line: string; name: string; day: string | null };
+export type Stranger = { line: string; id: string; name: string; day: string | null };
 
 /** An account in the list. The names of one that takes no part any more are those it was accepted under. */
 export type Listed = Omit<Person, "messages"> & { unread: number };
@@ -100,8 +100,11 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
     });
     const answer = await response.json().catch(() => null);
     if (response.ok && answer) return answer as T;
+    // The connection broke in the middle of it, or the site gave up, or what stands before it:
+    // what was asked for may have been done.
+    if (response.ok || response.status >= 500) throw new Refused("offline");
     const reason = REASONS.find((known) => known === answer?.reason);
-    // An answer of this route always says why. Another 404 is the site's own: messages do not exist for this account any more.
+    // The route always says why it refuses. Another 404 is the site's own: messages do not exist for this account any more.
     throw new Refused(reason ?? (response.status === 404 ? "session" : "failed"));
   }
 
@@ -204,7 +207,7 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
 
   // ─── What the page shows ────────────────────────────────
 
-  const named = async (lines: string[], days: Map<string, string>): Promise<Stranger[]> => Promise.all(lines.map(async (line) => ({ line, name: await browserName(subtle, browserOf(line)), day: days.get(line) ?? null })));
+  const named = async (lines: string[], days: Map<string, string>): Promise<Stranger[]> => Promise.all(lines.map(async (line) => ({ line, id: browserOf(line).id, name: await browserName(subtle, browserOf(line)), day: days.get(line) ?? null })));
 
   /** The day in New York by this browser's clock and by the site's, compared. */
   const isClockWrong = ({ today }: Look) => Math.abs(calendarDay(newYorkLocal(new Date(now())).slice(0, 10))!.getTime() - (calendarDay(today)?.getTime() ?? 0)) > DAY;
@@ -263,6 +266,7 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
 
   /** Locks `text` for every browser of both sides and hands it in. Refused while there is news. */
   async function send(other: string, text: string): Promise<void> {
+    if (text.length > MESSAGE_LIMITS.text) throw new Refused("long");
     for (let attempt = 1; ; attempt++) {
       const { kept, answer } = await fresh(other);
       const person = answer.people.find(({ account }) => account === other);

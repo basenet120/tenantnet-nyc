@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { MESSAGES_PATH } from "@/lib/message-limits";
+import { can, type Access } from "@/lib/permissions";
 import { useI18n } from "./i18n-provider";
 import { LanguagePicker } from "./language-picker";
 
-export function Breadcrumb() {
+/** `access` is the visitor's, read from their session by the layout; null with no session. */
+export function Breadcrumb({ access }: { access: Access }) {
   const { t } = useI18n();
   const pathname = usePathname();
 
@@ -20,7 +23,7 @@ export function Breadcrumb() {
     return null;
   }
 
-  const segments = buildBreadcrumb(pathname, t);
+  const segments = buildBreadcrumb(pathname, t, access);
 
   return (
     <nav
@@ -60,9 +63,13 @@ export function Breadcrumb() {
 
 type Segment = { href: string; label: string };
 
-/** The trail shown on `pathname`: the last segment is the page itself, the ones before it are links. */
+/**
+ * The trail shown on `pathname`: the last segment is the page itself, the ones before it are links.
+ * It is drawn over a page that was not found as well, so a page whose very existence is not for
+ * everybody is named only to whoever has `access` to it.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function buildBreadcrumb(pathname: string, t: (key: any) => string): Segment[] {
+export function buildBreadcrumb(pathname: string, t: (key: any) => string, access: Access = null): Segment[] {
   // Admin routes
   if (pathname.startsWith("/admin")) {
     return buildAdminBreadcrumb(pathname, t);
@@ -127,6 +134,7 @@ export function buildBreadcrumb(pathname: string, t: (key: any) => string): Segm
     "/governance": t("gov_crumb"),
     "/mutual-aid/skills": t("skills_title"),
     "/mutual-aid/resources": t("resources_title"),
+    ...((access?.type === "unit" || can(access, "messages")) && { [MESSAGES_PATH]: t("messages_title") }),
   };
   if (TENANT_ROUTES[pathname]) {
     crumbs.push({ href: pathname, label: TENANT_ROUTES[pathname] });
