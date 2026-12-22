@@ -500,8 +500,10 @@ function WriteForm({ name, busy, send }: { name: string; busy: boolean; send: (t
     setSending(false);
   }
 
+  // To bring a tab back after a crash, browsers write to the disk what was typed and not sent,
+  // unless autoComplete is off: Chrome and Firefox go by the field, Safari by the form.
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} autoComplete="off" className="space-y-3">
       {refused && <AccountPageError>{refusal(refused, t)}</AccountPageError>}
       <div>
         <label htmlFor="message-text">{fill(t("messages_write"), { name })}</label>

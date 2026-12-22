@@ -120,9 +120,11 @@ describe("a conversation", () => {
     expect(log).not.toMatch(/<(img|a|iframe|link)\b/);
   });
 
-  it("asks the browser to keep the text to itself: not translated, not spell-checked", () => {
+  it("asks the browser to keep the text to itself: not translated, not spell-checked, not written to the disk", () => {
     const field = /<textarea[^>]*>/.exec(conversation())![0].toLowerCase();
     for (const asked of ['translate="no"', 'spellcheck="false"', 'writingsuggestions="false"', 'autocomplete="off"']) expect(field).toContain(asked);
+    // Safari looks at the form alone.
+    expect(/<form[^>]*>/.exec(conversation())![0].toLowerCase()).toContain('autocomplete="off"');
   });
 
   it("says that the clock is wrong, in the list as well", () => {
