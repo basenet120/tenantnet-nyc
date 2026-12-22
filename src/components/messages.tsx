@@ -14,7 +14,7 @@ import { MessagesConversation, MessagesList, MessagesOff, Stale, refusal, type A
 // src/lib/message-client.ts, and what is shown is drawn in ./messages-views.tsx. This is what
 // is between them: what is open now, when the site is asked, and when all of it is let go.
 //
-// Messages that were opened are in the memory of this page. They are dropped when it is left,
+// Messages that were opened are in the memory of this page. They are dropped as it is left,
 // when somebody signs out in another tab, and when the site says that another account is
 // signed in. Nothing of them is in the address, the title or the history of the browser.
 
@@ -24,10 +24,16 @@ const EVERY = 20_000;
 /** One thing is asked after another: one that is never answered must not hold up the rest. */
 const PATIENCE = 20_000;
 
+/** Runs `then` once the page as it is now has been drawn. One that is out of sight is not drawn. */
+function onceDrawn(then: () => void) {
+  if (document.visibilityState === "visible") requestAnimationFrame(() => requestAnimationFrame(then));
+  else then();
+}
+
 const ask = (body: string) => fetch(MESSAGES_API, { method: "POST", headers: { "Content-Type": "application/json" }, body, cache: "no-store", signal: AbortSignal.timeout(PATIENCE) });
 
 /** `tag`: under which name this browser keeps the keys of the account that is signed in. */
-export function Messages({ tag, household }: { tag: string; household: boolean }) {
+export function Messages({ tag, household, username }: { tag: string; household: boolean; username: string }) {
   const { t } = useI18n();
   const [client] = useState(() => messageClient({ tag, store: messageStore, subtle: crypto.subtle, ask }));
   const [phase, setPhase] = useState<"starting" | "off" | "on">("starting");
@@ -59,17 +65,30 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
   }
 
   /** Lets go of everything that was opened. */
-  function empty(next: "starting" | "off") {
+  function empty(next: typeof phase) {
     client.clear();
     setView(null);
     go(null);
     setPhase(next);
   }
 
+  /**
+   * The same, for good. A browser can have a picture of the conversation that was open before, one
+   * step ahead in its history, and a new step throws away what is ahead. It can take one of what is
+   * left behind as well, so the page is drawn empty first.
+   */
+  function end(next: "starting" | "off", then?: () => void) {
+    const onList = place.current.account === null;
+    flushSync(() => empty(next));
+    onceDrawn(() => {
+      if (onList) window.history.pushState(null, "");
+      then?.();
+    });
+  }
+
   /** Nobody is signed in any more, or somebody else is: this page is not theirs to see. */
   function abandon() {
-    empty("starting");
-    window.location.replace("/dashboard");
+    end("starting", () => window.location.replace("/dashboard"));
   }
 
   /** Why something was refused, with what that means for the page as a whole. */
@@ -77,7 +96,7 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
     const reason = error instanceof Refused ? error.reason : "failed";
     if (reason === "session") abandon();
     if (reason === "browser") {
-      empty("off");
+      end("off");
       setRefused(reason);
     }
     return reason;
@@ -172,7 +191,7 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
         () => client.remove(browser),
         t("messages_turned_off"),
         () => {
-          empty("off");
+          end("off");
           setArrived(true);
         },
       );
@@ -198,6 +217,10 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
   });
   // A browser can keep a page that was left as it was, for its back button.
   const drop = useEffectEvent(() => flushSync(() => empty("starting")));
+  // It can keep a picture of the page too, of what was drawn last, and shows that while a finger
+  // swipes back: after signing out as well. Should no other page come after all, this one looks
+  // again when its turn comes.
+  const blank = useEffectEvent(() => flushSync(() => empty(phase)));
   const signedOut = useEffectEvent(() => abandon());
 
   useEffect(() => {
@@ -209,6 +232,7 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
     const looked = () => poll();
     const wentBack = () => goBack();
     const left = () => drop();
+    const leaving = () => blank();
     const returned = (event: PageTransitionEvent) => {
       if (event.persisted) window.location.reload();
     };
@@ -221,12 +245,22 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
       event.stopPropagation();
       // The skip link leads to this same page. A step of its own in the history would be taken
       // for one out of a conversation.
-      if (link.getAttribute("href") !== "#content") return;
+      if (link.getAttribute("href") === "#content") {
+        event.preventDefault();
+        document.getElementById("content")?.focus();
+        return;
+      }
+      // One that opens in another tab leaves this page open.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return;
+      // An iPhone does not say `beforeunload`, and Safari draws nothing more of a page once the next
+      // one is asked for. So this one is drawn empty first.
       event.preventDefault();
-      document.getElementById("content")?.focus();
+      leaving();
+      onceDrawn(() => window.location.assign(link.href));
     };
     document.addEventListener("visibilitychange", looked);
     window.addEventListener("popstate", wentBack);
+    window.addEventListener("beforeunload", leaving);
     window.addEventListener("pagehide", left);
     window.addEventListener("pageshow", returned);
     window.addEventListener("click", followed, true);
@@ -235,6 +269,7 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
       clearInterval(timer);
       document.removeEventListener("visibilitychange", looked);
       window.removeEventListener("popstate", wentBack);
+      window.removeEventListener("beforeunload", leaving);
       window.removeEventListener("pagehide", left);
       window.removeEventListener("pageshow", returned);
       window.removeEventListener("click", followed, true);
@@ -242,7 +277,7 @@ export function Messages({ tag, household }: { tag: string; household: boolean }
     };
   }, [client]);
 
-  if (phase === "off") return <MessagesOff household={household} arrived={arrived} busy={busy} refused={refused} actions={actions} />;
+  if (phase === "off") return <MessagesOff household={household} username={username} arrived={arrived} busy={busy} refused={refused} actions={actions} />;
   const person = view?.people.find(({ account }) => account === open);
   return (
     <div className="space-y-6">

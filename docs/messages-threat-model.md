@@ -181,6 +181,9 @@ See [What a court can be given](#what-a-court-can-be-given).
 - Signing out removes the key from the browser and the browser from the account, unless the
   person says to keep it. When a session merely runs out the key stays, and opens nothing
   without a new session of the same account.
+- Browsers keep pictures of pages that were left, and show them while a finger swipes back.
+  After signing out, or turning messages off, none of them shows a message, except where
+  "The page itself" says so.
 - Beside the key a browser keeps what it accepted: with which accounts a conversation was
   opened, and what they are called. That stays until messages are turned off there, also when
   a conversation is deleted. No message is kept.
@@ -573,7 +576,7 @@ password unlocks, on a server that could try passwords, would be weaker than non
   itself. No page writes a person's text into the document as HTML.
 - Opened text is in the memory of the page and nowhere else: not in storage, not in an
   address, a page title, the browser's history, an error or a log. It is shown as text, and
-  an address in it is not a link. It is dropped when the page is left, when another tab signs
+  an address in it is not a link. It is dropped as the page is left, when another tab signs
   out and when the session ends. A text that was not sent stays in the form until then.
 - **On the disk.** Browsers write down what is typed into a form, to bring a tab back after a
   crash. The form of a message asks them not to: `autocomplete="off"`, on the form, where
@@ -583,6 +586,23 @@ password unlocks, on a server that could try passwords, would be weaker than non
   taken away was. Below the browser this page has no say: a system that is short of memory
   writes some of it to the disk, and a telephone keeps a picture of the screen for its list
   of open apps.
+- **Pictures of the page.** Safari keeps a picture of every page it has left, in its memory,
+  and shows it while a finger swipes back or forward to that page, after signing out too.
+  Chrome does the same on some Android telephones. So
+  - the page is drawn empty before a link in it is followed, because Safari draws nothing more
+    of a page once the next one was asked for, and whenever a browser says that the page is
+    about to be left (`beforeunload`; Safari on an iPhone does not);
+  - when messages end in a browser, its page takes a new step in the history. That throws
+    away what was ahead: the conversation that was open before;
+  - the answer that signs somebody out, and every answer after which there are no messages in
+    a browser, tells Safari to drop its pictures of the whole site (`Clear-Site-Data`, from
+    Safari 17 on).
+
+  This was watched in Safari on a simulated iPhone, with that header and without it. Where the
+  header does nothing, a conversation can still be seen in such a picture if it was left by
+  typing another address (in Safari), or if somebody went back from the messages to an earlier
+  page and signs out in another tab. What Chrome does on Android was read in its source, and
+  not tried.
 - Browsers are asked not to translate the messages, not to check their spelling and not to
   propose how a sentence goes on (`translate="no"`, `spellcheck="false"`,
   `writingsuggestions="false"`): some do these things by sending the text to the company that

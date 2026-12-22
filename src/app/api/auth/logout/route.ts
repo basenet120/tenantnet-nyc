@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { COOKIE_NAME } from "@/lib/constants";
 import { removeBrowsersWith, secretsIn } from "@/lib/messages";
+import { dropPictures } from "@/lib/page-pictures";
 
 export async function POST(request?: Request) {
   const cookieStore = await cookies();
@@ -28,5 +29,5 @@ export async function POST(request?: Request) {
 
   cookieStore.delete(COOKIE_NAME);
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true }, { headers: dropPictures(request) });
 }

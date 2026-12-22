@@ -21,7 +21,7 @@ const actions: Actions = { turnOn: nothing, enter: nothing, leave: nothing, agai
 const props = { arrived: false, busy: false, actions };
 
 const draw = (element: ReactElement) => renderToStaticMarkup(element);
-const off = (household = true) => draw(createElement(MessagesOff, { ...props, household, refused: null }));
+const off = (household = true) => draw(createElement(MessagesOff, { ...props, household, username: "unit_3a", refused: null }));
 const list = (overrides?: Partial<View>, household = true) => draw(createElement(MessagesList, { ...props, household, view: view(overrides) }));
 const conversation = (overrides?: Partial<Conversation>, rest?: Partial<View>, household = true) => {
   const one = talk(overrides);
@@ -53,6 +53,21 @@ describe("what somebody should know", () => {
 
   it("promises nothing that is not so, and names nothing to be compared with", () => {
     for (const text of [...Object.values(strings), ...Object.values(adminStrings)]) expect(text).not.toMatch(/end.to.end|encrypt|signal|whatsapp|\bsafe\b|safely|secure|secret|guarantee|always|impossible|anonym|private(?! (messages|window))/i);
+  });
+});
+
+describe("the fields", () => {
+  it("say beside the password whose it is, to a password manager and to nobody else", () => {
+    const [form] = /<form[^]*<\/form>/.exec(off())!;
+    const names = form.match(/<input[^>]*autocomplete="username"[^>]*>/gi);
+    expect(names).toHaveLength(1);
+    expect(names![0]).toMatch(/^<input(?=.* type="text")(?=.* value="unit_3a")(?=.* hidden="")/);
+  });
+
+  it("have letters of 16 pixels, or an iPhone enlarges the page for them and leaves it so", () => {
+    const fields = [off(), conversation()].flatMap((page) => page.match(/<(?:input|textarea)[^>]*>/g)!).filter((field) => !field.includes("hidden"));
+    expect(fields).toHaveLength(2);
+    for (const field of fields) expect(field).toMatch(/ class="[^"]*\btext-base!/);
   });
 });
 

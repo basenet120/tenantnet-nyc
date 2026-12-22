@@ -328,7 +328,7 @@ const messages = (() => {
   const props = { view, arrived: true, busy: false, actions };
   const drawn = (...parts: ReactNode[]) => html("/messages", Promise.resolve({ default: async () => createElement(Fragment, null, createElement("h1", null, "Title"), ...parts) }));
   return {
-    off: (household: boolean) => drawn(createElement(MessagesOff, { household, arrived: true, busy: false, refused: "crowded", actions })),
+    off: (household: boolean) => drawn(createElement(MessagesOff, { household, username: "unit_1a", arrived: true, busy: false, refused: "crowded", actions })),
     list: (household: boolean) => drawn(createElement(Stale, { reason: "offline", actions }), createElement(MessagesList, { ...props, household })),
     empty: () => drawn(createElement(MessagesList, { ...props, household: true, view: { ...view, news: [], wrongClock: false, people: [] } })),
     /** The conversation with each of the people in the list. */

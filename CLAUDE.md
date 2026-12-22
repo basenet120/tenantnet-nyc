@@ -127,6 +127,7 @@ code.
 | `message-client.ts` | `messageClient()`: what a browser believes of what the site tells it, what it writes and what it shows. No DOM, so the tests run it |
 | `message-store.ts` | the only file that touches IndexedDB: the keys of a browser and what its owner accepted; `secretsUnder()`, `forgetUnder()` for the settings page |
 | `message-limits.ts` | `MESSAGE_LIMITS`, `MESSAGES_PATH`, `MESSAGES_API`: imports nothing, so both sides read it |
+| `page-pictures.ts` | `dropPictures()`: the header with which an answer makes Safari drop the pictures it keeps of pages it has left; imports nothing |
 | `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`; passes on `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
 | `passwords.ts` | `hashPassword()`, `passwordMatches()`; `limitPasswordGuesses()`: how often a signed-in account may be asked for its own password, wherever that is |
@@ -1062,6 +1063,11 @@ sentence there false changes the sentence in the same commit, and so with the
 - **Signing out** turns messages off in that browser unless the person says otherwise: the
   settings page sends its secrets with `POST /api/auth/logout` and then forgets the keys. A
   second button that signs out has to do the same.
+- **Browsers keep pictures of pages they have left** and show them while a finger swipes back,
+  after a sign-out too. So the page is drawn empty before it is left, and takes a new step in
+  the history when messages end (`end()` in `src/components/messages.tsx`), which throws away
+  what was ahead. Every answer that signs out or ends messages in the browser that asks carries
+  `dropPictures(request)`.
 - **What a browser believes is decided in `src/lib/message-client.ts`.** A key, a name or an
   account it has not accepted is news: nothing is written to it, and nothing it wrote is
   shown, until somebody has answered. Never let one through because the server says so.
@@ -1079,7 +1085,8 @@ sentence there false changes the sentence in the same commit, and so with the
   rules), `b14-ends`, `b14-page`, `b14-visitors` and `b14-cross-building`, on
   `tests/helpers/messages.ts`. No test runs `src/components/messages.tsx` or
   `src/lib/message-store.ts`: after a change to one of them, use the page by hand in two
-  browser profiles, on the production build.
+  browser profiles, on the production build, and in the Safari of an iPhone or its simulator:
+  what it shows while a finger swipes slowly back or forward no test can see.
 
 ## Email and notifications
 

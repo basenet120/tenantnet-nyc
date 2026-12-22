@@ -42,6 +42,8 @@ const NO_SUGGESTIONS = { writingsuggestions: "false" };
 
 const NOTICE = "space-y-3 border-2 border-amber bg-[var(--color-amber)]/10 px-4 py-3 text-sm text-offwhite";
 const SMALL = "text-xs text-[var(--color-text-secondary)]";
+/** Letters of 16 pixels: for smaller ones an iPhone enlarges the page when the field is entered, and leaves it so. */
+const FIELD = "text-base!";
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, key: string) => String(values[key] ?? all));
 
@@ -116,7 +118,7 @@ export function Stale({ reason, actions }: { reason: Reason; actions: Actions })
 
 // ─── Turning messages on ─────────────────────────────────
 
-export function MessagesOff({ household, arrived, busy, refused, actions }: { household: boolean; arrived: boolean; busy: boolean; refused: Reason | null; actions: Actions }) {
+export function MessagesOff({ household, username, arrived, busy, refused, actions }: { household: boolean; username: string; arrived: boolean; busy: boolean; refused: Reason | null; actions: Actions }) {
   const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [replace, setReplace] = useState(false);
@@ -139,9 +141,20 @@ export function MessagesOff({ household, arrived, busy, refused, actions }: { ho
         <p className={SMALL}>{t("messages_off_before")}</p>
         <form onSubmit={submit} className="card-dark space-y-4">
           {refused && <AccountPageError>{refusal(refused, t)}</AccountPageError>}
+          {/* Tells a password manager whose password this is. One that is not told asks, and what is typed in the meantime can end up in its answer. */}
+          <input type="text" autoComplete="username" value={username} readOnly hidden />
           <div>
             <label htmlFor="messages-password">{t("messages_off_password")}</label>
-            <input id="messages-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required aria-invalid={refused === "password"} />
+            <input
+              id="messages-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              aria-invalid={refused === "password"}
+              className={FIELD}
+            />
             <p className="mt-2 text-xs">
               <Link href="/auth/forgot-password" className="inline-block py-1.5 underline">
                 {t("login_forgot_password")}
@@ -522,6 +535,7 @@ function WriteForm({ name, busy, send }: { name: string; busy: boolean; send: (t
           {...NO_SUGGESTIONS}
           aria-describedby="message-limit"
           aria-invalid={refused === "long"}
+          className={FIELD}
         />
         <p id="message-limit" className={SMALL}>
           {fill(t("messages_write_limit"), { max: MESSAGE_LIMITS.text })}

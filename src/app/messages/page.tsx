@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Messages } from "@/components/messages";
 import { getSession, signedOutPath } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { getAppStrings } from "@/lib/get-app-strings";
 import { mayMessage, messageTag } from "@/lib/messages";
 import { titled } from "@/lib/page-title";
@@ -24,6 +25,8 @@ export default async function MessagesPage() {
   if (!session) redirect(await signedOutPath());
   const tag = await messageTag(session);
   if (!tag) notFound();
+  // What the account signs in with, for the password manager of whoever is asked for the password here.
+  const username = session.type === "unit" ? (await prisma.unit.findUnique({ where: { id: session.unitId }, select: { username: true } }))?.username : session.email;
 
   const { t, dir } = await getAppStrings();
   return (
@@ -45,7 +48,7 @@ export default async function MessagesPage() {
       </header>
 
       <div className="container-narrow py-8">
-        <Messages tag={tag} household={session.type === "unit"} />
+        <Messages tag={tag} household={session.type === "unit"} username={username ?? ""} />
       </div>
     </div>
   );

@@ -4,11 +4,13 @@ import { DELETE as takeRole, PATCH as changeRoleRoute } from "@/app/api/admin/me
 import { PUT as changeDefinedRole } from "@/app/api/admin/system/roles/[id]/route";
 import { POST as rotateRoute } from "@/app/api/admin/units/[id]/rotate/route";
 import { POST as signOutRoute } from "@/app/api/auth/logout/route";
+import { POST as messagesRoute } from "@/app/api/messages/route";
 import { POST as registerRoute } from "@/app/api/register/route";
 import { GET as readSettings, PATCH as saveSettings } from "@/app/api/settings/route";
 import type { Prisma } from "@/generated/prisma/client";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
+import { MESSAGES_API } from "@/lib/message-limits";
 import type { Look } from "@/lib/messages";
 import { createPasswordResetToken, resetPassword } from "@/lib/password-reset";
 import { cheapPasswordHashing, passwordHashFor } from "./helpers/accounts";
@@ -390,6 +392,60 @@ describe("signing out", () => {
     expect((await leave({ messageSecrets: [s.a.kept()!.secret] })).status).toBe(200);
     expect(await prisma.session.count({ where: { token: s.a.token } })).toBe(0);
     expect(said.mock.calls).toEqual([["[messages] Could not remove a browser that signed out"]]);
+  });
+});
+
+describe("the pictures a browser keeps of pages it has left", () => {
+  // Safari shows them while a finger swipes back or forward: a conversation too, after messages were
+  // turned off. It drops those of the site for this header, and nothing else makes it.
+  const dropped = (response: Response) => response.headers.get("clear-site-data");
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const SAFARI = `${IPHONE} Version/26.4 Mobile/15E148 Safari/604.1`;
+  const signOut = (agent: string) => signOutRoute(apiRequest("/api/auth/logout", { method: "POST", headers: { "user-agent": agent } }));
+
+  it.each([
+    ["Safari on an iPhone", SAFARI],
+    ["Chrome on an iPhone, which is Safari inside", `${IPHONE} CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1`],
+    ["Firefox on an iPhone", `${IPHONE} FxiOS/146.0 Mobile/15E148 Safari/605.1.15`],
+    ["Safari on a Mac", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15"],
+  ])("are dropped when somebody signs out in %s", async (_, agent) => {
+    const s = await scene();
+    requestCookies.set(COOKIE_NAME, s.a.token);
+    expect(dropped(await signOut(agent))).toBe('"cache"');
+    // Nobody is signed in any more, and whoever asks again is answered alike.
+    expect(dropped(await signOut(agent))).toBe('"cache"');
+  });
+
+  it.each([
+    ["Chrome", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"],
+    ["Chrome on Android", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"],
+    ["Edge", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0"],
+    ["Firefox", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0"],
+    ["a browser that does not say what it is", ""],
+  ])("are not spoken of to %s: it would empty its cache for nothing", async (_, agent) => {
+    expect(dropped(await signOut(agent))).toBeNull();
+  });
+
+  it("are dropped with every answer that ends messages in this browser, and with no other", async () => {
+    const s = await scene();
+    const ask = async (browser: TestBrowser, body: object) => {
+      requestCookies.set(COOKIE_NAME, browser.token);
+      const response = await messagesRoute(apiRequest(MESSAGES_API, { headers: { "user-agent": SAFARI }, body: { tag: browser.tag, secret: browser.kept()!.secret, ...body } }) as Parameters<typeof messagesRoute>[0]);
+      return [response.status, dropped(response)];
+    };
+
+    expect(await ask(s.a, { action: "look", with: s.b.account() })).toEqual([200, null]);
+    expect(await ask(s.a, { action: "block", account: s.b.account(), on: true })).toEqual([200, null]);
+    expect(await ask(s.a, { action: "delete", account: s.b.account() })).toEqual([200, null]);
+    expect(await ask(s.a, { action: "delete", account: crypto.randomUUID() })).toEqual([404, null]);
+    expect(await ask(s.a, { action: "nothing" })).toEqual([400, null]);
+
+    // Turned off here; asked again; the tab of another account; nobody signed in.
+    expect(await ask(s.a, { action: "remove", browser: s.a.id() })).toEqual([200, '"cache"']);
+    expect(await ask(s.a, { action: "look" })).toEqual([403, '"cache"']);
+    expect(await ask(s.b, { action: "look", tag: s.a.tag })).toEqual([409, '"cache"']);
+    await prisma.session.deleteMany({ where: { token: s.b.token } });
+    expect(await ask(s.b, { action: "look" })).toEqual([401, '"cache"']);
   });
 });
 
