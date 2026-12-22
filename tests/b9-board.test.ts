@@ -340,7 +340,8 @@ describe("property management, where a board governs", () => {
     expect(meeting).toContain("Repair the roof");
     for (const hidden of ["Half a correction", "Buy a boiler", "Raise the fees"]) expect(meeting).not.toContain(hidden);
 
-    const result = pageText(await MotionPage(withId(s.result.id)));
+    // Without the ids and the exact times, in which any three digits can turn up.
+    const result = pageText(await MotionPage(withId(s.result.id))).replace(/[0-9a-f-]{36}|\S+T[\d:.]+Z/g, "");
     expect(result).toContain("The motion passed.");
     expect(result).toContain("The totals count units.");
     for (const hidden of ["1A", "1B", "251", "149", "400", "shares", "Units that have voted"]) expect(result).not.toContain(hidden);
