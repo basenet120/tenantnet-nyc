@@ -11,6 +11,9 @@ export default defineConfig({
     globalSetup: ["tests/setup/global-setup.ts"],
     // Points the app at that database and empties it before every test.
     setupFiles: ["tests/setup/each-test-file.ts"],
+    // A hook that builds a database from the first migration on takes about 10 seconds in CI,
+    // which is Vitest's limit, and longer with each migration that is added.
+    hookTimeout: 60_000,
     // Every test file uses the same database, so they run one at a time.
     fileParallelism: false,
     // Console output is shown for failing tests only.
