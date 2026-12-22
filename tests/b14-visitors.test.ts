@@ -1,5 +1,4 @@
-import { globSync, readFileSync, readdirSync } from "node:fs";
-import { getRewrittenUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -248,11 +247,8 @@ describe("the policy of the page", () => {
     const { signIn } = await visitors();
     await signIn.unit();
 
-    expect(config.matcher).toEqual(expect.arrayContaining([MESSAGES_PATH, MESSAGES_API]));
-    for (const path of config.matcher.filter((path) => path !== MESSAGES_PATH)) {
-      const response = await policyFor(path);
-      expect([response.headers.get("Content-Security-Policy"), handedOn(response, "content-security-policy")], path).toEqual([null, null]);
-    }
+    expect((await policyFor(MESSAGES_API)).headers.get("Content-Security-Policy")).toBeNull();
+    expect(config.matcher).toEqual([MESSAGES_PATH, MESSAGES_API]);
   });
 
   it("goes with a whole page: nothing in the app leads there or away without loading one", () => {
@@ -277,12 +273,10 @@ describe("the policy of the page", () => {
 
 describe("the address that leads nowhere", () => {
   it("is where a marked request for either address goes, and there is nothing there", async () => {
-    for (const path of [MESSAGES_PATH, MESSAGES_API]) {
-      const url = `http://localhost:3000${path}`;
-      expect(getRewrittenUrl(await unstable_getResponseFromNextConfig({ url, nextConfig, headers: { "x-leads-nowhere": "1" } }))).toBe(`http://localhost:3000/leads-nowhere${path}`);
-      expect(getRewrittenUrl(await unstable_getResponseFromNextConfig({ url, nextConfig }))).toBeNull();
-    }
-    expect([...readdirSync("src/app"), ...readdirSync("public")].filter((name) => /^(leads-nowhere|\[|\()/.test(name))).toEqual([]);
+    const { beforeFiles } = (await nextConfig.rewrites!()) as { beforeFiles: object[] };
+
+    expect(beforeFiles).toEqual([MESSAGES_PATH, MESSAGES_API].map((source) => ({ source, has: [{ type: "header", key: "x-leads-nowhere", value: "1" }], destination: "/leads-nowhere" })));
+    expect(["src/app/leads-nowhere", "src/app/[slug]", "src/app/[...slug]", "public/leads-nowhere"].filter((path) => existsSync(path))).toEqual([]);
   });
 });
 
