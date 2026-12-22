@@ -8,7 +8,7 @@ import { Refused, messageClient, type Reason, type View } from "@/lib/message-cl
 import { SEALED_BYTES, fromBase64url, toBase64url } from "@/lib/message-crypto";
 import { MESSAGES_API } from "@/lib/message-limits";
 import type { Kept, MessageStore } from "@/lib/message-store";
-import { askerOf, messageTag, type Asker } from "@/lib/messages";
+import { askerOf, messageTag, type Asker, type Look } from "@/lib/messages";
 import { passwordHashFor } from "./accounts";
 import { requestCookies } from "./cookies";
 import { createAdmin, createUnit } from "./factories";
@@ -47,6 +47,8 @@ export const createHousehold = async (buildingId: string, overrides: Parameters<
 export const createRep = async (buildingId: string, overrides: Parameters<typeof createAdmin>[2] = {}) => createAdmin("tenant_rep", buildingId, { passwordHash: await passwordHashFor(PASSWORD), ...overrides });
 
 export type Answer = { status: number; body: Record<string, unknown> };
+/** A request as the page makes it. */
+export type Asked = { action: string; with?: string; want?: string[]; id?: string; [field: string]: unknown };
 
 /** A browser in which the account that is signed in now has the messages page open. Messages are not turned on in it yet. */
 async function openPage({ now, store = memoryStore() }: { now?: () => number; store?: ReturnType<typeof memoryStore> } = {}) {
@@ -54,7 +56,16 @@ async function openPage({ now, store = memoryStore() }: { now?: () => number; st
   const tag = (await messageTag((await getSession())!)) ?? "no tag";
   /** Every body this browser sent. */
   const sent: string[] = [];
-  const ask = async (body: string) => {
+  /** What stands between this browser and the site, and hands on what it likes: `lies` changes what a look is answered, `meddle` anything. */
+  const wire: { lies: ((answer: Look, asked: Asked) => unknown) | null; meddle: ((asked: Asked, reach: () => Promise<Response>) => Promise<Response>) | null } = { lies: null, meddle: null };
+  const ask = async (body: string): Promise<Response> => {
+    const asked = JSON.parse(body) as Asked;
+    const answer = () => (wire.meddle ? wire.meddle(asked, () => reach(body)) : reach(body));
+    if (!wire.lies || asked.action !== "look") return answer();
+    const response = await answer();
+    return response.ok ? Response.json(wire.lies((await response.json()) as Look, asked)) : response;
+  };
+  const reach = async (body: string) => {
     sent.push(body);
     requestCookies.set(COOKIE_NAME, token);
     try {
@@ -73,6 +84,7 @@ async function openPage({ now, store = memoryStore() }: { now?: () => number; st
     token,
     store,
     sent,
+    wire,
     /** What this browser keeps for the account. */
     kept,
     /** The account and the browser, as the server names them. Known after the first look. */

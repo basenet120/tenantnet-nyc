@@ -388,13 +388,13 @@ outside which one that is.
 
 ## What the server stores
 
-| Table | A row | What it tells |
-| --- | --- | --- |
-| `message_accounts` | The household (unit and `since`) or the admin's membership; whether it wants an email, and the last day one was sent | That this account turned messages on |
-| `message_devices` | The account, the public key, the SHA-256 of the credential, the day it was added | How many browsers, and since when. Not which kind, not when it was last used |
-| `sealed_messages` | A random id, the two accounts, the day in New York, the writer's browser and its public key | Who wrote to whom, on which day, how often |
-| `sealed_envelopes` | The message, the browser it is for, `enc` (65 bytes) and `ct` (3,088 bytes) | How many browsers still hold a copy |
-| `message_blocks` | Who blocked whom | That |
+| Table | Columns | A row | What it tells |
+| --- | --- | --- | --- |
+| `message_accounts` | `id`, `building_id`, `unit_id`, `owner_since`, `membership_id`, `wants_email`, `emailed_on` | A household (a unit, and since when it has had its door code) or an admin in a role; whether it wants an email, and the last day one was sent | That this account turned messages on |
+| `message_browsers` | `id`, `account_id`, `public_key`, `secret_hash`, `added_on` | One browser of an account: its public key, the SHA-256 of its secret, the day it was added | How many browsers, and since when. Not which kind, not when one was last used |
+| `sealed_messages` | `id`, `building_id`, `from_id`, `to_id`, `day`, `browser_id`, `browser_key` | A random id, the two accounts, the day in New York, the browser it was written in and its public key | Who wrote to whom, on which day, how often, in which of its browsers |
+| `sealed_envelopes` | `id`, `message_id`, `browser_id`, `enc`, `sealed` | The message, the browser it is locked for, 65 bytes and 3,088 bytes | How many browsers still hold a copy |
+| `message_blocks` | `id`, `blocker_id`, `blocked_id` | Who blocked whom | That |
 
 - No time of day, no order within a day, no "read", no "delivered", no "last seen", no
   draft, no length, no internet address.

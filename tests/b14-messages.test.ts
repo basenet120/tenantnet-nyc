@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // @/lib/email reads the key when it is first loaded: it is set before anything is. Nothing leaves the machine, the client is a mock.
@@ -13,6 +14,7 @@ vi.mock("next/server", async (original) => ({
 
 import { POST as rotate } from "@/app/api/admin/units/[id]/rotate/route";
 import { GET as weeklyDigest } from "@/app/api/cron/weekly-digest/route";
+import { POST } from "@/app/api/messages/route";
 import { PATCH as saveSettings } from "@/app/api/settings/route";
 import { prisma } from "@/lib/db";
 import { MESSAGE_LIMITS } from "@/lib/message-limits";
@@ -24,7 +26,7 @@ import { createAdmin, createAdminWithRole, createBuilding, createRole, createUni
 import { PASSWORD, acceptAll, browserOfAdmin, browserOfUnit, bytesOf, countMessages, createHousehold, createRep, newKey, pageOfUnit, reads, refusalOf, type TestBrowser } from "./helpers/messages";
 import { acceptEmail, linksIn, sentEmails } from "./helpers/outbox";
 import { apiRequest } from "./helpers/request";
-import { signInAsAdmin } from "./helpers/session";
+import { signInAsAdmin, signInAsUnit } from "./helpers/session";
 
 // Messages on the server: who exists for whom, what is stored, and what each answer tells.
 // The browsers here run the page's own code against the real route (tests/helpers/messages.ts).
@@ -628,6 +630,170 @@ describe("an account that ends while a request is running", () => {
     expect(outcomes.slice(0, 12).every((outcome) => ["stored", "browsers", "closed", null].includes(outcome as string | null))).toBe(true);
     // Each that was stored is there with the writer's copy, and none has a copy for a browser that is gone.
     expect(await countMessages()).toMatchObject({ browsers: 2, messages: stored + 1, envelopes: stored + 1, blocks: 0 });
+  });
+});
+
+describe("what a request holds is looked at, every field of it", () => {
+  const badInput = { status: 400, body: { error: "Invalid request", reason: "input" } };
+  const ID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+  const NO_ID = [undefined, null, 7, "", "x", ID.toUpperCase(), ID.replaceAll("-", ""), `${ID}\n`, `{${ID}}`, [ID], { id: ID }];
+  const NO_SWITCH = [undefined, null, 1, "true", "on", {}];
+  /** What is not `length` bytes in the one way they are written here. */
+  const noBytes = (sound: string) => [undefined, null, 7, "", sound.slice(1), `${sound}A`, `${sound}=`, `+${sound.slice(1)}`, ` ${sound.slice(1)}`, [sound]];
+  /** The right number of bytes, and no point of the curve: another kind of point, one beside the curve, nothing. */
+  const NO_POINT = [`B${"A".repeat(86)}`, `BA${"_".repeat(85)}`, "A".repeat(87)];
+
+  it("the body, the action and the secret of the browser", async () => {
+    const { a, unitA } = await neighbors();
+    await signInAsUnit(unitA);
+    const before = await everyRow();
+    for (const body of [null, [], "look", 7, true]) {
+      const response = await POST(apiRequest("/api/messages", { body }));
+      expect([response.status, await response.json()], JSON.stringify(body)).toEqual([400, badInput.body]);
+    }
+    const garbled = new Request("http://localhost:3000/api/messages", { method: "POST", body: '{"action":' });
+    expect((await POST(garbled as Parameters<typeof POST>[0])).status).toBe(400);
+
+    for (const action of [undefined, null, 7, "", "LOOK", "toString", "__proto__", "constructor", ["look"]]) expect(await a.raw({ action, account: NOWHERE, on: true }), String(action)).toEqual(badInput);
+    const { secret } = a.kept()!;
+    for (const bad of noBytes(secret)) expect(await a.raw({ action: "look", secret: bad ?? null }), String(bad)).toEqual(badInput);
+    expect(rowsChanged(before, await everyRow())).toEqual([]);
+  });
+
+  it("whom a look, a deletion, a block or a removal names, and what it asks for", async () => {
+    const { a, b } = await neighbors();
+    const before = await everyRow();
+    const [, ...namesNobody] = NO_ID;
+    const attempts: object[] = [
+      ...namesNobody.map((other) => ({ action: "look", with: other })),
+      ...[null, "x", {}, { length: 1 }, [null], [7], ["x"], [ID, ID.toUpperCase()], Array(MESSAGE_LIMITS.perAnswer + 1).fill(NOWHERE)].map((want) => ({ action: "look", with: b.account(), want })),
+      ...NO_ID.map((account) => ({ action: "delete", account })),
+      ...NO_ID.map((account) => ({ action: "block", account, on: true })),
+      ...NO_SWITCH.map((on) => ({ action: "block", account: b.account(), on })),
+      ...[...NO_ID, "ALL", ["all"]].map((browser) => ({ action: "remove", browser })),
+      ...NO_SWITCH.map((on) => ({ action: "email", on })),
+    ];
+    for (const attempt of attempts) expect(await a.raw(attempt), JSON.stringify(attempt).slice(0, 120)).toEqual(badInput);
+    expect(rowsChanged(before, await everyRow())).toEqual([]);
+  });
+
+  it("a message: its id, whom it is for, and how many envelopes of which bytes for which browsers", async () => {
+    const { a, b } = await neighbors();
+    await a.send(b.account(), "Hello");
+    const sound = { ...lastSent(a), id: crypto.randomUUID() };
+    const [own, theirs] = sound.envelopes;
+    const before = await everyRow();
+    const withFirst = (change: object) => ({ envelopes: [{ ...own, ...change }, theirs] });
+    const attempts: object[] = [
+      ...NO_ID.map((id) => ({ id })),
+      ...NO_ID.map((to) => ({ to })),
+      ...[undefined, null, {}, [], "x", { length: 2, 0: own, 1: theirs }, [null, null], [7], [[]], [{}]].map((envelopes) => ({ envelopes })),
+      { envelopes: Array.from({ length: 2 * MESSAGE_LIMITS.browsers + 1 }, () => ({ ...own, browser: crypto.randomUUID() })) },
+      { envelopes: [own, own] },
+      { envelopes: [own, theirs, { ...theirs, enc: own.enc }] },
+      ...NO_ID.map((browser) => withFirst({ browser })),
+      ...[...noBytes(own.enc), ...NO_POINT].map((enc) => withFirst({ enc })),
+      ...noBytes(own.sealed).map((sealed) => withFirst({ sealed })),
+    ];
+    for (const attempt of attempts) expect(await a.raw({ ...sound, ...attempt }), JSON.stringify(attempt).slice(0, 160)).toEqual(badInput);
+    expect(rowsChanged(before, await everyRow())).toEqual([]);
+    expect(await a.raw(sound)).toEqual({ status: 200, body: { ok: true } });
+  });
+
+  it("a browser that is added: its key, its secret, the password and what becomes of the others", async () => {
+    const building = await createBuilding();
+    const { key, secret } = await newKey();
+    const sound = { action: "add", key, secret, password: PASSWORD, replace: false };
+    const attempts: object[] = [
+      ...[...noBytes(key), ...NO_POINT].map((bad) => ({ key: bad })),
+      ...noBytes(secret).map((bad) => ({ secret: bad })),
+      ...[undefined, null, 7, "", [PASSWORD], "x".repeat(1025)].map((password) => ({ password })),
+      ...[null, 1, "true", "", {}].map((replace) => ({ replace })),
+    ];
+    // Ten in an hour for each account.
+    for (let start = 0; start < attempts.length; start += 10) {
+      const page = await pageOfUnit(await createHousehold(building.id, { label: `${start}` }));
+      for (const attempt of attempts.slice(start, start + 10)) expect(await page.raw({ ...sound, ...attempt }), JSON.stringify(attempt).slice(0, 160)).toEqual(badInput);
+    }
+    expect(await countMessages()).toEqual({ accounts: 0, browsers: 0, messages: 0, envelopes: 0, blocks: 0 });
+    expect((await (await pageOfUnit(await createHousehold(building.id, { label: "99" }))).raw(sound)).status).toBe(200);
+  });
+});
+
+describe("how often an account may ask", () => {
+  it.each([["look", 600], ["send", 120], ["delete", 60], ["add", 10]])("%s: %i times, whatever comes of it, from however many browsers", async (action, limit) => {
+    const building = await createBuilding();
+    const unit = await createHousehold(building.id);
+    const [one, two] = [await pageOfUnit(unit), await pageOfUnit(unit)];
+    // Refused before anything is looked up, and counted all the same.
+    const ask = (page: TestBrowser) => page.raw({ action, tag: "of another account" });
+    for (let count = 0; count < limit; count++) {
+      const { status } = await ask(count % 2 === 0 ? one : two);
+      if (status !== 409) expect.fail(`refused with ${status} after ${count}`);
+    }
+
+    expect(await ask(one)).toEqual({ status: 429, body: { error: "Too many requests. Please try again later.", reason: "later" } });
+    expect((await ask(two)).status).toBe(429);
+    // Each kind has a count of its own, and so has each account.
+    expect((await one.raw({ action: action === "look" ? "email" : "look", tag: "x" })).status).toBe(409);
+    expect((await ask(await pageOfUnit(await createHousehold(building.id)))).status).toBe(409);
+  });
+
+  it("is said with when to ask again", async () => {
+    const page = await pageOfUnit(await createHousehold((await createBuilding()).id));
+    for (let count = 0; count < 10; count++) await page.raw({ action: "add" });
+    let answer: Response | undefined;
+    page.wire.meddle = async (_, reach) => (answer = await reach()).clone();
+    expect(await refusalOf(page.turnOn(PASSWORD))).toBe("later");
+    expect(Number(answer!.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+});
+
+describe("the code", () => {
+  const files = [...globSync("{src,scripts}/**/*.{ts,tsx,mts,mjs,js}"), "prisma/seed.ts"].filter((path) => !path.startsWith("src/generated/")).map((path) => ({ path, text: readFileSync(path, "utf8") }));
+
+  it("reaches the five tables in one file", () => {
+    // As Prisma names them, on their own or loaded alongside another row, and as the database does.
+    const named = /message_?(account|browser|block)|sealed_?(message|envelope)/i;
+
+    expect(files.length).toBeGreaterThan(200);
+    expect(files.filter(({ text }) => named.test(text)).map(({ path }) => path)).toEqual(["src/lib/messages.ts"]);
+  });
+
+  it("asks that file for what is listed here, and nowhere for a list, a count or a print of messages", () => {
+    // A file that is added to this list should be one that messages are for, or that ends an account.
+    const asks = files.flatMap(({ path, text }) => [...text.matchAll(/import (type )?\{([^}]*)\} from "(?:@\/lib|\.)\/messages"/g)].map(([, type, names]) => `${path}: ${type ?? ""}${names.split(",").map((name) => name.trim()).filter((name) => name && !name.startsWith("type ")).join(", ")}`));
+
+    expect(asks.sort()).toEqual([
+      "src/app/api/admin/units/[id]/rotate/route.ts: endMessages",
+      "src/app/api/auth/logout/route.ts: removeBrowsersWith, secretsIn",
+      "src/app/api/cron/weekly-digest/route.ts: clearOldMessages",
+      "src/app/api/messages/route.ts: addBrowser, afterMessage, askerOf, deleteConversation, isSecret, look, mayMessage, messageTag, removeBrowser, setBlocked, setEmail, take",
+      "src/app/api/settings/route.ts: messageTags, removeOtherBrowsers, secretsIn",
+      "src/app/dashboard/page.tsx: mayMessage",
+      "src/app/messages/page.tsx: mayMessage, messageTag",
+      "src/lib/message-client.ts: type GivenMessage, Look, Person",
+      "src/lib/password-reset.ts: removeOtherBrowsers",
+      "src/lib/role-assignment.ts: endMessages",
+      "src/lib/role-definitions.ts: endMessages",
+      "src/proxy.ts: mayMessage",
+    ]);
+    // By no other way.
+    expect(files.filter(({ text }) => /(import\(|require\(|export .* from )["'(].*\/messages["']/.test(text)).map(({ path }) => path)).toEqual([]);
+  });
+
+  it("keeps the columns that the threat model names, and no other", async () => {
+    const columns = await prisma.$queryRaw<{ table: string; column: string }[]>`
+      SELECT table_name AS "table", column_name AS "column" FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name IN ('message_accounts', 'message_browsers', 'sealed_messages', 'sealed_envelopes', 'message_blocks')`;
+    const kept = Object.groupBy(columns, ({ table }) => table);
+    const rows = [...readFileSync("docs/messages-threat-model.md", "utf8").matchAll(/^\| `(\w+)` \| ([^|]*) \|/gm)];
+
+    expect(Object.keys(kept)).toHaveLength(5);
+    for (const [table, list] of Object.entries(kept)) {
+      const [, , named] = rows.find(([, name]) => name === table) ?? [];
+      expect([...(named ?? "").matchAll(/`(\w+)`/g)].map(([, column]) => column).sort(), table).toEqual(list!.map(({ column }) => column).sort());
+    }
   });
 });
 

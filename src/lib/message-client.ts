@@ -133,6 +133,9 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
       // The same account and browser as the first time, and this browser listed with its own key.
       const { account, browser } = kept.own ?? answer;
       if (answer.account !== account || answer.browser !== browser || !answer.browsers.some(({ id, key }) => id === browser && key === publicKey)) throw new Refused("failed");
+      // And it is not among those to write to, under a neighbor's name: whoever accepted "their"
+      // new browser would have accepted it for the own account, and written to it for ever.
+      if (answer.people.some((person) => person.account === account)) throw new Refused("failed");
       return answer;
     };
 
@@ -231,7 +234,8 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
     const [self, known] = [kept.known.get(answer.account) ?? NOBODY, kept.known.get(person.account) ?? NOBODY];
     const { lines, before } = newsOf(kept, answer, person);
     const stands = { ours: answer.browsers.map(lineOf), theirs: browsers.map(lineOf) };
-    const all = messages.flatMap(({ id }) => {
+    // Each message once, however often the site lists it.
+    const all = unique(messages.map(({ id }) => id)).flatMap((id) => {
       const one = openedIn(person.account, id);
       return one ? [{ id, ...one }] : [];
     });
