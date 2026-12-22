@@ -49,7 +49,7 @@ type Session = NonNullable<SessionData>;
 async function visitors() {
   const building = await createBuilding();
   const passwordHash = await passwordHashFor(PASSWORD);
-  const [unit, neighbor] = [await createHousehold(building.id, { label: "3A" }), await createHousehold(building.id, { label: "5B" })];
+  const [unit, neighbor] = [await createHousehold(building.id, { label: "3A", username: "unit_3a" }), await createHousehold(building.id, { label: "5B" })];
   const rep = await createRep(building.id);
   const [a, b, r] = [await browserOfUnit(unit), await browserOfUnit(neighbor), await browserOfAdmin(rep)];
   await a.send(b.account(), "Hello");
@@ -116,7 +116,7 @@ describe("somebody who takes part in messages", () => {
     const session = (await getSession())!;
 
     const page = await MessagesPage();
-    expect(elementsNamed(page, "Messages")).toEqual([{ tag: await messageTag(session), household: who === "unit" }]);
+    expect(elementsNamed(page, "Messages")).toEqual([{ tag: await messageTag(session), household: who === "unit", username: session.type === "unit" ? "unit_3a" : session.email }]);
     expect(await titleOf()).toContain(appStrings.messages_title);
     expect((await ask(apiRequest(MESSAGES_API, { body: {} }))).status).toBe(409); // no tag
 

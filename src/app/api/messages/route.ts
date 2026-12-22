@@ -6,6 +6,7 @@ import { PUBLIC_KEY_BYTES, importPublicKey, type Bytes } from "@/lib/hpke";
 import { SEALED_BYTES, fromBase64url, isMessageId } from "@/lib/message-crypto";
 import { MESSAGE_LIMITS } from "@/lib/message-limits";
 import { addBrowser, afterMessage, askerOf, deleteConversation, isSecret, look, mayMessage, messageTag, removeBrowser, setBlocked, setEmail, take, type Asker, type HandedIn } from "@/lib/messages";
+import { dropPictures } from "@/lib/page-pictures";
 import { limitPasswordGuesses } from "@/lib/passwords";
 import { callerKey, enforceRateLimitFor, type RateLimitResult } from "@/lib/rate-limit";
 
@@ -35,7 +36,7 @@ const refuse = (status: number, reason: string, error: string, headers?: Record<
 const badInput = () => refuse(400, "input", "Invalid request");
 const noSuchAccount = () => refuse(404, "account", "Not found");
 const tooMany = ({ retryAfterSeconds }: RateLimitResult) => refuse(429, "later", "Too many requests. Please try again later.", { "Retry-After": String(retryAfterSeconds) });
-const done = () => NextResponse.json({ ok: true });
+const done = (headers?: Record<string, string>) => NextResponse.json({ ok: true }, { headers });
 
 /**
  * The kind of failure and nothing else. An error from the database can quote the row it failed
@@ -72,8 +73,10 @@ async function messageIn(body: Body): Promise<HandedIn | null> {
 }
 
 export async function POST(request: NextRequest) {
+  // Goes with every answer that ends messages in this browser.
+  const ending = dropPictures(request);
   const session = await getSession();
-  if (!session) return refuse(401, "session", "Unauthorized");
+  if (!session) return refuse(401, "session", "Unauthorized", ending);
   // For anyone who takes no part this address does not exist. src/proxy.ts has answered them
   // already, with the very answer of an address that leads nowhere.
   if (!mayMessage(session)) notFound();
@@ -82,30 +85,30 @@ export async function POST(request: NextRequest) {
   if (body === null || typeof body !== "object" || Array.isArray(body)) return badInput();
 
   try {
-    return await answer(session, body as Body);
+    return await answer(session, body as Body, ending);
   } catch (error) {
     logFailure(error);
     return refuse(500, "failed", "Something went wrong");
   }
 }
 
-async function answer(session: Session, body: Body): Promise<NextResponse> {
+async function answer(session: Session, body: Body, ending: Record<string, string>): Promise<NextResponse> {
   const { action, secret } = body;
   const kind = action === "look" || action === "send" || action === "add" ? action : "change";
   const over = enforceRateLimitFor(callerKey(session), `messages:${kind}`, LIMITS[kind]);
   if (over) return tooMany(over);
   // A page that was opened for another account, or in another building: somebody signed in
   // since, in another tab. It must not take the answer for one about its own keys.
-  if (body.tag !== (await messageTag(session))) return refuse(409, "session", "Another account is signed in");
+  if (body.tag !== (await messageTag(session))) return refuse(409, "session", "Another account is signed in", ending);
   if (action === "add") return add(session, body);
 
   if (!isSecret(secret)) return badInput();
   const me = await askerOf(session, secret);
   // Whether the account has messages in another browser is not said here.
-  if (!me) return refuse(403, "browser", "Messages are not turned on in this browser");
+  if (!me) return refuse(403, "browser", "Messages are not turned on in this browser", ending);
   if (action === "look") return give(me, body);
   if (action === "send") return send(me, body);
-  return change(me, body);
+  return change(me, body, ending);
 }
 
 /** Turns messages on in the browser that asks. */
@@ -142,7 +145,7 @@ async function send(me: Asker, body: Body): Promise<NextResponse> {
 }
 
 /** What an account does with its own side: a conversation, a block, a browser, the email. */
-async function change(me: Asker, { action, account, on, browser }: Body): Promise<NextResponse> {
+async function change(me: Asker, { action, account, on, browser }: Body, ending: Record<string, string>): Promise<NextResponse> {
   switch (action) {
     case "delete":
       if (!isMessageId(account)) return badInput();
@@ -154,7 +157,7 @@ async function change(me: Asker, { action, account, on, browser }: Body): Promis
       return (await setBlocked(me, account, on)) ? done() : noSuchAccount();
     case "remove":
       if (browser !== "all" && !isMessageId(browser)) return badInput();
-      return (await removeBrowser(me, browser)) ? done() : noSuchAccount();
+      return (await removeBrowser(me, browser)) ? done(ending) : noSuchAccount();
     case "email":
       if (typeof on !== "boolean") return badInput();
       await setEmail(me, on);
