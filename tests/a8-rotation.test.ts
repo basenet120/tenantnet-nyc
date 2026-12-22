@@ -30,11 +30,12 @@ import { prisma } from "@/lib/db";
 import { canViewPost, postVisibilityWhere, type PostViewer } from "@/lib/post-filters";
 import { listReports, readReport, reportVisibilityWhere, type ReportViewer } from "@/lib/reports";
 import { keptVaultWhere, vaultViewer, vaultWhere } from "@/lib/vault";
-import { cheapPasswordHashing } from "./helpers/accounts";
+import { cheapPasswordHashing, passwordHashFor } from "./helpers/accounts";
 import { acceptAuditEntries, auditEntries, refuseAuditEntries } from "./helpers/audit-log";
 import { everyRow, rowsChanged } from "./helpers/database";
 import { createAdmin, createBuilding, createComment, createPost, createSection, createUnit } from "./helpers/factories";
 import { createCommittee, createOffice, createOpenMotion, setMode } from "./helpers/governance";
+import { PASSWORD, browserOfAdmin, browserOfUnit, countMessages, pageOfUnit, reads, refusalOf } from "./helpers/messages";
 import { elementsNamed, NOT_FOUND, pageText, rowsReadBy } from "./helpers/page";
 import { createReport } from "./helpers/reports";
 import { apiRequest } from "./helpers/request";
@@ -800,6 +801,69 @@ describe("the office, the committee seat and the vote of a unit whose door code 
     // What the building is told stays: that 3A voted, while it is a roll call.
     expect(pageText(await MotionPage(withId(h.voted.id)))).toContain("3A");
     expect(await prisma.motionVote.count()).toBe(1);
+  });
+});
+
+// An account that writes messages holds the date of its unit's door code too, and is matched
+// with it (src/lib/messages.ts). The rotation deletes the browsers it read them in, and with
+// them every copy it had. The rest of what ends an account is in b14-ends.test.ts.
+describe("the messages of a unit whose door code is rotated", () => {
+  async function writing() {
+    const h = await household();
+    const passwordHash = await passwordHashFor(PASSWORD);
+    await prisma.unit.updateMany({ data: { passwordHash } });
+    await prisma.admin.updateMany({ data: { passwordHash } });
+    const [own, friend, rep] = [await browserOfUnit(h.unit), await browserOfUnit(h.friend), await browserOfAdmin(h.tenantRep)];
+    for (const other of [friend, rep]) {
+      await own.send(other.account(), "From 3A");
+      expect(await reads(other, own)).toEqual(["From 3A"]);
+      await other.send(own.account(), "To 3A");
+    }
+    return { h, own, friend, rep };
+  }
+
+  it("are read by it, and by whom it wrote to, before the rotation", async () => {
+    const { own, friend, rep } = await writing();
+
+    for (const other of [friend, rep]) {
+      expect(await reads(own, other)).toEqual(["From 3A", "To 3A"]);
+      expect(await reads(other, own)).toEqual(["From 3A", "To 3A"]);
+    }
+  });
+
+  it("stay with whom it wrote to, who can write to that account no more, and with nobody else", async () => {
+    const { h, own, friend, rep } = await writing();
+    const former = own.account();
+    const before = await countMessages();
+    await rotateDoorCode(h);
+
+    expect(await refusalOf(own.look())).toBe("session");
+    for (const other of [friend, rep]) {
+      expect(await reads(other, former)).toEqual(["From 3A", "To 3A"]);
+      expect(await refusalOf(other.send(former, "Are you there?"))).toBe("closed");
+    }
+    // Four messages, and of each the writer's copy or the reader's: 3A's are gone.
+    expect(await countMessages()).toEqual({ ...before, browsers: before.browsers - 1, envelopes: before.envelopes - 4 });
+  });
+
+  it("are not the next household's, in the browser of the last one or in its own: it begins with nobody", async () => {
+    const { h, own, friend, rep } = await writing();
+    const former = own.account();
+    await rotateDoorCode(h);
+    await moveIn(h.unit, "next_3a");
+    await prisma.unit.update({ where: { id: h.unit.id }, data: { passwordHash: await passwordHashFor(PASSWORD) } });
+
+    const next = await pageOfUnit(h.unit, { store: own.store });
+    expect([next.tag === own.tag, await next.isOn()]).toEqual([false, false]);
+    await next.turnOn(PASSWORD);
+    const view = await next.look();
+    expect(next.account()).not.toBe(former);
+    expect(view.people.map(({ account, name, unread }) => ({ account, name, unread })).sort((a, b) => a.name!.localeCompare(b.name!))).toEqual([
+      { account: rep.account(), name: "", unread: 0 },
+      { account: friend.account(), name: "2B", unread: 0 },
+    ]);
+    for (const other of [friend, rep]) expect(await reads(next, other)).toEqual([]);
+    expect(await refusalOf(next.look(former))).toBe("account");
   });
 });
 
