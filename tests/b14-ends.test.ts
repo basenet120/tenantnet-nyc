@@ -185,6 +185,7 @@ describe("a role", () => {
     expect((await members.take(other, await membershipOf(s.repAccount.id, s.building.id))).status).toBe(200);
 
     expect(await refusalOf(s.rep.look())).toBe("session");
+    expect(await prisma.messageBrowser.count({ where: { accountId: rep } })).toBe(0);
     expect(await refusalOf(s.a.send(rep, "Hello?"))).toBe("closed");
     const { body } = await s.a.raw({ action: "look" });
     expect((body.people as { account: string }[]).find(({ account }) => account === rep)).toMatchObject({ name: null, role: null, open: false });

@@ -1,13 +1,15 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { createElement, type ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import { GET as myBuildings } from "@/app/api/admin/buildings/route";
 import { POST as signOutRoute } from "@/app/api/auth/logout/route";
 import { POST as ask } from "@/app/api/messages/route";
 import { GET as readSettings, PATCH as saveSettings } from "@/app/api/settings/route";
 import DashboardPage from "@/app/dashboard/page";
 import MessagesPage, { generateMetadata } from "@/app/messages/page";
-import { adminNavItems } from "@/components/admin-nav";
+import AdminNav, { adminNavItems } from "@/components/admin-nav";
 import { footerLinks } from "@/components/app-footer";
 import { buildBreadcrumb } from "@/components/breadcrumb";
 import { systemNavItems } from "@/components/system-admin-nav";
@@ -37,6 +39,9 @@ import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
 // looked at in the production build: the pull request of phase B14 has the table.
 
 cheapPasswordHashing();
+
+// Drawn, a <Link> of Next.js is an <a> like any other. Here it can be told apart.
+vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => createElement("a", { ...props, "data-soft": "" } as ComponentProps<"a">) }));
 
 type Session = NonNullable<SessionData>;
 
@@ -254,6 +259,15 @@ describe("the policy of the page", () => {
     expect(soft).toEqual([]);
     const named = files.filter(({ text }) => text.includes("MESSAGES_PATH")).map(({ path }) => path).sort();
     expect(named).toEqual(["src/app/dashboard/page.tsx", "src/components/admin-nav.tsx", "src/components/breadcrumb.tsx", "src/lib/email.ts", "src/lib/message-limits.ts"]);
+  });
+
+  it("goes with a whole page from the admin navigation as well, whose other links load none", async () => {
+    const { signIn } = await visitors();
+    await signIn.rep();
+    const drawn = renderToStaticMarkup(createElement(AdminNav, { current: "/admin", access: accessOf(await getSession()) }));
+
+    const whole = [...drawn.matchAll(/<a [^>]*>/g)].map(([link]) => link).filter((link) => !link.includes("data-soft"));
+    expect(whole).toEqual([expect.stringContaining(`href="${MESSAGES_PATH}"`)]);
   });
 });
 

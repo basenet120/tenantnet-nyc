@@ -126,6 +126,19 @@ describe("the browsers of the other side", () => {
     expect(a.kept()!.known.get(b.account())).toEqual({ name: "5B", role: null, keys: [lineOf(b)], former: [], compared: [] });
   });
 
+  it("are taken the first time with those that wrote and are gone by then", async () => {
+    const { a, b, unitB } = await neighbors();
+    const phone = await browserOfUnit(unitB);
+    await acceptAll(phone, a);
+    await phone.send(a.account(), "From a telephone that was lost since");
+    await b.remove(phone.id());
+
+    const { conversation } = await a.look(b.account());
+    expect(conversation).toMatchObject({ news: null, held: 0, messages: [{ text: "From a telephone that was lost since" }] });
+    await a.send(b.account(), "Hello");
+    expect(await reads(a, b)).toEqual(["From a telephone that was lost since", "Hello"]);
+  });
+
   it("are news when one is added: it is not written to, and what it wrote is held back, until it is accepted", async () => {
     const { a, b, unitB } = await neighbors();
     await a.send(b.account(), "Hello");
@@ -179,6 +192,7 @@ describe("the browsers of the other side", () => {
     const { a, b, rep } = await neighbors();
     await a.look(b.account());
     await a.look(rep.account());
+    await a.accept(b.account(), [lineOf(b)]);
     a.wire.lies = (answer) => withConversation(answer, ({ browsers }) => ({ browsers: [...browsers, { id: b.id(), key: toBase64url(b.kept()!.keys.publicKey) }] }));
 
     expect((await a.look(rep.account())).conversation!.news!.browsers.map(({ line }) => line)).toEqual([lineOf(b)]);
@@ -362,6 +376,11 @@ describe("a message", () => {
     expect([await unread(b), await unread(phone)]).toEqual([0, 2]);
     await b.send(a.account(), "An own one is never new");
     expect(await unread(phone)).toBe(2);
+    // What this browser knows of a message goes with it.
+    expect(b.kept()!.seen.size).toBe(2);
+    await b.deleteConversation(a.account());
+    await b.look(a.account());
+    expect(b.kept()!.seen.size).toBe(0);
   });
 });
 
@@ -487,7 +506,9 @@ describe("a site that does not answer as it should", () => {
     const spy = await madeUp();
     const lies: ((answer: Look) => unknown)[] = [
       (answer) => ({ ...answer, account: b.account() }),
+      (answer) => ({ ...answer, account: crypto.randomUUID() }),
       (answer) => ({ ...answer, browser: b.id() }),
+      (answer) => ({ ...answer, browser: spy.id, browsers: answer.browsers.map((browser) => ({ ...browser, id: spy.id })) }),
       (answer) => ({ ...answer, browsers: [] }),
       (answer) => ({ ...answer, browsers: answer.browsers.map((browser) => ({ ...browser, key: spy.key })) }),
       () => ({}),
@@ -504,7 +525,7 @@ describe("a site that does not answer as it should", () => {
     expect(a.kept()!.known).toEqual(kept);
   });
 
-  it("is asked an end of times, when it goes on listing messages and handing over others", async () => {
+  it("is asked so often and no more, when it goes on listing messages and handing over others", async () => {
     const { a, b } = await neighbors();
     await b.look(a.account());
     await b.send(a.account(), "Hello");
@@ -512,11 +533,13 @@ describe("a site that does not answer as it should", () => {
     const [real] = (await (await past(a, { action: "look", with: b.account(), want: [sends(b)[0].id] })).json() as Look).conversation!.messages;
     a.wire.lies = (answer) => {
       asked++;
-      return withConversation(answer, () => ({ messages: Array.from({ length: MESSAGE_LIMITS.perAnswer }, () => ({ ...real, id: crypto.randomUUID() })) }));
+      const others = Array.from({ length: 3 }, () => ({ ...real, id: crypto.randomUUID() }));
+      // One of them is always still to be asked for.
+      return withConversation(answer, () => ({ messages: [...others, { ...real, id: crypto.randomUUID(), enc: undefined, sealed: undefined }] }));
     };
 
     await a.look(b.account());
-    expect(asked).toBeLessThanOrEqual(1 + (2 * MESSAGE_LIMITS.waiting) / MESSAGE_LIMITS.perAnswer);
+    expect(asked).toBe(1 + (2 * MESSAGE_LIMITS.waiting) / MESSAGE_LIMITS.perAnswer);
   });
 
   it("lists a message and does not hand it over: it stays new, and is asked for again", async () => {
@@ -594,7 +617,7 @@ describe("a connection that breaks", () => {
 });
 
 describe("a browser that comes or goes while a message is written", () => {
-  it("is looked for again, with a new id each time, and three times at most", async () => {
+  it("is looked for again, three times at most, and the text is the same message each time", async () => {
     const { a, b } = await neighbors();
     let refusals = 0;
     const refuse = async () => (refusals++, Response.json({ error: "x", reason: "browsers" }, { status: 409 }));
@@ -606,11 +629,27 @@ describe("a browser that comes or goes while a message is written", () => {
     await a.send(b.account(), "The third time");
     expect(await countMessages()).toMatchObject({ messages: 1 });
 
-    refusals = -10;
-    const ids = new Set<string>();
-    a.wire.meddle = async (asked, reach) => (asked.action === "send" ? (ids.add(asked.id!), refuse()) : reach());
+    const ids: string[] = [];
+    a.wire.meddle = async (asked, reach) => (asked.action === "send" ? (ids.push(asked.id!), refuse()) : reach());
     expect(await refusalOf(a.send(b.account(), "Never"))).toBe("browsers");
-    expect(ids.size).toBe(3);
+    expect(ids).toEqual([ids[0], ids[0], ids[0]]);
+  });
+
+  it("is no way for the site to get a text twice: it says that it did not take a message, and did", async () => {
+    const { a, b } = await neighbors();
+    let answered = 0;
+    a.wire.meddle = async (asked, reach) => {
+      const response = await reach();
+      return asked.action === "send" && ++answered === 1 ? Response.json({ error: "x", reason: "browsers" }, { status: 409 }) : response;
+    };
+
+    await a.send(b.account(), "Once");
+
+    expect(sends(a)).toHaveLength(2);
+    expect(await reads(b, a)).toEqual(["Once"]);
+    // Locked again, with keys that were not used before.
+    const [first, second] = sends(a).map(({ envelopes }) => envelopes.map((envelope) => (envelope as { enc?: string }).enc));
+    expect(new Set([...first, ...second]).size).toBe(4);
   });
 
   it("stops the message if it was added: it is shown first", async () => {
@@ -739,6 +778,40 @@ describe("what a browser keeps", () => {
     };
     expect(await refusalOf(two.look(b.account()))).toBe("browser");
     expect(two.kept()).toBeUndefined();
+  });
+
+  it("is not touched by a tab that looked with the keys it had before", async () => {
+    const { b, unitA } = await neighbors();
+    const store = memoryStore();
+    const [one, two] = [await browserOfUnit(unitA, { store }), await pageOfUnit(unitA, { store })];
+    // Turned off and on again in the first while the second is looking.
+    two.wire.meddle = async (_, reach) => {
+      const response = await reach();
+      two.wire.meddle = null;
+      await one.remove(one.id());
+      await one.turnOn(PASSWORD);
+      return response;
+    };
+
+    expect(await refusalOf(two.look(b.account()))).toBe("browser");
+    expect(two.kept()).toMatchObject({ known: new Map(), seen: new Set() });
+    expect(two.kept()!.own).toBeUndefined();
+    expect(await reads(two, b)).toEqual([]);
+  });
+
+  it("stays while another tab is turning messages on with it, and the site does not know it yet", async () => {
+    const { unitA } = await neighbors();
+    const store = memoryStore();
+    const [one, two] = [await pageOfUnit(unitA, { store }), await pageOfUnit(unitA, { store })];
+    let looked: unknown;
+    one.wire.meddle = async (asked, reach) => {
+      if (asked.action === "add") looked = await refusalOf(two.look());
+      return reach();
+    };
+
+    await one.turnOn(PASSWORD);
+    expect(looked).toBe("browser");
+    expect((await two.look()).browsers.filter(({ here }) => here)).toHaveLength(1);
   });
 });
 

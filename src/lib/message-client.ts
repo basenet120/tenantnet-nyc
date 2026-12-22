@@ -271,6 +271,10 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
   /** Locks `text` for every browser of both sides and hands it in. Refused while there is news. */
   async function send(other: string, text: string): Promise<void> {
     if (text.length > MESSAGE_LIMITS.text) throw new Refused("long");
+    // One id and one time for a text, however often it is locked again below. A site that says
+    // it did not take a message, and did, could otherwise show the text twice.
+    const id = crypto.randomUUID();
+    const plaintext = padded(text, now());
     for (let attempt = 1; ; attempt++) {
       const { kept, answer } = await fresh(other);
       const person = answer.people.find(({ account }) => account === other);
@@ -279,17 +283,16 @@ export function messageClient({ tag, store, subtle, ask, now = Date.now }: { tag
       const { lines, before } = newsOf(kept, answer, person);
       if (lines.length > 0 || before || ownNews(kept, answer, other).length > 0) throw new Refused("news");
 
-      const course = { id: crypto.randomUUID(), from: answer.account, to: other };
-      const plaintext = padded(text, now());
+      const course = { id, from: answer.account, to: other };
       const readers = [...answer.browsers, ...answer.conversation.browsers];
       const envelopes = await Promise.all(
-        readers.map(async ({ id, key }) => {
-          const { enc, sealed } = await seal(subtle, course, { id: answer.browser, keys: kept.keys }, { id, key }, plaintext);
-          return { browser: id, enc: toBase64url(enc), sealed: toBase64url(sealed) };
+        readers.map(async (reader) => {
+          const { enc, sealed } = await seal(subtle, course, { id: answer.browser, keys: kept.keys }, reader, plaintext);
+          return { browser: reader.id, enc: toBase64url(enc), sealed: toBase64url(sealed) };
         }),
       );
       try {
-        return await handIn(kept.secret, { action: "send", id: course.id, to: other, envelopes });
+        return await handIn(kept.secret, { action: "send", id, to: other, envelopes });
       } catch (error) {
         // A browser came or went since the look above: look again, and stop if it is one to accept.
         if (!isRefused(error, "browsers") || attempt === 3) throw error;
