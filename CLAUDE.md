@@ -83,10 +83,12 @@ src/app/                  pages and route handlers (API under src/app/api/)
 src/app/r/                the two public tracking addresses of a sent report
 src/components/           client and server components; ui/ is shadcn
 src/lib/                  everything shared: see below
+src/proxy.ts              runs before the messages page and its route, and before nothing else
 src/i18n/                 interface strings, English only; strings.ts puts the files together
 src/generated/prisma/     generated client, gitignored
 scripts/                  prewarm-translations.ts
 tests/                    *.test.ts, helpers/, setup/
+docs/messages-threat-model.md   who can and cannot read messages, and the protocol; kept current
 ```
 
 `UI_OVERHAUL.md` and `docs/superpowers/` are the design notes and plan the project started
@@ -119,10 +121,15 @@ code.
 | `motions.ts` | `openMotion()`, `castVote()`, `closeMotion()`, `listMotions()`, `readMotion()` |
 | `meetings.ts`, `committees.ts`, `weights.ts`, `figures.ts` | the rest of the association and the boards: input, lists and what a page shows |
 | `governance-page.ts` | `openGovernancePage()`: what every page under `/governance` starts with |
-| `new-york-time.ts` | a time typed as New York's, and a day without a time; `newYorkDay()`: a date in the reader's language |
-| `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`, `newYorkTime()` |
+| `new-york-time.ts` | a time typed as New York's, and a day without a time; `newYorkDay()`: a date in the reader's language; `newYorkTime()`: a moment |
+| `messages.ts` | the server's side of messages, and the only file that touches their five tables: `mayMessage()`, `messageTag()`: for whom they exist; `askerOf()`, `peopleOf()`, `messageWhere()`: what a browser of an account is given; `take()`: storing one; `endMessages()`, `removeOtherBrowsers()`, `removeBrowsersWith()`, `clearOldMessages()`: how they end |
+| `hpke.ts`, `message-crypto.ts` | what locks and opens a message, with Web Crypto and nothing else: HPKE (RFC 9180), `seal()`, `open()`, `padded()`, `safetyNumber()`. Bytes in, bytes out |
+| `message-client.ts` | `messageClient()`: what a browser believes of what the site tells it, what it writes and what it shows. No DOM, so the tests run it |
+| `message-store.ts` | the only file that touches IndexedDB: the keys of a browser and what its owner accepted; `secretsUnder()`, `forgetUnder()` for the settings page |
+| `message-limits.ts` | `MESSAGE_LIMITS`, `MESSAGES_PATH`, `MESSAGES_API`: imports nothing, so both sides read it |
+| `audit-log.ts` | `audited()`: an admin's action and its entry in one transaction; `canReadAuditLog()`, `readAuditLog()`: who is shown what of the log; `readPostHistory()`: the log's lines about one post, for its print view; `auditWording()`; passes on `newYorkTime()` |
 | `account-input.ts` | `normalizeEmail()`, `boundedText()`, `passwordProblem()`, `ACCOUNT_LIMITS`, `USERNAME_PATTERN` |
-| `passwords.ts` | `hashPassword()`, `passwordMatches()` |
+| `passwords.ts` | `hashPassword()`, `passwordMatches()`; `limitPasswordGuesses()`: how often a signed-in account may be asked for its own password, wherever that is |
 | `password-reset.ts` | `createPasswordResetToken()`, `passwordResetLink()`, `sendPasswordResetLinks()`, `resetPassword()` |
 | `notifications.ts` | `notifyNewPost()`, `notifyNewComment()`, `notifyStatusChange()`: who is emailed |
 | `email.ts` | the Resend client, `escapeHtml()`, `wrapHtml()`, every template (`sendWelcomeEmail()` and the rest) |
@@ -133,7 +140,7 @@ code.
 | `i18n.ts` | `translateUiStrings()`, `translateCached()`, `getEnglishContent()`; passes on the names of `languages.ts` |
 | `ui-translation.ts` | `KEEP_PLACEHOLDERS`, `readUiTranslation()`: what the app and the prewarm script share about a translated set of interface strings |
 | `get-lang.ts`, `get-app-strings.ts`, `get-admin-strings.ts` | the viewer's language and translated interface strings, server side |
-| `translation-cache.ts` | the `tn_t_` keys a browser tab keeps translations under, and clearing them at sign-out in every open tab |
+| `translation-cache.ts` | the `tn_t_` keys a browser tab keeps translations under, and clearing them at sign-out in every open tab; `onSignOutElsewhere()`: another tab signed out |
 | `site-url.ts` | `getSiteUrl()` |
 | `constants.ts` | `CONTENT_LIMITS`, `IMAGE_LIMITS`, `EMAIL_PATTERN`, `COOKIE_NAME`, `SESSION_DURATION_DAYS` |
 | `db.ts` | the Prisma client singleton |
@@ -200,17 +207,19 @@ unit's account, and `since`").
   express them). One address may belong to a unit and to an admin.
 - **Passwords** are 8 to 128 characters when set (`passwordProblem()`), hashed with bcrypt
   through `hashPassword()`. Changing one (`PATCH /api/settings`) needs the current
-  password and ends the account's other sessions. A unit's email also changes only with
-  the current password: it is where reset links go.
+  password and ends the account's other sessions, and its messages in every other browser
+  ("Messages"). A unit's email also changes only with the current password: it is where
+  reset links go.
 - **Forgot password.** `POST /api/auth/forgot-password` answers the same for every
   well-formed address and does the work in `after()`. The link works once, for 60 minutes;
   only the SHA-256 hash of its token is stored (`password_reset_tokens`), and the token
   travels in the URL fragment. Never log a token or a link. A reset ends every session of
-  the account.
+  the account, and its messages in every browser.
 - **Rotating a door code** (`POST /api/admin/units/[id]/rotate`) ends the account of the
   household that had the unit, in one `audited()` transaction: its sessions, name, email,
   username, password, preferences and reset links are deleted, and so are its drafts, with
-  the translations made of them. `units.qr_token_created_at` moves to the start of the next
+  the translations made of them, and its messages: the browsers they were read in, and every
+  copy those had. `units.qr_token_created_at` moves to the start of the next
   account (`nextAccountStart()`), which is what puts everything that account alone could
   read out of the next household's reach. Once the response is out, the files the account
   kept in the vault are deleted (`clearAbandonedDocuments()`). Nothing else is deleted or
@@ -221,10 +230,10 @@ unit's account, and `since`").
 
 | Who | Belongs to | May |
 | --- | --- | --- |
-| unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; print its posts and sent reports as records; keep documents of its own in the vault and read the building's documents for tenants; read the skills directory and keep its own entry in it; read the list of local resources; read the building's audit log. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
-| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; give admin accounts a role in the building, change it and take it away (`/admin/admins`), which includes inviting a management rep; see tenant names; read, mark and thread every sent report of the building; print posts and sent reports as records; keep the building's documents in the vault; read the skills directory and remove an entry from it; keep the list of local resources; read the building's audit log. It is never shown a draft, a post to named units or a unit's own document |
-| `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, open a print view, see a mutual-aid section, the skills directory or the list of local resources, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, or any of the audit log |
-| `system_admin` | no building | onboard buildings, review signup requests, define roles (`/admin/system/roles`), and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, sees no sent report and has no vault |
+| unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; print its posts and sent reports as records; keep documents of its own in the vault and read the building's documents for tenants; read the skills directory and keep its own entry in it; read the list of local resources; read the building's audit log; turn messages on, and then write to the other units and the tenant reps of the building that did the same. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
+| `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; give admin accounts a role in the building, change it and take it away (`/admin/admins`), which includes inviting a management rep; see tenant names; read, mark and thread every sent report of the building; print posts and sent reports as records; keep the building's documents in the vault; read the skills directory and remove an entry from it; keep the list of local resources; read the building's audit log; write to a unit and be written to by one ("Messages"), as one of the two sides. It is never shown a draft, a post to named units, a unit's own document, or that a unit writes messages to anybody else |
+| `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, open a print view, see a mutual-aid section, the skills directory or the list of local resources, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, any of the audit log, or any sign that there are messages |
+| `system_admin` | no building | onboard buildings, review signup requests, define roles (`/admin/system/roles`), and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, sees no sent report and has no vault. It takes no part in messages, in no building: for it they do not exist |
 
 These three are the built-in roles. A system admin can define others, and one admin account
 can have a role in several buildings: "Roles and permissions" has what a role is made of,
@@ -319,6 +328,7 @@ from `since` on, and each rule says so itself:
 | the reports it sent | `reportVisibilityWhere()`: created at or after `since` |
 | the details of a restricted audit log entry that concerns it | `readAuditLog()`: recorded at or after `since` |
 | its documents in the vault | `vaultWhere()`: stored under this very `since` (`ownerSince`) |
+| its messages | `askerOf()` and `peopleOf()`: the account that writes them was made under this very `since` (`ownerSince`) |
 
 - What other people could read is not touched by a rotation. The admins who read them (the
   tenant rep, a system admin) keep the unit's `admin_only` posts and its reports, the units
@@ -387,15 +397,16 @@ show.
 | `public_page` | the building's public page: seeing what it would show, opening it, closing it | on the tenant side |
 | `association` | calling meetings, publishing minutes, putting motions to a vote and closing them, the voting rules, offices and committees | on the tenant side |
 | `board` | calling and reading a board's closed sessions; what each unit's vote weighs; the building's figures | on the tenant side; no built-in role holds it |
+| `messages` | writing messages to a unit, and being written to by one | on the tenant side; the system admin does not hold it |
 | `assign_roles` | giving admin accounts a role in the building, changing it, taking it away | on the tenant side |
 | `manage_buildings` | onboarding buildings, signup requests, entering any building | never: the system admin's alone |
 | `define_roles` | defining roles | never: the system admin's alone |
 
 **A role** is on one side and holds some of these.
 
-- Three are **built in**: `system_admin` (tenant side, all but `board`), `tenant_rep`
-  (tenant side, all a building has to give but `board`) and `mgmt_rep` (management side,
-  `comment`).
+- Three are **built in**: `system_admin` (tenant side, all but `board` and `messages`),
+  `tenant_rep` (tenant side, all a building has to give but `board`) and `mgmt_rep`
+  (management side, `comment`).
   They are in the code (`BUILT_IN_ROLES`, and `builtIn` in each permission's entry), not in
   a table, so nothing can change or remove them. Which account is a system admin is
   `admins.is_system_admin`; such an account has no role in any building and is given none.
@@ -471,7 +482,8 @@ is the membership's), and `POST /api/admin/invite-mgmt`, in `src/lib/role-assign
   role of an account that holds more than they do: `mayGive()` (403).
 - A role that holds `board` is given, changed and taken away by a system admin alone, who
   does not hold it: `mayGive()` asks for `define_roles` there. A board member cannot make
-  another one.
+  another one. `messages` is not the system admin's either, and it gives and takes away a
+  role that holds it all the same: a building needs its tenant rep.
 - Nobody changes or takes away their own role (403).
 - A building is never left with nobody who can give roles (409).
 - An account has one role in a building (409 for a second), and a system admin's account
@@ -482,6 +494,8 @@ is the membership's), and `POST /api/admin/invite-mgmt`, in `src/lib/role-assign
   has an account keeps it and has one more building; the two are answered alike.
 - Taking a role away deletes the account's sessions in that building. The account stays,
   with whatever role it has elsewhere; with none anywhere it cannot sign in.
+- An admin's messages end with its role in the building, with a change to a role that does
+  not hold `messages`, and when that permission is taken from the role (`endMessages()`).
 - No email is sent when a role is changed or taken away.
 - Known limit: a request that is already running when a role is changed or taken away
   finishes with the role it was read with. The next request has the new one, or no session.
@@ -661,11 +675,13 @@ accounts the seed creates. Sending a report (the report is its own record) and a
 marking its own report (that is on the report's timeline). An upload to the vault, dropping
 an upload nobody was shown, and what a unit does with its own documents or with its own
 entry in the skills directory. A unit's vote, and a draft of a motion or of minutes. The drafts a
-rotation deletes: no admin is ever told that a unit has one. Signing out, or a session that
-expires, inside a building leaves no `building_left`. An account going from one building it
-has a role in to another (the building switcher): it is no visitor there, its role in the
-building is in the log from the day it was given, and it can read the building whenever it
-signs in. A system admin has a role in no building, so its coming and going is recorded.
+rotation deletes: no admin is ever told that a unit has one. Anything about messages, and
+that a rotation or a role ended some: nobody is told that a unit writes any. Signing out, or
+a session that expires, inside a building leaves no `building_left`. An account going from
+one building it has a role in to another (the building switcher): it is no visitor there, its
+role in the building is in the log from the day it was given, and it can read the building
+whenever it signs in. A system admin has a role in no building, so its coming and going is
+recorded.
 
 A route that records is tested for three things, with `tests/helpers/audit-log.ts`: the
 action leaves exactly the entries it should, a refused attempt leaves none, and the action
@@ -872,7 +888,9 @@ report may mark it, and an admin sends one with the same permission.
   resource's name 100, description 300, phone 30, address 200, website 500; 100 resources a
   building), and `GOVERNANCE_LIMITS` (titles 200, an agenda or a motion 10,000, minutes
   30,000, a committee's name 60, a figure's name 100; 30 committees and 500 figures a
-  building). They are enforced in the routes, not in the schema.
+  building). They are enforced in the routes, not in the schema. `MESSAGE_LIMITS` (a text
+  1,000; 5 browsers an account; 500 messages to one account): the server cannot see how long
+  a text is, so the browser enforces that one, and every envelope has one size.
 - Posts, comments and bulletins refuse text containing a NUL character with 400: Postgres
   cannot store it.
 - An address someone typed is checked with `EMAIL_PATTERN` (one address, nothing that
@@ -895,7 +913,7 @@ rather than the address. A refusal is a 429 with `Retry-After`.
 | `/api/auth/forgot-password` | 5 per 15 minutes; and 3 per hour, silently | client address; address asked about |
 | `/api/auth/reset-password` | 10 per 15 minutes | client address |
 | `/api/register` | 10 per hour | unit |
-| `/api/settings` | 10 password checks per 15 minutes; 10 username or email changes per hour | account |
+| `/api/settings` | 10 password checks per 15 minutes, counted together with those of `/api/messages`; 10 username or email changes per hour | account |
 | `/api/posts` | 20 per hour | account |
 | `/api/posts/[id]` (`PUT`: saving or posting a draft) | 60 per hour | unit |
 | `/api/comments` | 60 per hour | account |
@@ -912,6 +930,7 @@ rather than the address. A refusal is a 429 with `Retry-After`.
 | `PUT /api/admin/public-page` (opening; closing is never refused) | 30 per hour | admin |
 | `/api/admin/governance/…` | 120 per hour, counted together | admin |
 | `/api/governance/motions/[id]/vote` | 60 per hour | unit |
+| `/api/messages` | 600 looks per 15 minutes; 120 messages, 10 browsers added and 60 other changes per hour | account |
 | `/api/admin/invite-mgmt`, `POST /api/admin/members` | 10 per hour, counted together | admin |
 | `PATCH` and `DELETE /api/admin/members/[id]` | 60 per hour, counted together | admin |
 | `/api/building-signup` | 5 per hour; 3 confirmation emails per day | client address; inbox |
@@ -1001,6 +1020,67 @@ in a private Blob store (`VAULT_READ_WRITE_TOKEN`), never the photo store. The p
 - Tests: `tests/helpers/vault.ts` has the fake store and `createVaultDocument()`; its header
   has the two `vi.mock` calls to copy.
 
+## Messages
+
+Private messages between two accounts of a building, at `/messages`: two units, or a unit and
+an admin whose role holds `messages`. The browser that writes one locks it for each browser
+that may read it. The server stores locked text and has no key.
+
+**[docs/messages-threat-model.md](docs/messages-threat-model.md) is the reference:** who can do
+what, the protocol byte by byte, what every column tells. A change to the code that makes a
+sentence there false changes the sentence in the same commit, and so with the
+`messages_know_…` strings, which tell tenants the same in plain words.
+
+- **Do not call messages "end-to-end encrypted", and do not compare them with Signal,** in the
+  interface or anywhere else. The program that opens them comes from the server each time the
+  page is loaded, so whoever controls the site can read them by changing it. The page says so
+  before the first message and on a line that stays.
+- **For whoever takes no part they do not exist.** `mayMessage(session)` is who does: a unit,
+  and an admin whose role holds the permission. For anybody else who is signed in,
+  `src/proxy.ts` marks the request and `next.config.ts` sends it to an address that leads
+  nowhere, so that `/messages` and `/api/messages` answer what a made-up address answers. The
+  page and the route refuse by themselves as well. A 403, a redirect or a title would tell.
+- **Two functions in `src/lib/messages.ts` are the rule:** `messageWhere(me, other?)`, which
+  messages there are, and `peopleOf(me)`, which accounts, with which keys. Both hold the
+  building. `me` is not a session but a browser of an account (`askerOf()`): a door code
+  gives a session, and reading takes the secret of a browser that was added with the
+  password. An id from a request is looked for in these two and nowhere else.
+- **No other file touches the five tables** (`message_accounts`, `message_browsers`,
+  `sealed_messages`, `sealed_envelopes`, `message_blocks`): no list, count, digest, print view
+  or script. `tests/b14-messages.test.ts` fails if one names them, if a file that is not on
+  its list imports from `messages.ts`, and if a table has a column that the threat model does
+  not explain.
+- **The text stays in the page's memory.** It goes into no storage, address, title, log or
+  error, and to no route: no translation, no search, no draft on the server, no preview. A
+  message is shown as text; an address in it is not a link.
+- **A block never changes which rows there are**, only that the envelopes of whoever blocked
+  are empty. Whoever is blocked would find out by a row that is missing. Ask of every new
+  refusal, count and deletion what it tells the writer.
+- **Whatever ends an account, a role or its password** calls `endMessages()` or
+  `removeOtherBrowsers()` in its own transaction, as the rotate route, `role-assignment.ts`,
+  `role-definitions.ts`, `password-reset.ts` and the settings do.
+- **Signing out** turns messages off in that browser unless the person says otherwise: the
+  settings page sends its secrets with `POST /api/auth/logout` and then forgets the keys. A
+  second button that signs out has to do the same.
+- **What a browser believes is decided in `src/lib/message-client.ts`.** A key, a name or an
+  account it has not accepted is news: nothing is written to it, and nothing it wrote is
+  shown, until somebody has answered. Never let one through because the server says so.
+- **The page has a policy of its own** (`src/proxy.ts`): scripts with the request's nonce,
+  connections to this site. It is entered and left by whole page loads, so a link to it is
+  `<a href={MESSAGES_PATH}>`, never a `<Link>`. A component used there may load nothing from
+  elsewhere. The rest of the site has no policy.
+- Every request is a `POST` to one address with what is asked in the body: a path or a query
+  would be in the hosting company's logs.
+- A message is deleted after 30 days: whenever somebody sends one, and by the weekly job.
+- Web Crypto needs `https`, or `localhost`: the page does not work at a machine's address in
+  the local network.
+- Tests: `tests/b14-crypto.test.ts` (test vectors of the two RFCs, every field changed),
+  `b14-browser` (a site that lies, a connection that breaks), `b14-messages` (the server's
+  rules), `b14-ends`, `b14-page`, `b14-visitors` and `b14-cross-building`, on
+  `tests/helpers/messages.ts`. No test runs `src/components/messages.tsx` or
+  `src/lib/message-store.ts`: after a change to one of them, use the page by hand in two
+  browser profiles, on the production build.
+
 ## Email and notifications
 
 - Everything is sent through Resend. The templates are in `src/lib/email.ts` and go through
@@ -1034,13 +1114,17 @@ in a private Blob store (`VAULT_READ_WRITE_TOKEN`), never the photo store. The p
   kept with the role it has in a building (`admin_memberships`; `ownMembership(session)`
   for the building the session is in): an account with a role in two buildings has two
   sets, and is forwarded and sent, for each building, what its role there may read.
+- **A new message** is not one of these events. `sendMessageNotice()` tells an account that
+  asked for it on the messages page (off until then), at most once a day, that there is one,
+  and never from whom.
 - **Send after the response:** `await afterResponse(() => notifyNewPost(post.id))`. Work
   that is started and not awaited can be cut off on a serverless platform.
 - Every value interpolated into email HTML goes through `escapeHtml()`, link targets
   included. Links are built on `getSiteUrl()`.
 - The weekly digest is `GET /api/cron/weekly-digest`, called by the `weekly-digest`
   schedule in `vercel.json` (Mondays 9:00, New York). It refuses every call unless the
-  request carries `Authorization: Bearer <CRON_SECRET>`.
+  request carries `Authorization: Bearer <CRON_SECRET>`. The same call deletes messages that
+  are too old (`clearOldMessages()`), whether or not there is a digest to send.
 - A report (`/api/send-report`) goes out as one batch: the recipient's email, and a copy
   each for the sender and the tenant rep, every one with Reply-To set to the tenant rep and
   the sender. Nobody is on CC ("Sent reports"). "The tenant rep" here is one account: of
@@ -1114,6 +1198,7 @@ for a bold weight on headings in those two languages.
   posts for the tenant rep only included, so they are never kept in `localStorage`.
 - A failed translation is never stored. Without `ANTHROPIC_API_KEY` the English or
   original text is shown.
+- Messages are never translated: the translation model would have to read them.
 - Error messages returned by routes are English only.
 - The model ids are constants: `claude-haiku-5-5` in `src/lib/i18n.ts`,
   `claude-sonnet-5-5` in `scripts/prewarm-translations.ts`.
@@ -1258,23 +1343,25 @@ cannot see is below.
   whether or not an account exists, name nobody in an email to an unverified address, send
   a title and a link rather than the text.
 - **Logs.** Prefix with the area in brackets (`[email]`, `[i18n]`, `[cron]`,
-  `[notify]`, `[password-reset]`, `[tracking]`, `[vault]`). Never log a token, a password,
-  a reset link, a document's name or, in production, an address.
+  `[notify]`, `[password-reset]`, `[tracking]`, `[vault]`, `[messages]`). Never log a token, a
+  password, a reset link, a document's name, anything of a message or, in production, an
+  address.
 - **Navigation.** The footer of the tenant pages holds four items, which is what fits a
   phone: four take 328 of 375 pixels. A new page is linked from the dashboard's header and,
   for admins, from `adminNavItems()` in `src/components/admin-nav.tsx`, whose row scrolls
   sideways where it does not fit. `buildBreadcrumb()` in `src/components/breadcrumb.tsx`
-  names it. A link an admin cannot use is not shown to it: `adminNavItems()`,
-  `systemNavItems()` and `footerLinks()` choose by an `Access` (`accessOf(session)`: the
-  side and the permissions of the role, and nothing else of the session), and each link
-  names the permission that shows it. The browser is told no more than that, and decides
-  nothing by it: every page and route asks the session.
+  names it; it is drawn over a 404 as well, so a page that some must not know of is named
+  there only to an `Access` that may open it. A link an admin cannot use is not shown to it:
+  `adminNavItems()`, `systemNavItems()` and `footerLinks()` choose by an `Access`
+  (`accessOf(session)`: the side and the permissions of the role, and nothing else of the
+  session), and each link names the permission that shows it. The browser is told no more than
+  that, and decides nothing by it: every page and route asks the session.
 - **A page drawn in the browser** (`/admin/units`, `/admin/sections`, `/admin/moderation`,
   `/admin/system/signups`) is sent by the server to whoever asks for its address, before it
   knows who is looking: its navigation is drawn for `ACCESS_UNTIL_READ`
   (`src/lib/use-admin-context.ts`) until the page has read what the admin layout wrote. A
-  link added later is not put in that: it shows once the reader is known to hold its
-  permission. A page the server draws passes `access={accessOf(session)}` instead.
+  link added later goes into `DRAWN_ONCE_READ` there: it shows once the reader is known to hold
+  its permission. A page the server draws passes `access={accessOf(session)}` instead.
 - **Dialogs** lie over the site's top and bottom bars. One with more than a few lines needs a
   height that ends inside the screen and scrolls, and `initialFocus` on its title, as the
   rotate dialog on `/admin/units` has: left alone it opens at its first link or button, scrolled
@@ -1302,6 +1389,7 @@ Each change updates the documents it makes false, in the same pull request:
 | record a new kind of admin action, or change who reads the audit log | the table and the rules under "Audit log" here |
 | add a file to `src/lib/`, or a convention later sessions must follow | "Where things are" or "Conventions" here |
 | add a page | its title, and a row in the table of `tests/b13-accessibility.test.ts` |
+| change what messages store, show or promise, or who takes part | `docs/messages-threat-model.md`, the `messages_know_…` strings, and "Messages" here |
 | change how tests are written or run | `tests/README.md` |
 | ship a feature from `ROADMAP.md` | mark it shipped in `ROADMAP.md`, and add what a later session needs to know here |
 | upgrade a dependency named under "Stack" | the version here |

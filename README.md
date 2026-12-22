@@ -31,6 +31,12 @@ buildings side by side.
 - One admin account can have a role in several buildings, and works in one at a time.
 - What an admin does (deleting a post, changing a status, rotating a door code and so on)
   is recorded in a log that the building's tenants can read and nobody can change.
+- Two tenants, or a tenant and the tenant rep, can write to each other in private. The
+  browser locks each message before it leaves, and the server stores only what it cannot
+  read. It is still a web page: whoever controls the site could change it so that it reads
+  messages, so an app made for private messages protects better.
+  [docs/messages-threat-model.md](docs/messages-threat-model.md) says who can and cannot do
+  what.
 
 Next.js 16, React 19, Prisma 7 on PostgreSQL, Tailwind CSS 4, deployed on Vercel.
 
@@ -39,6 +45,8 @@ Other documents:
 - [CLAUDE.md](CLAUDE.md): how the code is organized, and the rules it follows. Start here
   before changing anything.
 - [tests/README.md](tests/README.md): how the tests work and how to write one.
+- [docs/messages-threat-model.md](docs/messages-threat-model.md): private messages, what
+  protects them and what does not, and the protocol.
 - [BLOCKERS.md](BLOCKERS.md): what has to be done by hand before the next deploy.
 - [ROADMAP.md](ROADMAP.md): features under consideration.
 
@@ -178,7 +186,7 @@ code that needs it. `npm test` fails if the schema and the migrations disagree.
 | `ANTHROPIC_API_KEY` | For translation | Translates the interface, posts and comments with Claude. | The interface stays in English. Posts and comments are shown as written, and one written in another language is stored without an English version. |
 | `BLOB_READ_WRITE_TOKEN` | For photos | Read-write token of a public [Vercel Blob](https://vercel.com/docs/vercel-blob) store. Photos are uploaded with it, and it decides which image addresses a post or comment may carry: only files under `uploads/` in that store. | Uploads fail, posts and comments with images are refused, and stored images are not shown. Text is unaffected. |
 | `VAULT_READ_WRITE_TOKEN` | For the document vault | Read-write token of a **private** Vercel Blob store, separate from the photo store. A token for the same store as `BLOB_READ_WRITE_TOKEN` is refused: that store is public. | `/vault` says the vault is not set up yet and offers no upload; the vault's routes answer 503. Nothing else changes. |
-| `CRON_SECRET` | For the weekly digest | `GET /api/cron/weekly-digest` runs only for `Authorization: Bearer <CRON_SECRET>`, which Vercel sends with the `weekly-digest` schedule. | Every call is refused with 401, so no digest is sent. |
+| `CRON_SECRET` | For the weekly digest | `GET /api/cron/weekly-digest` runs only for `Authorization: Bearer <CRON_SECRET>`, which Vercel sends with the `weekly-digest` schedule. | Every call is refused with 401, so no digest is sent. Private messages older than 30 days, which the same job deletes, are shown to nobody but stay in the database until somebody next sends or deletes one. |
 | `TEST_DATABASE_URL` | No | The database the tests rebuild. Must be on localhost with a name ending in `_test`. | `DATABASE_URL` with `_test` added to the database name. |
 
 Set by the platform, not by you:
@@ -205,7 +213,7 @@ things to check afterwards). This section describes what the code needs in gener
 | A private Vercel Blob store | The document vault. | `VAULT_READ_WRITE_TOKEN`. A second store, not the photo store: the code refuses a token for the same store. Files are read back through `GET /api/vault/[id]` only. |
 | A Resend account with the domain `tenantnet.nyc` verified | All email. | `RESEND_API_KEY`. Notifications are sent from `notifications@tenantnet.nyc` and reports from each building's own `…rep@tenantnet.nyc` address; both are written into the code (`src/lib/email.ts`, `src/lib/building-email.ts`). Keep open tracking and click tracking off for the domain: the app tracks the recipient's copy of a report itself, and Resend's tracking would also reach password reset links and the tenants' copies. |
 | An Anthropic API key | Translation. | `ANTHROPIC_API_KEY`. The app uses `claude-haiku-5-5`; the prewarm script uses `claude-sonnet-5-5`. |
-| The schedule in `vercel.json` | The weekly digest: Mondays 9:00, New York time. | Needs `CRON_SECRET`. Vercel reads the secret when a deployment goes live, so redeploy after setting it. |
+| The schedule in `vercel.json` | The weekly digest, and deleting private messages that are too old: Mondays 9:00, New York time. | Needs `CRON_SECRET`. Vercel reads the secret when a deployment goes live, so redeploy after setting it. |
 
 Each of the last five can be left out. The table under "Environment variables" says what
 stops working.
