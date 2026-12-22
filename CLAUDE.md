@@ -1205,7 +1205,8 @@ cannot see is below.
 - **Focus.** `FocusKeeper` (root layout) gives the focus back when the control that had it is
   disabled for a moment or taken away. A step or a form that is replaced by its result moves it
   itself, to the new heading (`tabIndex={-1}`). Do not disable a submit button because a field is
-  empty: use `required`.
+  empty: use `required`. Do not disable a select or a menu button while it saves either: its list
+  gives the focus back to it as it closes, and finds nothing to give it to.
 - **Errors** of a form are shown in the form with `role="alert"`, not in a toast, and a field's
   own is tied to it with `aria-describedby` and `aria-invalid`. A toast is for what went well.
 - **Account forms** have their `autoComplete` values and never refuse a paste: a password

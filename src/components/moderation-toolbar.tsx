@@ -59,6 +59,7 @@ export function ModerationToolbar({
   }
 
   async function handleStatusChange(newStatus: string) {
+    if (loading) return;
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/posts/${postId}`, {
@@ -122,8 +123,9 @@ export function ModerationToolbar({
           <Select
             value={status ?? undefined}
             onValueChange={(v) => v && handleStatusChange(v)}
-            disabled={loading}
           >
+            {/* Not disabled while it saves: the list gives the focus back to it as it closes, and
+                a disabled control cannot take it. */}
             <SelectTrigger
               aria-label={t("mod_status_label")}
               className="text-xs uppercase tracking-[0.08em] bg-[var(--color-charcoal)] border-2 border-[var(--color-border)] text-offwhite font-display w-auto"
