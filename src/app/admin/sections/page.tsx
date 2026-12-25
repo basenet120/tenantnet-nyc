@@ -65,7 +65,7 @@ export default function AdminSectionsPage() {
         ),
       );
       toast.success(
-        (section.hasIssueTracking ? t("sections_tracking_disabled") : t("sections_tracking_enabled")).replace("{section}", section.name),
+        (section.hasIssueTracking ? t("sections_tracking_disabled") : t("sections_tracking_enabled")).replace("{section}", () => section.name),
       );
     } else {
       toast.error(t("sections_tracking_failed"));
@@ -74,7 +74,7 @@ export default function AdminSectionsPage() {
 
   async function toggleTenantOnly(section: Section) {
     const tenantOnly = !section.tenantOnly;
-    const named = (text: string) => text.replace("{section}", section.name);
+    const named = (text: string) => text.replace("{section}", () => section.name);
     if (!confirm(named(tenantOnly ? t("sections_tenant_only_confirm_on") : t("sections_tenant_only_confirm_off")))) return;
 
     const res = await fetch("/api/admin/sections", {
@@ -94,7 +94,7 @@ export default function AdminSectionsPage() {
 
   async function toggleMutualAid(section: Section) {
     const mutualAid = !section.mutualAid;
-    const named = (text: string) => text.replace("{section}", section.name);
+    const named = (text: string) => text.replace("{section}", () => section.name);
     if (!confirm(named(mutualAid ? t("sections_mutual_aid_confirm_on") : t("sections_mutual_aid_confirm_off")))) return;
 
     const res = await fetch("/api/admin/sections", {
@@ -141,7 +141,7 @@ export default function AdminSectionsPage() {
       setNewIssueTracking(false);
       setNewTenantOnly(false);
       setNewMutualAid(false);
-      toast.success(t("sections_added").replace("{section}", section.name));
+      toast.success(t("sections_added").replace("{section}", () => section.name));
     } else {
       toast.error(t("sections_add_failed"));
     }

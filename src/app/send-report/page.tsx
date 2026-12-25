@@ -96,7 +96,7 @@ function SendReportForm() {
               {t("report_sent_title")}
             </h2>
             <p className="text-sm text-[var(--color-text-secondary)] mt-2">
-              {t("report_sent_to").replace("{email}", getRecipientEmail())} {t("report_sent_copies")}
+              {t("report_sent_to").replace("{email}", () => getRecipientEmail())} {t("report_sent_copies")}
             </p>
             <div className="mt-6 flex flex-wrap gap-3 justify-center">
               {reportId && (

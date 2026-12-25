@@ -18,10 +18,14 @@ export function CommentForm({ postId }: { postId: string }) {
   const [content, setContent] = useState("");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  /** How many comments were posted from this form: the photos of one do not stay for the next. */
+  const [posted, setPosted] = useState(0);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!content.trim() || submitting) return;
+    if (submitting) return;
+    // Emptied, so that the browser says from now on that something has to be written.
+    if (!content.trim()) return setContent("");
 
     setSubmitting(true);
 
@@ -39,6 +43,7 @@ export function CommentForm({ postId }: { postId: string }) {
 
       setContent("");
       setImageUrls([]);
+      setPosted((count) => count + 1);
       router.refresh();
       toast.success(t("comment_posted"));
     } catch (err) {
@@ -62,7 +67,7 @@ export function CommentForm({ postId }: { postId: string }) {
           className="w-full border-2 border-border bg-charcoal-light text-offwhite placeholder-[var(--color-text-secondary)] px-3 py-3 text-sm transition-colors"
         />
       </div>
-      <ImageUpload maxImages={3} onImagesChange={setImageUrls} />
+      <ImageUpload key={posted} maxImages={3} onImagesChange={setImageUrls} />
       <button
         type="submit"
         disabled={submitting}

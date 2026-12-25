@@ -132,6 +132,21 @@ describe("a private post", () => {
     });
   });
 
+  it("names an admin who posted by role on the admin dashboard, and never by email: a management rep reads that list", async () => {
+    const { building, section, signInAs } = await buildingWithEveryViewer();
+    const nameless = await createAdmin("tenant_rep", building.id, { email: "nameless-rep@example.test" });
+    const named = await createAdmin("tenant_rep", building.id, { email: "named-rep@example.test", name: "Dolores" });
+    for (const admin of [nameless, named]) await createPost(section, { adminId: admin.id, unitId: null, title: "A bulletin" });
+
+    for (const viewer of ["mgmtRep", "tenantRep"] as const) {
+      await signInAs[viewer]();
+      const text = pageText(await AdminDashboardPage());
+      expect(text).toMatch(/A bulletin \S+ \S+ Tenant Rep\s+in\b/);
+      expect(text).toMatch(/A bulletin \S+ \S+ Dolores \(Tenant Rep\)\s+in\b/);
+      expect(text).not.toContain("example.test");
+    }
+  });
+
   describe.each(ADMINS)("for $who", ({ viewer, seesPrivate }) => {
     it(`is ${seesPrivate ? "counted and listed" : "neither counted nor listed"} on the admin dashboard`, async () => {
       const { signInAs } = await buildingWithEveryViewer();

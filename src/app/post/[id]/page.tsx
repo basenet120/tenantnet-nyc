@@ -30,7 +30,7 @@ function roleLabel(written: { admin: { name: string | null } | null; authorRole:
 // Nobody wrote down what a photo shows, and there is no field for it: the text says whose photo
 // it is and that it has no description, rather than guess.
 function photoText(t: Translate, index: number, total: number, author: string) {
-  return t("photo_alt").replace("{number}", String(index + 1)).replace("{total}", String(total)).replace("{author}", author);
+  return t("photo_alt").replace("{number}", String(index + 1)).replace("{total}", String(total)).replace("{author}", () => author);
 }
 
 export default async function PostPage({

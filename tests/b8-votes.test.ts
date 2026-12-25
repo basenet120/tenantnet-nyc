@@ -98,6 +98,14 @@ describe("a time in New York", () => {
     expect(newYorkLocal(new Date("2027-01-12T05:00:00Z"))).toBe("2027-01-12T00:00");
   });
 
+  it("is right on both sides of the hour the clock skips in March, and takes the hour that comes twice in November as the first", () => {
+    expect(newYorkMoment("2027-03-14T01:59")?.toISOString()).toBe("2027-03-14T06:59:00.000Z");
+    expect(newYorkMoment("2027-03-14T03:00")?.toISOString()).toBe("2027-03-14T07:00:00.000Z");
+    expect(newYorkMoment("2027-11-07T00:59")?.toISOString()).toBe("2027-11-07T04:59:00.000Z");
+    expect(newYorkMoment("2027-11-07T01:30")?.toISOString()).toBe("2027-11-07T05:30:00.000Z");
+    expect(newYorkMoment("2027-11-07T02:00")?.toISOString()).toBe("2027-11-07T07:00:00.000Z");
+  });
+
   it.each([["the hour the clock skips in March", "2027-03-14T02:30"], ["no such day", "2027-02-30T10:00"], ["no such hour", "2027-01-12T25:00"], ["a zone of its own", "2027-01-12T19:00Z"], ["words", "tomorrow"], ["nothing", undefined], ["a number", 7]])(
     "is not %s",
     (_, value) => {

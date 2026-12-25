@@ -19,9 +19,13 @@ export async function PUT(request: Request, { params }: Context) {
   if (!namesRow(id)) return notFoundResponse("Committee");
   try {
     const missing = await audited(session, async (tx, record) => {
-      if ((await tx.committee.count({ where: { AND: [{ id }, committeeWhere(session)] } })) === 0) return "Committee";
+      const now = await tx.committee.findFirst({ where: { AND: [{ id }, committeeWhere(session)] }, select: { name: true, seats: { select: { unitId: true, ownerSince: true } } } });
+      if (!now) return "Committee";
       const seats = await seatsOf(tx, buildingId, unitIds);
       if (!seats) return "Unit";
+      // Saved as it is already: nothing changed, so nothing is recorded.
+      const written = (all: { unitId: string; ownerSince: Date }[]) => all.map((seat) => `${seat.unitId} ${seat.ownerSince.getTime()}`).sort().join();
+      if (now.name === name && written(now.seats) === written(seats)) return null;
       await tx.committeeSeat.deleteMany({ where: { committeeId: id } });
       await tx.committee.update({ where: { id }, data: { name, seats: { create: seats } } });
       await record({ kind: "committee_changed", buildingId, subjectId: id });

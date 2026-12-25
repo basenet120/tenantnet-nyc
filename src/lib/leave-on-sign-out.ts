@@ -1,4 +1,4 @@
-import { onOtherAccountElsewhere, onSignOutElsewhere, tellAccount } from "./translation-cache";
+import { onOtherAccountElsewhere, onSignOutElsewhere, tellAccount, tellNobody } from "./translation-cache";
 
 // What an open tab does once nobody is signed in any more, or somebody else is. Tenants share
 // computers: a page that was open must not stay readable, nor come back with the back button.
@@ -47,8 +47,17 @@ export function leaveOnSignOut(account: string | null, refresh: () => void): () 
 
   window.addEventListener("pagehide", left);
   window.addEventListener("pageshow", returned);
-  const stopListening = [onSignOutElsewhere(over), ...(account ? [onOtherAccountElsewhere(account, over)] : [])];
-  if (account) tellAccount(account);
+  let stopListening: (() => void)[] = [];
+  try {
+    // A page drawn for nobody says so: a tab that did not hear of the sign-out, because it was
+    // still loading, or whose session ended some other way, leaves once the next page is loaded
+    // in this browser. Said before this tab listens, so that it does not hear itself.
+    if (!account) tellNobody();
+    stopListening = [onSignOutElsewhere(over), ...(account ? [onOtherAccountElsewhere(account, over)] : [])];
+    if (account) tellAccount(account);
+  } catch {
+    // A browser in which tabs cannot tell each other anything: the two listeners above still stand.
+  }
   return () => {
     window.removeEventListener("pagehide", left);
     window.removeEventListener("pageshow", returned);

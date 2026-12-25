@@ -57,6 +57,11 @@ export function clearTranslationCacheOnSignOutElsewhere(storage: CachedIn): () =
   return onSignOutElsewhere(() => clearTranslationCache(storage));
 }
 
+/** Tells every other tab that nobody is signed in in this browser, as a sign-out does. */
+export function tellNobody(): void {
+  tell(SIGNED_OUT);
+}
+
 /** Calls `react` whenever another tab signs out. Returns what stops it listening. */
 export function onSignOutElsewhere(react: () => void): () => void {
   return listen((said) => {

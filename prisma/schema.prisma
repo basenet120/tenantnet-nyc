@@ -766,8 +766,8 @@ model Motion {
   meetingId     String?        @map("meeting_id")
   title         String
   body          String         @default("")
-  // False: a roll call, where the building sees how each unit voted. True: how a unit voted
-  // is stored nowhere.
+  // False: a roll call, where the building sees how each unit voted. True: no row says how a
+  // unit voted (src/lib/motions.ts says what whoever runs the database could still work out).
   anonymous     Boolean        @default(false)
   status        MotionStatus   @default(draft)
   createdAt     DateTime       @default(now()) @map("created_at")

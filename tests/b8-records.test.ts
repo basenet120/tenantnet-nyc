@@ -48,6 +48,14 @@ describe("the voting rules", () => {
     expect(await auditEntries()).toEqual([a.entry({ kind: "voting_rules_changed", details: { quorum: "60", majority: { code: "majority_two_thirds" } } })]);
   });
 
+  it("are changed by two requests at once, one after the other: neither stops the other", async () => {
+    const a = await association();
+    const answers = await Promise.all([55, 65].map((quorumPercent) => changeRules(request("PUT", { quorumPercent, majorityRule: "two_thirds" }))));
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    expect([55, 65]).toContain((await prisma.buildingGovernance.findUniqueOrThrow({ where: { buildingId: a.building.id } })).quorumPercent);
+    expect((await auditEntries()).map(({ kind }) => kind)).toEqual(["voting_rules_changed", "voting_rules_changed"]);
+  });
+
   it.each([[9], [101], [0], [-50], [50.5], ["50"], [null], [undefined], [Number.MAX_SAFE_INTEGER]])("take no quorum of %s percent", async (quorumPercent) => {
     await association();
     const before = await everyRow();
@@ -164,6 +172,8 @@ describe("offices", () => {
     const a = await association();
     const elect = (unitId: string) => recordOffice(request("PUT", { unitId, electedOn: "2026-11-01" }), office("treasurer"));
     expect((await elect(a.unit.id)).status).toBe(200);
+    // The same once more changes nothing, and is not recorded.
+    expect((await elect(a.unit.id)).status).toBe(200);
     // A unit nobody has registered can hold one: the page does not say which have.
     expect((await elect(a.other.id)).status).toBe(200);
     const { qrTokenCreatedAt } = a.other;
@@ -197,6 +207,9 @@ describe("committees", () => {
     expect(await prisma.committee.findUnique({ where: { id } })).toMatchObject({ name: "Community Outreach", buildingId: a.building.id });
     expect(await seats()).toEqual([{ unitId: a.unit.id, ownerSince: a.unit.qrTokenCreatedAt }]);
 
+    expect((await changeCommittee(request("PUT", { name: "Outreach", unitIds: [a.other.id] }), withId(id))).status).toBe(200);
+    expect(await seats()).toEqual([{ unitId: a.other.id, ownerSince: a.other.qrTokenCreatedAt }]);
+    // The same once more changes nothing, and is not recorded.
     expect((await changeCommittee(request("PUT", { name: "Outreach", unitIds: [a.other.id] }), withId(id))).status).toBe(200);
     expect(await seats()).toEqual([{ unitId: a.other.id, ownerSince: a.other.qrTokenCreatedAt }]);
     expect((await removeCommittee(request("DELETE"), withId(id))).status).toBe(200);

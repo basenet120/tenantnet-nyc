@@ -269,7 +269,18 @@ check on a real deployment after the relevant phase is merged.
 | B14 | The email about a new message. Seen only through the mocked client. | Turn it on on `/messages`, have the other unit write, and expect one email that names nobody. A second message on the same day sends none. |
 | A9 | The tab and the breadcrumb over a 404. The browser puts the breadcrumb right, and only `next start` was seen to do it. | As the management rep, open `/reports`, `/audit-log`, `/admin/admins` and `/governance/nonsense`. Each must say "Page not found" in the tab and only "Dashboard" in the breadcrumb ("Building" for `/admin/admins`). If one names a page, nothing is readable: the name only says that the site has such a page. |
 | A10 | Signing out empties the other tabs, on a real phone. It was seen in Chrome, Firefox, WebKit and the Safari of a simulated iPhone. | On an iPhone and on an Android phone: open a post in one tab and `/settings` in another, log out, and go to the tab with the post. It must be on the start page. Safari may show its old picture of a tab it had put away, for about a second: the site cannot reach that picture. |
-| B8, B9, B12, B13 (accessibility), B14, A9, A10 | A second reading by a stronger model, the encryption of private messages first. These phases were built and reviewed with Claude Opus 5.6; the earlier ones were built with Claude Fable. | Nothing for you to do: the lead reviews what was merged for them with Fable after December 25, 2026, and removes this row. Hold their deploy until then if you can. |
+
+Phases B8, B9, B12, B13 (accessibility), B14, A9 and A10 were built and first
+reviewed with Claude Opus 5.6; the earlier ones with Claude Fable. On December 25,
+2026 the lead read all of them a second time with Claude Fable, the encryption of
+private messages first, against RFC 9180 itself. No fault was found in the
+encryption, in what a browser believes, or in who is shown what. What the reading
+did change is one commit on `integration`, "Second reading with Fable": an admin's
+email address that the management rep could read on the admin overview (there since
+April), a comment that carried the photos of the one before it, a sign-out that
+failed and was treated as done, two changes of the voting rules that stopped each
+other, admin log entries for changes that changed nothing, and what the site says
+about anonymous votes (section 14).
 
 ## 8. Decisions taken for you that change what people can do
 
@@ -559,7 +570,18 @@ Under "Chosen units" on the form a post is written in:
   second person has to approve such a role, which is not built.
 - **Read, ideally with a lawyer:** the sentence on an anonymous vote ("gov_vote_anonymous_note")
   and the one on closed sessions ("gov_closed_note"), in `src/i18n/app/`. They say what the
-  site cannot promise.
+  site cannot promise. The first was corrected in the second reading. It used to say that
+  how a unit voted "is not stored". No table stores it, but whoever runs the database could
+  work it out from two copies made while voting is open, or from the database's own record
+  of changes. The sentence now says so. How long your database company keeps backups and
+  that record decides for how long (section 19, step 3).
+- **Decide:** an anonymous vote can be opened with any number of voters, down to one. The
+  page warns that a total can give a vote away "when one unit votes, or when all vote the
+  same". If you want it refused below a number of voters, say the number.
+- **Decide:** who reads what a unit's vote weighs. The list of weights is for the board. But
+  each change of a weight is in the admin log with the unit and the number, for that unit,
+  the tenant rep and a system admin. If only the board should read it, say so: it is a few
+  lines in `src/lib/audit-log.ts`.
 - **Blocks:** Nothing.
 
 ## 15. Public building pages: two decisions and one check

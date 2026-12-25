@@ -214,6 +214,16 @@ describe("the numbers", () => {
     expect((await readPublicPage(SLUG))!.fixedThisMonth).toBe(5);
   });
 
+  it("are counted again when a month begins: last month's number is not shown under this month's name", async () => {
+    const s = await scene();
+    await mark(s, await s.post(7, { createdAt: new Date("2026-10-01T12:00:00Z") }), "fixed");
+    // Twenty seconds before January begins in New York, and twenty seconds after.
+    vi.setSystemTime(new Date("2027-01-01T04:59:40Z"));
+    expect(await readPublicPage(SLUG)).toMatchObject({ fixedThisMonth: 7, month: new Date("2026-12-01T05:00:00Z") });
+    vi.setSystemTime(new Date("2027-01-01T05:00:20Z"));
+    expect(await readPublicPage(SLUG)).toMatchObject({ fixedThisMonth: null, month: new Date("2027-01-01T05:00:00Z") });
+  });
+
   it("count as fixed this month what was marked fixed this month and still is", async () => {
     const s = await scene();
     const old = new Date("2026-10-01T12:00:00Z");

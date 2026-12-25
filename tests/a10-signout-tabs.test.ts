@@ -47,6 +47,14 @@ function openTab(pathname: string, account: string | null, { ownRules = false } 
   };
 }
 
+/** Another tab of the same browser, of which the test looks at nothing: it only speaks. */
+const openTabBeside = (pathname: string, account: string | null) => {
+  const mine = { window: globalThis.window, document: globalThis.document };
+  openTab(pathname, account).stop();
+  vi.stubGlobal("window", mine.window);
+  vi.stubGlobal("document", mine.document);
+};
+
 const signOutElsewhere = () => clearTranslationCacheInEveryTab({ length: 0, key: () => null, removeItem: () => {} });
 
 /** Waits until everything said so far has reached every tab. What it says itself, a tab drawn for "a" does not mind. */
@@ -134,12 +142,35 @@ describe("a tab, when another one says who is signed in", () => {
     expect(nobody.did).toEqual([]);
   });
 
-  it("says for whom it was drawn itself, and nothing if that is nobody", async () => {
+  it("says for whom it was drawn itself, and that nobody is signed in if it was drawn for nobody", async () => {
     const said: string[] = [];
     stops.push(onOtherAccountElsewhere("the test", () => said.push("another account")));
+    stops.push(onSignOutElsewhere(() => said.push("nobody")));
     openTab("/", null);
+    await vi.waitFor(() => expect(said).toEqual(["nobody"]));
     openTab("/dashboard", "a");
-    await vi.waitFor(() => expect(said).toEqual(["another account"]));
+    await vi.waitFor(() => expect(said).toEqual(["nobody", "another account"]));
+  });
+
+  it("leaves when a page is loaded in the browser with nobody signed in: it did not hear of the sign-out, or its session ended some other way", async () => {
+    const late = openTab("/post/1", "a");
+    openTabBeside("/", null);
+    await vi.waitFor(() => expect(late.did).toEqual(["goes to /dashboard"]));
+    expect(late.body.hidden).toBe(true);
+  });
+
+  it("does not hear itself say that nobody is signed in: an address that leads nowhere stays where it is", async () => {
+    const tab = openTab("/made-up", null);
+    await heard();
+    expect(tab.did).toEqual([]);
+    expect(tab.body.hidden).toBe(false);
+  });
+
+  it("goes on without a way for tabs to tell each other anything", () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    const tab = openTab("/post/1", "a");
+    tab.left();
+    expect(tab.body.hidden).toBe(true);
   });
 
   // The page of messages listens for a sign-out only, as it did before there was anything else to hear.

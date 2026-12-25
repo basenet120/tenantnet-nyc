@@ -461,10 +461,12 @@ export default function SettingsPage() {
                 setLoggingOut(true);
                 try {
                   const secrets = hasMessages && forgetMessages ? await messageSecrets() : [];
-                  await fetch("/api/auth/logout", {
+                  const response = await fetch("/api/auth/logout", {
                     method: "POST",
                     ...(secrets.length > 0 && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messageSecrets: secrets }) }),
                   });
+                  // The site did not do it: the session stands, and so do the keys of the messages.
+                  if (!response.ok) throw new Error("Not signed out");
                   // Once the site has removed this browser: until then the keys are still good for something.
                   if (secrets.length > 0) await forgetUnder(settings?.messageTags ?? []).catch(() => {});
                   // Translations of the posts this person could read, private ones included,

@@ -331,6 +331,7 @@ from `since` on, and each rule says so itself:
 | the details of a restricted audit log entry that concerns it | `readAuditLog()`: recorded at or after `since` |
 | its documents in the vault | `vaultWhere()`: stored under this very `since` (`ownerSince`) |
 | its messages | `askerOf()` and `peopleOf()`: the account that writes them was made under this very `since` (`ownerSince`) |
+| its seat on a motion, its office, its seat on a committee | `castVote()`: the seat was made for this very `since` (`account_since`); `householdsIn()`: the office or seat was stored under it (`ownerSince`) |
 
 - What other people could read is not touched by a rotation. The admins who read them (the
   tenant rep, a system admin) keep the unit's `admin_only` posts and its reports, the units
@@ -798,7 +799,7 @@ the permission. Combine it with `AND`. What a viewer may not see answers 404.
 | a closed motion | yes | only one of an open meeting: the outcome and how many units voted what |
 | how each unit voted (roll call, once closed) | yes | no |
 | offices, committees, voting rules, figures | yes | no |
-| what each unit's vote weighs | holders of `board`; and on a roll call, everyone, for the units that have voted | no, not even as a total |
+| what each unit's vote weighs | holders of `board`; on a roll call, everyone, for the units that have voted; a unit, its own; a change of one, in the audit log, the unit and holders of `audit_details`; on a draft motion, holders of `association` the totals and which units have none | no, not even as a total |
 
 In association mode the management side is told nothing at all, not the mode.
 
@@ -818,6 +819,8 @@ In association mode the management side is told nothing at all, not the mode.
   `motion_tallies` keeps only sums; the tally is not shown to anyone before the motion is
   closed. Never add to either anything that could join them, and never log a vote. A motion
   whose units have unequal weights cannot be opened as anonymous (409): the sums would tell.
+  Whoever runs the database could still work a vote out while the motion is open, from two
+  copies of it or from its own record of changes. The page says so; do not promise more.
 - Closing is final. The database refuses to change an opened motion's text, a closed motion,
   its seats, its votes, published minutes, and whether a meeting is a closed session
   (triggers, only in the migration SQL). A correction to minutes is one more row, shown under
@@ -1353,7 +1356,7 @@ cannot see is below.
   `src/components/app-footer.tsx`), and the other tabs who is signed in.
 - **Signing out:** `clearTranslationCacheInEveryTab()`, which tells the other tabs, then
   `leave()`. Every open tab leaves its page when somebody signs out in another one, or signs in
-  there to another account (`LeaveOnSignOut` in the root layout,
+  there to another account, or loads a page there with nobody signed in (`LeaveOnSignOut` in the root layout,
   `src/lib/leave-on-sign-out.ts`): it hides the page and loads `/dashboard` or `/admin` anew,
   which send a visitor with no session on. Never `router.push()` there: the router keeps the
   pages before it for the back button.
@@ -1362,7 +1365,8 @@ cannot see is below.
   - `/messages` leaves by its own rules. It is known by the attribute `data-leaves-by-itself`,
     never by its address: a tab at the 404 that others get there must do what one at any made-up
     address does.
-  - A tab whose session merely expired, or was ended from elsewhere, is told nothing.
+  - A tab whose session merely expired, or was ended from elsewhere, is told nothing until a
+    page is loaded in that browser: one drawn for nobody tells the other tabs so.
 - **Posts are attributed to units, never to people.** An admin's post shows the role it
   was signed with when it was written ("A role in a record"), and the admin's name before
   it when the account has one.

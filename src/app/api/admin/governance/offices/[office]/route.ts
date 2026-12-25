@@ -31,6 +31,9 @@ export async function PUT(request: Request, { params }: Context) {
     const unit = await tx.unit.findFirst({ where: { id: unitId, buildingId }, select: { label: true, qrTokenCreatedAt: true } });
     if (!unit) return false;
     const held = { unitId, ownerSince: unit.qrTokenCreatedAt, electedOn };
+    // Saved as it is already: nothing changed, so nothing is recorded.
+    const now = await tx.officeHolder.findUnique({ where: { buildingId_office: { buildingId, office } }, select: { unitId: true, ownerSince: true, electedOn: true } });
+    if (now && now.unitId === unitId && now.ownerSince.getTime() === held.ownerSince.getTime() && now.electedOn.getTime() === electedOn.getTime()) return true;
     await tx.officeHolder.upsert({ where: { buildingId_office: { buildingId, office } }, create: { buildingId, office, ...held }, update: held });
     await record({
       kind: "office_recorded",

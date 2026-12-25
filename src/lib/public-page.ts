@@ -165,12 +165,14 @@ type Counts = { open: PublicCount; fixedThisMonth: PublicCount };
 // The numbers of a building are counted at most once a minute, however often its page is
 // asked for. Only numbers are kept, never whether a page is open.
 const KEEP_MS = 60 * 1000;
-const kept = new Map<string, { until: number; counts: Counts }>();
+const kept = new Map<string, { until: number; month: number; counts: Counts }>();
 
 async function countsOf(buildingIds: string[], now: Date): Promise<Map<string, Counts>> {
-  const stale = buildingIds.filter((id) => !((kept.get(id)?.until ?? 0) > now.getTime()));
+  // Not across the first of a month: the page names the month, and last month's number is not this one's.
+  const month = newYorkStart("month", now).getTime();
+  const stale = buildingIds.filter((id) => !((kept.get(id)?.until ?? 0) > now.getTime() && kept.get(id)?.month === month));
   if (stale.length) {
-    for (const [id, counts] of await countIssues(stale, now)) kept.set(id, { until: now.getTime() + KEEP_MS, counts });
+    for (const [id, counts] of await countIssues(stale, now)) kept.set(id, { until: now.getTime() + KEEP_MS, month, counts });
   }
   return new Map(buildingIds.map((id) => [id, kept.get(id)!.counts]));
 }

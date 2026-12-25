@@ -104,7 +104,6 @@ export default async function RootLayout({
       className={`${dmSans.variable} ${archivoBlack.variable}`}
     >
       <head>
-        <link rel="dns-prefetch" href="//centerbeam.proxy.rlwy.net" />
         <link rel="dns-prefetch" href="//fnoiyvxqwrb0zrdo.public.blob.vercel-storage.com" />
       </head>
       <body>

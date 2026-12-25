@@ -5,10 +5,12 @@ import Link from "next/link";
 import AdminNav from "@/components/admin-nav";
 import { InviteMgmtForm } from "@/components/invite-mgmt-form";
 import { getAdminStrings } from "@/lib/get-admin-strings";
-import { accessOf, can } from "@/lib/permissions";
+import { getAppStrings } from "@/lib/get-app-strings";
+import { accessOf, can, type RoleSide } from "@/lib/permissions";
 import { postVisibilityWhere } from "@/lib/post-filters";
 import { newYorkDay } from "@/lib/new-york-time";
 import { adminTitled } from "@/lib/page-title";
+import { roleText } from "@/lib/role-wording";
 
 export const generateMetadata = adminTitled("building_title");
 
@@ -19,7 +21,9 @@ type RecentPost = {
   createdAt: Date;
   section: { name: string };
   unit: { label: string } | null;
-  admin: { email: string; name: string | null } | null;
+  admin: { name: string | null } | null;
+  authorRole: string | null;
+  authorSide: RoleSide | null;
 };
 
 export default async function AdminDashboardPage() {
@@ -56,11 +60,17 @@ export default async function AdminDashboardPage() {
       where: visiblePosts,
       take: 10,
       orderBy: { createdAt: "desc" },
-      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } } },
+      include: { section: true, unit: { select: { label: true } }, admin: { select: { name: true } } },
     }) as Promise<RecentPost[]>,
   ]);
 
-  const { t, lang } = await getAdminStrings();
+  const [{ t, lang }, app] = await Promise.all([getAdminStrings(), getAppStrings()]);
+  // An admin who wrote a post, as every page names one: by the role the post was signed with, and
+  // by name before it when the account has one. Never by email: a management rep reads this list.
+  const signed = (post: RecentPost) => {
+    const role = roleText(post.authorRole ?? "", app.t, post.authorSide ?? undefined);
+    return post.admin?.name ? `${post.admin.name} (${role})` : role;
+  };
 
   return (
     <div className="container-wide py-8">
@@ -98,7 +108,7 @@ export default async function AdminDashboardPage() {
                       {post.title}
                     </p>
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      {post.unit?.label ?? post.admin?.name ?? post.admin?.email ?? t("admin_unknown_author")} {t("mod_in")}{" "}
+                      {post.unit?.label ?? (post.admin ? signed(post) : t("admin_unknown_author"))} {t("mod_in")}{" "}
                       <span className="text-terracotta-light">{post.section.name}</span>
                     </p>
                   </div>

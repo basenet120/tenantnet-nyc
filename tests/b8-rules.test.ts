@@ -362,6 +362,24 @@ describe("PUT /api/admin/system/buildings/[id]/mode", () => {
     expect((await ask(building.id, board)).status).toBe(200);
   });
 
+  it.each(["coop", "condo"] as const)("does not make an association of a %s that has an open meeting or a motion, and lets it become the other board", async (board) => {
+    const building = await createBuilding();
+    await signInAsAdmin(await createAdmin("system_admin", null));
+    await setMode(building.id, board);
+    const draft = await createDraft(building);
+
+    expect((await ask(building.id, "association")).status).toBe(409);
+    expect((await ask(building.id, "none")).status).toBe(200);
+    expect((await ask(building.id, "association")).status).toBe(409);
+    await prisma.motion.delete({ where: { id: draft.id } });
+    await setMode(building.id, board);
+    await createMeeting(building);
+    expect((await ask(building.id, "association")).status).toBe(409);
+    expect((await ask(building.id, board === "coop" ? "condo" : "coop")).status).toBe(200);
+    await prisma.meeting.deleteMany();
+    expect((await ask(building.id, "association")).status).toBe(200);
+  });
+
   it("refuses a mode it does not know (400) and a building that is not there (404)", async () => {
     const s = await scene();
     await signInAsAdmin(s.systemAdmin);

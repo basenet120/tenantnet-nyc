@@ -23,6 +23,9 @@ export async function PUT(request: Request) {
   const rules = read.input;
 
   const saved = await audited(session, async (tx, record) => {
+    // The row is changed below, so it is taken for this request alone from the start: two
+    // requests that each shared it and then both wanted to write would stop each other.
+    await tx.$queryRaw`SELECT 1 FROM "building_governance" WHERE "building_id" = ${buildingId} FOR UPDATE`;
     const now = await modeWhileWriting(tx, buildingId);
     if (!now) return false;
     if (now.quorumPercent === rules.quorumPercent && now.majorityRule === rules.majorityRule) return true;

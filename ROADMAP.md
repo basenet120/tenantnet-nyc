@@ -468,10 +468,13 @@ Already partially shipped (10 languages, RTL support). Continued work:
 - **WCAG 2.2 AA audit and remediation**: many tenants
   have visual or cognitive disabilities and the platform should be
   usable by everyone.
-  **Status:** Audited against levels A and AA and fixed in December 2026
-  (phase B13), with an automated checker, by keyboard and by eye. Still open: a
-  test with a screen reader and with the people it is for, and descriptions
-  that authors can write for their photos.
+  **Status:** Audited against levels A and AA in December 2026 (phase B13),
+  with an automated checker, by keyboard and by eye, and most of what was found
+  is fixed. Still open: a test with a screen reader and with the people it is
+  for, descriptions that authors can write for their photos, and a few forms
+  that still disable their button or report an error in a passing message
+  (sending a report, onboarding a building, the vault, the forms of meetings
+  and motions).
 - **Print-friendly views**: shipped in December 2026 (phase B2). Tenants
   take printed records to court. Every post and every sent report has a
   print view (`/post/[id]/print`, `/reports/[id]/print`) that the browser

@@ -58,7 +58,7 @@ function RotateQrDialog({
           </AlertDialogTitle>
           <div className="h-[2px] w-10 bg-[var(--color-danger)] mt-1" />
           <AlertDialogDescription className="mt-4 text-sm text-[var(--color-offwhite)]">
-            {t("units_rotate_about").replace("{unit}", unit.label)}
+            {t("units_rotate_about").replace("{unit}", () => unit.label)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="border-2 border-[var(--color-border)] bg-[var(--color-charcoal-light)] p-3">
@@ -163,7 +163,7 @@ export default function AdminUnitsPage() {
       prev.map((u) => (u.id === unit.id ? { ...u, qrToken } : u)),
     );
     setConfirmUnit(null);
-    toast.success(t("units_rotated").replace("{unit}", unit.label));
+    toast.success(t("units_rotated").replace("{unit}", () => unit.label));
     if (qrImages[unit.id]) {
       const url = `${window.location.origin}/auth/${qrToken}`;
       const dataUrl = await QRCode.toDataURL(url, { width: 256, margin: 2 });
@@ -274,7 +274,7 @@ export default function AdminUnitsPage() {
                             {/* eslint-disable-next-line @next/next/no-img-element -- A data: URL drawn in this browser, which next/image does not optimize. */}
                             <img
                               src={qrImages[unit.id]}
-                              alt={t("units_qr_alt").replace("{unit}", unit.label)}
+                              alt={t("units_qr_alt").replace("{unit}", () => unit.label)}
                               width={DENSITY_CLASSES[density].qr}
                               height={DENSITY_CLASSES[density].qr}
                               style={{ width: "100%", height: "auto", maxWidth: DENSITY_CLASSES[density].qr }}

@@ -286,7 +286,7 @@ export default function ModerationPage() {
 
                 {/* Status buttons for issue-tracking sections */}
                 {post.section.hasIssueTracking && (
-                  <div role="group" aria-label={t("mod_status_label").replace("{post}", post.title)} className="mt-3 flex flex-wrap gap-0 border-2 border-[var(--color-border)] inline-flex">
+                  <div role="group" aria-label={t("mod_status_label").replace("{post}", () => post.title)} className="mt-3 flex flex-wrap gap-0 border-2 border-[var(--color-border)] inline-flex">
                     {POST_STATUS.map((s) => (
                       <button
                         key={s}

@@ -21,12 +21,15 @@ import { votersIn } from "./weights";
 //    the count or refused, never lost.
 // 4. A ROLL CALL keeps how each unit voted, and shows the building's tenant side who has
 //    voted while it is open and how once it is closed.
-// 5. ANONYMOUS means that nobody can read how a unit voted, here or in the database. The
-//    vote is a row that says a seat was voted, with no choice, and one of three numbers in
+// 5. ANONYMOUS means that no row says how a unit voted, and that the site shows it to nobody.
+//    The vote is a row that says a seat was voted, with no choice, and one of three numbers in
 //    motion_tallies goes up in the same transaction. Nothing else is written, and neither
 //    row has a time. The numbers are read by closeMotion() and by nothing else: no page,
 //    route, log line or audit entry gives them while the motion is open. Who voted is not
-//    listed either, only how many.
+//    listed either, only how many. Whoever runs the database can still work a vote out while
+//    the motion is open: two copies of it, its own record of changes, or a log of statements
+//    with their values, put the seat that was voted next to the number that went up. The
+//    page says so (gov_vote_anonymous_note); promise no more than that.
 // 6. A unit's vote is not an admin's action and is never in the audit log.
 
 type UnitSession = Extract<NonNullable<SessionData>, { type: "unit" }>;
@@ -122,7 +125,7 @@ export async function castVote(session: UnitSession, id: string, choice: Choice)
       if (!seat) return "not_listed";
 
       await tx.motionVote.create({ data: { seatId: seat.id, choice: motion.anonymous ? null : choice }, select: { id: true } });
-      // The statement names all three numbers, so that its text is the same for every vote.
+      // The statement names all three numbers, so that its text is the same for every vote. Its values are not.
       const raised = (counted: Choice) => ({ increment: choice === counted ? 1 : 0 });
       if (motion.anonymous) await tx.motionTally.update({ where: { motionId: id }, data: { yes: raised("yes"), no: raised("no"), abstain: raised("abstain") }, select: { id: true } });
       return "voted";
