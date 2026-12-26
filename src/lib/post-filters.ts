@@ -63,8 +63,9 @@ const FOR_THE_BUILDING: Prisma.PostWhereInput = { visibility: "building" };
  *   of its building only, and none of those in a tenant-only section
  *   (sectionVisibilityWhere, below). No permission widens that: the side is asked first.
  *   A viewer whose side is missing or unknown is given the same.
- * - A system admin sees what a tenant rep sees, in the building it has entered or, with
- *   none, in all ("manage_buildings").
+ * - A system admin sees what a tenant rep sees, in the building it has entered. With none
+ *   it sees no post: entering a building is recorded in the building's admin log, and a
+ *   post read from outside would be a way around that.
  *
  * Combine it with other conditions through AND, never by spreading: both sides may use OR.
  *   where: { AND: [postVisibilityWhere(session), { sectionId }] }
@@ -91,14 +92,27 @@ export function postVisibilityWhere(viewer: PostViewer): Prisma.PostWhereInput {
   }
   // The side first: only the tenant side is ever asked what it holds.
   const levels = onTenantSide(viewer) && can(viewer, "read_rep_posts") ? FOR_THE_REPS : FOR_THE_BUILDING;
-  // An admin never sees outside the building it is in. With none, only a system admin sees
-  // anything: every building's posts. (getSession() gives any other admin no session
-  // without a building, but a viewer can also be built by hand.)
-  if (typeof viewer.buildingId !== "string" || !viewer.buildingId) return can(viewer, "manage_buildings") ? levels : NO_POSTS;
+  // An admin never sees outside the building it is in, and with none sees nothing. Only a
+  // system admin is ever in none (getSession() gives any other admin no session without a
+  // building, but a viewer can also be built by hand): it enters a building first, which
+  // the building's admin log records.
+  if (typeof viewer.buildingId !== "string" || !viewer.buildingId) return NO_POSTS;
   if (onTenantSide(viewer)) return { buildingId: viewer.buildingId, ...levels };
   // The management side, and any viewer whose side is not known. A post is never shown to
   // someone its section is hidden from.
   return { buildingId: viewer.buildingId, visibility: "building", section: sectionVisibilityWhere(viewer) };
+}
+
+/**
+ * What the system pages count, in every building at once: the posts an admin who holds
+ * "manage_buildings" would be shown in each building once it had entered it. It is for a
+ * number and for nothing else. No page or route may read, list or look up a post through
+ * it: that would be reading a building without entering it (tests/a11-no-building.test.ts
+ * fails when a file other than the three that count names it).
+ */
+export function countedInEveryBuilding(viewer: AdminViewer): Prisma.PostWhereInput {
+  if (!onTenantSide(viewer) || !can(viewer, "manage_buildings")) return NO_POSTS;
+  return can(viewer, "read_rep_posts") ? FOR_THE_REPS : FOR_THE_BUILDING;
 }
 
 /**

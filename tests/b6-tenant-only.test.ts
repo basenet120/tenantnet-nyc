@@ -156,12 +156,13 @@ describe("the rule for a tenant-only section", () => {
       { type: "unit", unitId: w.other.id, buildingId, since: w.other.qrTokenCreatedAt },
       adminViewer("tenant_rep", buildingId),
       adminViewer("system_admin", buildingId),
-      adminViewer("system_admin", null),
     ] as PostViewer[]) {
       // Another unit is not shown the admin-only post: the level of a post still counts.
       expect(await titles(viewer)).toEqual(viewer.type === "unit" ? [OPEN_TITLE, CLOSED_TITLE] : [OPEN_TITLE, CLOSED_TITLE, CLOSED_ADMIN_ONLY_TITLE]);
       expect(await sections(viewer)).toEqual(["issues", "organizing"]);
     }
+    // A system admin who has entered no building is shown no post, in any section.
+    expect(await titles(adminViewer("system_admin", null))).toEqual([]);
   });
 
   it("gives a role it does not know a management rep's view of the sections", async () => {

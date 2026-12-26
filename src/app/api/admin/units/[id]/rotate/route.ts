@@ -38,9 +38,10 @@ export async function POST(
   const { id } = await params;
   const buildingId = sessionBuildingId(session);
 
-  // Verify unit belongs to building
+  // The unit is one of the building the session is in. A system admin who has entered none
+  // finds no unit: the answer carries the new door code, and entering a building is recorded.
   const unit = await prisma.unit.findUnique({ where: { id } });
-  if (!unit || (buildingId && unit.buildingId !== buildingId)) {
+  if (!unit || unit.buildingId !== buildingId) {
     return NextResponse.json({ error: "Unit not found" }, { status: 404 });
   }
 

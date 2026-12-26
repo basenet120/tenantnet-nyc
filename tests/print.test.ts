@@ -547,13 +547,14 @@ describe("the post's own page", () => {
     }
   });
 
-  it("has no such link for a management rep, for a system admin outside every building, or on a draft: each would follow it to a 404", async () => {
+  it("has no such link for a management rep or on a draft: each would follow it to a 404", async () => {
     const f = await oneBuilding();
 
     await signInAsAdmin(f.mgmtRep);
     expect(await linksToPrint(f.post.id)).toBe(false);
+    // A system admin outside every building is not shown the post at all.
     await signInAsAdmin(f.systemAdmin);
-    expect(await linksToPrint(f.post.id)).toBe(false);
+    await expect(linksToPrint(f.post.id)).rejects.toMatchObject(NOT_FOUND);
     await signInAsUnit(f.unitA);
     expect(await linksToPrint(f.draft.id)).toBe(false);
   });

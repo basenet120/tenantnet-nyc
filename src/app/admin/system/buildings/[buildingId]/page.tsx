@@ -49,13 +49,19 @@ export default async function BuildingDetailPage({
   // The building's admins: every account that has a role in it, the longest first.
   const admins = await membersOf(buildingId);
 
+  // The posts themselves are for a session that has entered this building, which the
+  // building's admin log records. From outside it, or from another building, none is read.
+  const entered = session.buildingId === buildingId;
+
   const [recentPosts, pendingSignups, governance] = await Promise.all([
-    prisma.post.findMany({
-      where: visiblePosts,
-      take: 10,
-      orderBy: { createdAt: "desc" },
-      include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } } },
-    }),
+    entered
+      ? prisma.post.findMany({
+          where: visiblePosts,
+          take: 10,
+          orderBy: { createdAt: "desc" },
+          include: { section: true, unit: { select: { label: true } }, admin: { select: { email: true, name: true } } },
+        })
+      : [],
     prisma.buildingSignup.count({ where: { status: "pending" } }),
     prisma.buildingGovernance.findUnique({ where: { buildingId }, select: { mode: true } }),
   ]);
@@ -173,7 +179,9 @@ export default async function BuildingDetailPage({
       {/* Recent Posts */}
       <div className="mt-8">
         <h2 className="section-label">{t("building_recent_posts")}</h2>
-        {recentPosts.length === 0 ? (
+        {!entered ? (
+          <p className="text-sm text-[var(--color-text-secondary)]">{t("building_posts_after_entering")}</p>
+        ) : recentPosts.length === 0 ? (
           <p className="text-sm text-[var(--color-text-secondary)]">{t("building_no_posts")}</p>
         ) : (
           <ul className="divide-y divide-[var(--color-border)]">

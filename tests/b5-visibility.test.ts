@@ -111,7 +111,8 @@ const VIEWERS: { viewer: Viewer; who: string; sees: readonly Level[] }[] = [
   { viewer: "tenantRep", who: "the tenant rep", sees: ["building", "admin_only"] },
   { viewer: "mgmtRep", who: "a management rep", sees: ["building"] },
   { viewer: "systemAdmin", who: "a system admin who has entered the building", sees: ["building", "admin_only"] },
-  { viewer: "systemAdminOutside", who: "a system admin who has entered no building", sees: ["building", "admin_only"] },
+  // Entering a building is recorded in its admin log: from outside, no post is shown.
+  { viewer: "systemAdminOutside", who: "a system admin who has entered no building", sees: [] },
   { viewer: "elsewhere", who: "a unit of another building", sees: [] },
   { viewer: "elsewhereRep", who: "the tenant rep of another building", sees: [] },
   { viewer: "anonymous", who: "someone who is not signed in", sees: [] },
@@ -317,15 +318,16 @@ describe("a post to named units, and a draft", () => {
     const w = await buildingWithEveryLevel();
     await createPost(await createSection(w.elsewhere.id), { title: "Elsewhere, a draft", visibility: "draft", unitId: w.elsewhereUnit.id });
 
-    for (const signIn of [w.signInAs.systemAdmin, w.signInAs.systemAdminOutside]) {
+    // The list is for a system admin who has entered the building. The counts are the same outside.
+    for (const [signIn, listed] of [[w.signInAs.systemAdmin, ["building", "admin_only"]], [w.signInAs.systemAdminOutside, []]] as const) {
       await signIn();
 
       const building = pageText(await buildingPage(w.building.id));
-      expect(titlesIn(building)).toEqual(["building", "admin_only"]);
+      expect(titlesIn(building)).toEqual(listed);
       // The building's own count of posts: the two a system admin may open, not all four.
       // (pageText reads class names as well: they stand between the number and its label.)
       expect(/ (\d+) text-xs \S+ uppercase Posts /.exec(building)?.[1]).toBe("2");
-      expect(titlesIn(await rowsReadBy(() => buildingPage(w.building.id)))).toEqual(["building", "admin_only"]);
+      expect(titlesIn(await rowsReadBy(() => buildingPage(w.building.id)))).toEqual(listed);
 
       // Every building: two posts here and none that can be opened in the other.
       expect(/ Total Posts mt-1 font-display text-3xl text-offwhite (\d+) /.exec(pageText(await SystemDashboardPage()))?.[1]).toBe("2");

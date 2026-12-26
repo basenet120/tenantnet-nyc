@@ -339,12 +339,13 @@ describe("failing closed", () => {
     }
   });
 
-  it("only a system admin is shown anything without a building: the management side never, whatever it carries", async () => {
+  it("nobody is shown a post without a building: not the management side, whatever it carries, and not a system admin", async () => {
     await scene();
 
     expect((await shown(viewerIn(null, "management", ALL))).posts).toEqual([]);
     expect((await shown(viewerIn(null, "management", ALL))).sections).toEqual([]);
-    expect((await shown(adminViewer("system_admin", null))).posts).toEqual([...BUILDING_LEVEL, TITLES.forRep].sort());
+    // A system admin enters a building first, which the building's admin log records.
+    expect((await shown(adminViewer("system_admin", null))).posts).toEqual([]);
   });
 
   it("an account whose role was removed from under it has no session, and one whose role holds something unknown holds the rest", async () => {

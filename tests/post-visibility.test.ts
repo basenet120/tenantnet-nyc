@@ -190,20 +190,29 @@ describe("a private post", () => {
     expect((await commentOn(publicPost.id)).status).toBe(404);
   });
 
-  it("is on the system page of its building for a system admin, and not open to anyone else", async () => {
+  it("is on the system page of its building for a system admin who has entered it, and not open to anyone else", async () => {
     const { building, systemAdmin, tenantRep } = await buildingWithEveryViewer();
 
-    await signInAsAdmin(systemAdmin);
+    await signInAsAdmin(systemAdmin, building.id);
     expectPrivateTitle(pageText(await buildingPage(building.id)), true);
+
+    // From outside the building the page lists no post: entering is what the log records.
+    await signInAsAdmin(systemAdmin);
+    const outside = pageText(await buildingPage(building.id));
+    expect(outside).not.toContain(PUBLIC_TITLE);
+    expect(outside).not.toContain(PRIVATE_TITLE);
 
     await signInAsAdmin(tenantRep);
     await expect(buildingPage(building.id)).rejects.toMatchObject(redirectTo("/admin/login"));
   });
 
-  it("opens for a system admin who has not entered a building", async () => {
-    const { privatePost, systemAdmin } = await buildingWithEveryViewer();
-    await signInAsAdmin(systemAdmin);
+  it("opens for a system admin who has entered the building, and not for one who has entered none", async () => {
+    const { building, privatePost, systemAdmin } = await buildingWithEveryViewer();
 
+    await signInAsAdmin(systemAdmin);
+    await expect(postPage(privatePost.id)).rejects.toMatchObject(NOT_FOUND);
+
+    await signInAsAdmin(systemAdmin, building.id);
     await expect(postPage(privatePost.id)).resolves.toBeDefined();
   });
 });
@@ -238,7 +247,7 @@ describe("tenant names and credentials", () => {
 
   it("are not loaded by a building's system page", async () => {
     const { building, systemAdmin } = await buildingWithEveryViewer();
-    await signInAsAdmin(systemAdmin);
+    await signInAsAdmin(systemAdmin, building.id);
 
     const rows = await postRowsReadBy(() => buildingPage(building.id));
 
@@ -297,11 +306,8 @@ describe("postVisibilityWhere", () => {
     expect(await titlesFor(adminViewer("tenant_rep", buildingId))).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
     expect(await titlesFor(adminViewer("mgmt_rep", buildingId))).toEqual([PUBLIC_TITLE]);
     expect(await titlesFor(adminViewer("system_admin", buildingId))).toEqual([PUBLIC_TITLE, PRIVATE_TITLE]);
-    expect(await titlesFor(adminViewer("system_admin", null))).toEqual([
-      PUBLIC_TITLE,
-      PRIVATE_TITLE,
-      "In another building",
-    ]);
+    // With no building entered, none: not this building's and not another's.
+    expect(await titlesFor(adminViewer("system_admin", null))).toEqual([]);
   });
 
   it("shows a unit nothing from another building, even a post attributed to it there", async () => {
