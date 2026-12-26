@@ -24,7 +24,7 @@ import { POST as forgotPassword } from "@/app/api/auth/forgot-password/route";
 import { POST as resetPasswordRoute } from "@/app/api/auth/reset-password/route";
 import { POST as tenantLogin } from "@/app/api/auth/tenant/route";
 import { PATCH as changeSettings } from "@/app/api/settings/route";
-import { createAdminSession, createUnitSession } from "@/lib/auth";
+import { createAdminSession, createUnitSession, sessionTokenHash } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { PASSWORD_RESET_MINUTES, createPasswordResetToken, resetPassword } from "@/lib/password-reset";
@@ -510,8 +510,8 @@ describe("POST /api/auth/reset-password", () => {
 
     await reset(token, NEW_PASSWORD);
 
-    const sessions = (await prisma.session.findMany()).map((session) => session.token);
-    expect(sessions.sort()).toEqual([neighbourSession, adminSession].sort());
+    const sessions = (await prisma.session.findMany()).map((session) => session.tokenHash);
+    expect(sessions.sort()).toEqual([neighbourSession, adminSession].map(sessionTokenHash).sort());
     const links = (await prisma.passwordResetToken.findMany()).map((row) => row.tokenHash);
     expect(links.sort()).toEqual([sha256(neighbourLink), sha256(adminLink)].sort());
     expect((await reset(secondLink, "a-third-password")).status).toBe(400);
@@ -534,8 +534,8 @@ describe("POST /api/auth/reset-password", () => {
 
     await reset(token, NEW_PASSWORD);
 
-    const sessions = (await prisma.session.findMany()).map((session) => session.token);
-    expect(sessions.sort()).toEqual([colleagueSession, unitSession].sort());
+    const sessions = (await prisma.session.findMany()).map((session) => session.tokenHash);
+    expect(sessions.sort()).toEqual([colleagueSession, unitSession].map(sessionTokenHash).sort());
     const links = (await prisma.passwordResetToken.findMany()).map((row) => row.tokenHash);
     expect(links.sort()).toEqual([sha256(colleagueLink), sha256(unitLink)].sort());
     expect((await reset(secondLink, "a-third-password")).status).toBe(400);

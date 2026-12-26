@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { POST as adminLogin } from "@/app/api/auth/admin/route";
 import { POST as tenantLogin } from "@/app/api/auth/tenant/route";
 import { PATCH } from "@/app/api/settings/route";
-import { createAdminSession, createUnitSession, getSession } from "@/lib/auth";
+import { createAdminSession, createUnitSession, getSession, sessionTokenHash } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { passwordHashFor, cheapPasswordHashing } from "./helpers/accounts";
 import { createAdmin, createBuilding, createUnit } from "./helpers/factories";
@@ -216,8 +216,8 @@ describe("PATCH /api/settings as a unit", () => {
 
     await patch({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
 
-    const sessions = (await prisma.session.findMany()).map((session) => session.token);
-    expect(sessions.sort()).toEqual([token, neighbourSession].sort());
+    const sessions = (await prisma.session.findMany()).map((session) => session.tokenHash);
+    expect(sessions.sort()).toEqual([token, neighbourSession].map(sessionTokenHash).sort());
     expect(await getSession()).toMatchObject({ type: "unit", unitId: unit.id });
     expect((await prisma.passwordResetToken.findMany()).map((row) => row.unitId)).toEqual([neighbour.id]);
   });
@@ -315,8 +315,8 @@ describe("PATCH /api/settings as an admin", () => {
 
     await patch({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
 
-    const sessions = (await prisma.session.findMany()).map((session) => session.token);
-    expect(sessions.sort()).toEqual([token, colleagueSession].sort());
+    const sessions = (await prisma.session.findMany()).map((session) => session.tokenHash);
+    expect(sessions.sort()).toEqual([token, colleagueSession].map(sessionTokenHash).sort());
     expect(await getSession()).toMatchObject({ type: "admin", adminId: admin.id });
     expect((await prisma.passwordResetToken.findMany()).map((row) => row.adminId)).toEqual([colleague.id]);
   });

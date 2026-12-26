@@ -29,6 +29,13 @@ export type SessionData =
   | { type: "admin"; adminId: string; email: string; role: string; buildingId: string | null; name: string | null; side: RoleSide; permissions: readonly Permission[] }
   | null;
 
+/**
+ * What the sessions table keeps of a session's token: its SHA-256. The token itself is in the
+ * browser's cookie and nowhere else, so a row that somebody reads signs nobody in. Whatever
+ * looks a session up by the cookie asks for this.
+ */
+export const sessionTokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+
 /** The session row that the request's cookie names, unless it has expired. */
 async function currentSessionRow() {
   const cookieStore = await cookies();
@@ -36,7 +43,7 @@ async function currentSessionRow() {
   if (!sessionToken) return null;
 
   const session = await prisma.session.findUnique({
-    where: { token: sessionToken },
+    where: { tokenHash: sessionTokenHash(sessionToken) },
     include: {
       unit: { select: { id: true, label: true, buildingId: true, isRegistered: true, qrTokenCreatedAt: true } },
       admin: { select: { id: true, email: true, name: true, isSystemAdmin: true } },
@@ -242,7 +249,7 @@ export async function createUnitSession(unitId: string, buildingId: string): Pro
   expiresAt.setDate(expiresAt.getDate() + SESSION_DURATION_DAYS);
 
   await prisma.session.create({
-    data: { unitId, buildingId, token, expiresAt },
+    data: { unitId, buildingId, tokenHash: sessionTokenHash(token), expiresAt },
   });
   await deleteExpiredSessions();
 
@@ -255,7 +262,7 @@ export async function createAdminSession(adminId: string, buildingId: string | n
   expiresAt.setDate(expiresAt.getDate() + SESSION_DURATION_DAYS);
 
   await prisma.session.create({
-    data: { adminId, buildingId, token, expiresAt },
+    data: { adminId, buildingId, tokenHash: sessionTokenHash(token), expiresAt },
   });
   await deleteExpiredSessions();
 

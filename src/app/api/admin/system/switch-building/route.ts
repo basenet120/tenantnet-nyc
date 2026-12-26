@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { audited } from "@/lib/audit-log";
-import { getSession } from "@/lib/auth";
+import { getSession, sessionTokenHash } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { COOKIE_NAME } from "@/lib/constants";
 import { can } from "@/lib/permissions";
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     }
     if (token && session.buildingId !== membership.buildingId) {
       // The role the account has there is read when the session is next asked for.
-      await prisma.session.updateMany({ where: { token, adminId: session.adminId }, data: { buildingId: membership.buildingId } });
+      await prisma.session.updateMany({ where: { tokenHash: sessionTokenHash(token), adminId: session.adminId }, data: { buildingId: membership.buildingId } });
     }
     return NextResponse.json({ ok: true });
   }
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
   if (token && from !== buildingId) {
     await audited(session, async (tx, record) => {
       await tx.session.update({
-        where: { token },
+        where: { tokenHash: sessionTokenHash(token) },
         data: { buildingId },
       });
       // Tenants are told when someone who can read every post comes into their building,

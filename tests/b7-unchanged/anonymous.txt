@@ -428,17 +428,17 @@ First time?
 ## POST /api/auth/admin as the tenant rep
 200
 {"success":true,"role":"tenant_rep"}
-+ sessions {"id":"<new id>","unit_id":null,"admin_id":"<tenantRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<tenantRep>","token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 
 ## POST /api/auth/admin as the management rep
 200
 {"success":true,"role":"mgmt_rep"}
-+ sessions {"id":"<new id>","unit_id":null,"admin_id":"<mgmtRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<mgmtRep>","token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 
 ## POST /api/auth/admin as a system admin
 200
 {"success":true,"role":"system_admin"}
-+ sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemInside>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":null}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemInside>","token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":null}
 
 ## POST /api/auth/admin with a wrong password
 401
@@ -451,27 +451,27 @@ First time?
 ## POST /api/auth/tenant as unit 1A, by username
 200
 {"success":true}
-+ sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
++ sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 
 ## POST /api/auth/tenant as unit 1A, by address
 200
 {"success":true}
-+ sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
++ sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 
 ## POST /api/auth/tenant as the tenant rep, by address
 200
 {"success":true}
-+ sessions {"id":"<new id>","unit_id":null,"admin_id":"<tenantRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<tenantRep>","token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 
 ## POST /api/auth/tenant as the management rep, by address
 200
 {"success":true}
-+ sessions {"id":"<new id>","unit_id":null,"admin_id":"<mgmtRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<mgmtRep>","token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 
 ## POST /api/auth/tenant as a system admin, by address
 200
 {"success":true}
-+ sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemOutside>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":null}
++ sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemOutside>","token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":null}
 
 ## POST /api/auth/tenant with a wrong password
 401

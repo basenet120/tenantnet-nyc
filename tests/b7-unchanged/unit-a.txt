@@ -3173,5 +3173,5 @@ Where the report stands:
 ## POST /api/auth/logout
 200
 {"success":true}
-- sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+- sessions {"id":"<new id>","unit_id":"<unitA>","admin_id":null,"token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 
