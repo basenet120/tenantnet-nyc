@@ -4,12 +4,13 @@ import { createElement, Fragment, type ComponentProps, type ReactNode } from "re
 import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MessagesConversation, MessagesList, MessagesOff, SafetyNumber, Stale, type Actions } from "@/components/messages-views";
+import { prisma } from "@/lib/db";
 import { LANG_COOKIE } from "@/lib/languages";
 import type { Conversation, Listed, Stranger, View } from "@/lib/message-client";
 import { requestCookies } from "./helpers/cookies";
 import { resetDatabase } from "./helpers/database";
-import { createAdmin, createBuilding, createComment, createPost, createSection, createUnit } from "./helpers/factories";
-import { createCommittee, createDraft, createMeeting, createOpenMotion, setMode } from "./helpers/governance";
+import { createAdmin, createAdminWithRole, createBuilding, createComment, createPost, createRole, createSection, createUnit } from "./helpers/factories";
+import { createCommittee, createDraft, createFigure, createMeeting, createOpenMotion, createWeight, setMode } from "./helpers/governance";
 import { createLocalResource, createSkillListing } from "./helpers/mutual-aid";
 import { createReport } from "./helpers/reports";
 import { signInAsAdmin, signInAsUnit, signOut } from "./helpers/session";
@@ -257,9 +258,12 @@ async function buildScene() {
   const account = { isRegistered: true, qrTokenCreatedAt: new Date("2026-01-01T00:00:00Z") };
   const unit = await createUnit(building.id, { ...account, label: "1A", email: "unit-1a@example.test", username: "unit_1a" });
   const neighbor = await createUnit(building.id, { ...account, label: "2B", email: "unit-2b@example.test", username: "unit_2b" });
-  const rep = await createAdmin("tenant_rep", building.id);
-  const mgmt = await createAdmin("mgmt_rep", building.id);
+  // Forwarding is on for both, so that /admin/notifications draws its list of sections.
+  const rep = await createAdmin("tenant_rep", building.id, { autoForwardPosts: true });
+  const mgmt = await createAdmin("mgmt_rep", building.id, { autoForwardPosts: true });
   const system = await createAdmin("system_admin", null);
+  // No built-in role keeps a board's records: a role a system admin defined does.
+  const board = await createAdminWithRole(await createRole({ name: "Board Member" }), building.id);
 
   const post = await createPost(issues, { unitId: unit.id, title: "La puerta no cierra", body: "Desde el sábado.", language: "es", status: "reported" });
   await createPost(issues, { unitId: neighbor.id, title: "No heat", isPinned: true });
@@ -281,7 +285,26 @@ async function buildScene() {
   await createDraft(building);
   await createCommittee(building, "Boiler", [unit]);
   await createCommittee(building, "Garden");
-  return { building, issues, organizing, unit, neighbor, rep, mgmt, system, post, draft, report, meeting, motion };
+  return { building, issues, organizing, unit, neighbor, rep, mgmt, system, board, post, draft, report, meeting, motion };
+}
+
+/** The building as a co-op, with what its board keeps: figures for two years, and what a unit's vote weighs. */
+async function asCoop({ building, unit }: Scene) {
+  await setMode(building.id, "coop");
+  await createWeight(unit, { shares: 120 });
+  await createFigure(building);
+  await createFigure(building, { kind: "expense", name: "Boiler", plannedCents: null, actualCents: BigInt(250_000) });
+  await createFigure(building, { year: 2026, name: "Reserve" });
+}
+
+/** The building's public page, open, with enough on it for every part to be drawn. */
+async function withPublicPage({ building, issues, unit }: Scene) {
+  const company = { managementCompany: "Acme Realty", totalUnits: 20 };
+  await prisma.building.update({ where: { id: building.id }, data: { ...company, publicSlug: "test-house" } });
+  await createBuilding({ ...company, name: "Next House", publicSlug: "next-house" });
+  for (let n = 0; n < 6; n++) await createPost(issues, { unitId: unit.id, status: "reported", createdAt: new Date("2026-01-02T00:00:00Z") });
+  await prisma.buildingRecord.create({ data: { buildingId: building.id, recordType: "hpd_violations", url: "https://hpdonline.nyc.gov/hpdonline/building/1/violations", label: "HPD violations" } });
+  return "test-house";
 }
 
 /**
@@ -337,7 +360,7 @@ const messages = (() => {
   };
 })();
 
-type Visitor = "nobody" | "unit" | "rep" | "mgmt" | "system";
+type Visitor = "nobody" | "unit" | "rep" | "mgmt" | "system" | "board";
 type Row = [path: string, visitors: Visitor[], draw: (scene: Scene) => Promise<string>];
 
 const PAGES: Row[] = [
@@ -358,6 +381,9 @@ const PAGES: Row[] = [
   ["/reports/[id]", ["unit", "rep"], ({ report }) => html(`/reports/${report.id}`, import("@/app/reports/[id]/page"), params({ id: report.id }))],
   ["/reports/[id]/print", ["unit"], ({ report }) => html(`/reports/${report.id}/print`, import("@/app/reports/[id]/print/page"), params({ id: report.id }))],
   ["/send-report", ["unit"], () => html("/send-report", import("@/app/send-report/page"))],
+  ["/settings", ["unit", "rep", "mgmt"], () => html("/settings", import("@/app/settings/page"))],
+  ["/register", ["nobody"], () => html("/register", import("@/app/register/page"))],
+  ["/building/[slug]", ["nobody", "mgmt"], async (scene) => html("/building/test-house", import("@/app/building/[slug]/page"), params({ slug: await withPublicPage(scene) }))],
   ["/vault", ["unit", "rep", "mgmt"], () => html("/vault", import("@/app/vault/page"))],
   ["/audit-log", ["unit"], () => html("/audit-log", import("@/app/audit-log/page"), query({}))],
   ["/mutual-aid/skills", ["unit", "rep"], () => html("/mutual-aid/skills", import("@/app/mutual-aid/skills/page"))],
@@ -366,6 +392,8 @@ const PAGES: Row[] = [
   ["/governance/offices", ["unit", "rep"], () => html("/governance/offices", import("@/app/governance/offices/page"))],
   ["/governance/meetings/[id]", ["unit", "rep"], ({ meeting }) => html(`/governance/meetings/${meeting.id}`, import("@/app/governance/meetings/[id]/page"), params({ id: meeting.id }))],
   ["/governance/motions/[id]", ["unit", "rep"], ({ motion }) => html(`/governance/motions/${motion.id}`, import("@/app/governance/motions/[id]/page"), params({ id: motion.id }))],
+  ["/governance/finances", ["unit", "rep", "board"], async (scene) => (await asCoop(scene), html("/governance/finances", import("@/app/governance/finances/page")))],
+  ["/governance/weights", ["board"], async (scene) => (await asCoop(scene), html("/governance/weights", import("@/app/governance/weights/page")))],
   ["/messages", ["unit", "rep"], () => html("/messages", import("@/app/messages/page"))],
   ["/messages, not turned on, for a unit", ["unit"], () => messages.off(true)],
   ["/messages, not turned on, for an admin", ["rep"], () => messages.off(false)],
@@ -376,7 +404,7 @@ const PAGES: Row[] = [
   ...messages.conversations(false).map((draw, n): Row => [`/messages, conversation ${n + 1}, for an admin`, ["rep"], draw]),
   ["/messages, the safety number", ["unit"], () => messages.number()],
   ["/admin", ["rep", "mgmt"], () => html("/admin", import("@/app/admin/page"))],
-  ["/admin/notifications", ["rep"], () => html("/admin/notifications", import("@/app/admin/notifications/page"))],
+  ["/admin/notifications", ["rep", "mgmt"], () => html("/admin/notifications", import("@/app/admin/notifications/page"))],
   ["/admin/admins", ["rep"], () => html("/admin/admins", import("@/app/admin/admins/page"))],
   ["/admin/public-page", ["rep"], () => html("/admin/public-page", import("@/app/admin/public-page/page"))],
   ["/admin/moderation", ["rep"], () => html("/admin/moderation", import("@/app/admin/moderation/page"))],
@@ -395,6 +423,7 @@ async function enterAs(visitor: Visitor) {
   if (visitor === "rep") await signInAsAdmin(scene.rep);
   if (visitor === "mgmt") await signInAsAdmin(scene.mgmt);
   if (visitor === "system") await signInAsAdmin(scene.system);
+  if (visitor === "board") await signInAsAdmin(scene.board);
 }
 
 const read = (language: string) => requestCookies.set(LANG_COOKIE, language);
