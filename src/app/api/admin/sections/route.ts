@@ -17,6 +17,10 @@ import { can } from "@/lib/permissions";
 
 const MUTUAL_AID_KIND = "A mutual-aid section is always tenant-only and never tracks issues.";
 
+// What a request may hold. Postgres cannot store a NUL character in text, or look one up.
+const isText = (value: unknown): value is string => typeof value === "string" && !value.includes("\0");
+const fields = (body: unknown): Record<string, unknown> => (body !== null && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {});
+
 export async function PUT(request: NextRequest) {
   const session = await getSession();
   if (!session || session.type !== "admin") {
@@ -28,11 +32,23 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = await request.json();
-  const { id, name, description, hasIssueTracking, sortOrder, tenantOnly, mutualAid } = body;
+  const { id, name, description, hasIssueTracking, sortOrder, tenantOnly, mutualAid } = fields(await request.json().catch(() => null));
 
-  if (!id) {
+  if (!isText(id) || !id) {
     return NextResponse.json({ error: "id is required" }, { status: 400 });
+  }
+  if (name !== undefined && (!isText(name) || !name.trim())) {
+    return NextResponse.json({ error: "name must be text" }, { status: 400 });
+  }
+  if (description !== undefined && description !== null && !isText(description)) {
+    return NextResponse.json({ error: "description must be text" }, { status: 400 });
+  }
+  if (hasIssueTracking !== undefined && typeof hasIssueTracking !== "boolean") {
+    return NextResponse.json({ error: "hasIssueTracking must be true or false" }, { status: 400 });
+  }
+  // The column is a 32-bit integer.
+  if (sortOrder !== undefined && (!Number.isInteger(sortOrder) || Math.abs(sortOrder as number) > 2 ** 31 - 1)) {
+    return NextResponse.json({ error: "sortOrder must be a whole number" }, { status: 400 });
   }
 
   // "true" as text, or 1, must not pass for a flag that decides who reads a section.
@@ -53,7 +69,7 @@ export async function PUT(request: NextRequest) {
 
   const data: Record<string, unknown> = {};
   if (name !== undefined) data.name = name;
-  if (description !== undefined) data.description = description;
+  if (description !== undefined) data.description = description ?? "";
   if (hasIssueTracking !== undefined) data.hasIssueTracking = hasIssueTracking;
   if (sortOrder !== undefined) data.sortOrder = sortOrder;
   if (tenantOnly !== undefined) data.tenantOnly = tenantOnly;
@@ -154,14 +170,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No building context" }, { status: 400 });
   }
 
-  const body = await request.json();
-  const { name, slug, description, hasIssueTracking, tenantOnly, mutualAid } = body;
+  const { name, slug, description, hasIssueTracking, tenantOnly, mutualAid } = fields(await request.json().catch(() => null));
 
-  if (!name || !slug) {
+  if (!isText(name) || !name.trim() || !isText(slug) || !slug) {
     return NextResponse.json(
       { error: "name and slug are required" },
       { status: 400 },
     );
+  }
+  if (description !== undefined && description !== null && !isText(description)) {
+    return NextResponse.json({ error: "description must be text" }, { status: 400 });
+  }
+  if (hasIssueTracking !== undefined && typeof hasIssueTracking !== "boolean") {
+    return NextResponse.json({ error: "hasIssueTracking must be true or false" }, { status: 400 });
   }
 
   if (tenantOnly !== undefined && typeof tenantOnly !== "boolean") {

@@ -281,7 +281,9 @@ model Session {
   unitId     String?  @map("unit_id")
   adminId    String?  @map("admin_id")
   buildingId String?  @map("building_id")
-  token      String   @unique
+  // The SHA-256 of the token, in hex. The token itself is in the browser's cookie and
+  // nowhere else, so nothing that reads this table can be used to sign in.
+  tokenHash  String   @unique @map("token_hash")
   expiresAt  DateTime @map("expires_at")
   createdAt  DateTime @default(now()) @map("created_at")
 
@@ -363,6 +365,7 @@ model Post {
   images   Image[]
   recipients PostRecipient[]
 
+  @@index([buildingId])
   @@map("posts")
 }
 

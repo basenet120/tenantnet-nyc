@@ -99,13 +99,13 @@ code.
 
 | File | What it owns |
 | --- | --- |
-| `auth.ts` | `getSession()`, `accountTag()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()`; `adminHome()`: the building an admin account's new session starts in; `nextAccountStart()`: when the account begins that a rotated door code starts |
+| `auth.ts` | `getSession()`, `accountTag()`, `getRegisteringUnit()`, `signedOutPath()`, `sessionBuildingId()`, `createUnitSession()`, `createAdminSession()`, `setSessionCookie()`, `deleteExpiredSessions()`; `sessionTokenHash()`: what the `sessions` table keeps of a cookie's token; `adminHome()`: the building an admin account's new session starts in; `nextAccountStart()`: when the account begins that a rotated door code starts |
 | `permissions.ts` | `PERMISSIONS`: the closed list of what an admin may do; the three built-in roles; `permissionsFor()`: what a role on each side may hold; `resolveRole()`, `can()`, `onTenantSide()`, `holdsAll()`, `viewerFor()`, `accessOf()`, `roleStamp()`, `roleNameProblem()`. Imports nothing, so the browser reads it too. The only file that names a role |
 | `roles.ts` | `membersOf()`, `membersWho()`, `ownMembership()`, `chosenRole()`: which role an admin account has in which building; `signature()`: what an admin's post or comment is signed with |
 | `role-definitions.ts` | `defineRole()`, `changeRole()`, `deleteRole()`, `listRoles()`: the roles a system admin defines |
 | `role-assignment.ts` | `mayGive()`, `giveRole()`, `changeRoleOf()`, `announceRole()`, `membersAndRoles()`, `INVITE_RATE_LIMIT`: giving an account a role in a building, changing it, taking it away |
 | `role-wording.ts` | `roleText()`, `roleInEnglish()`: a role as a page or an email names it |
-| `post-filters.ts` | `postVisibilityWhere()`, `canViewPost()`, `sectionVisibilityWhere()`, `canSeeTenantNames()`: who sees which post and which section; `accountStart()`: a unit viewer's `since` |
+| `post-filters.ts` | `postVisibilityWhere()`, `canViewPost()`, `sectionVisibilityWhere()`, `canSeeTenantNames()`: who sees which post and which section; `accountStart()`: a unit viewer's `since`; `countedInEveryBuilding()`: what the system pages count, and nothing else may read |
 | `post-input.ts` | `readPostInput()`, `postColumns()`, `postLevelsFor()`: what a request that writes a post may hold, checked once for `POST /api/posts` and `PUT /api/posts/[id]` |
 | `reports.ts` | `reportVisibilityWhere()`, `canSeeReports()`, `readReport()`, `listReports()`, `listReportThreads()`, `markReport()`, `threadReport()`: who sees which sent report, and what may be done to one |
 | `report-tracking.ts` | `newTrackingToken()`, `trackingTokenHash()`, `wrapLinks()`, `agentClass()`, `coarseRegion()`, `recordOpen()`, `recordClick()`: tracking of the recipient's copy of a report |
@@ -183,7 +183,10 @@ unit's account, and `since`").
   admin account that has no role in any building is answered 403 at both, once its password
   was right, and gets no session.
 - **Sessions.** A row in `sessions` and an `httpOnly` cookie, `tn_session`, for 30 days.
-  Everything reads it through `getSession()`, which returns `{ type: "unit", unitId, unitLabel,
+  The cookie holds the token; the row holds only its SHA-256 (`sessions.token_hash`,
+  `sessionTokenHash()`), so nothing that reads the table can be used to sign in. Whatever
+  looks a session up by the cookie hashes it first; never store or compare the token
+  itself. Everything reads the session through `getSession()`, which returns `{ type: "unit", unitId, unitLabel,
   buildingId, isRegistered, since }` or `{ type: "admin", adminId, email, role, buildingId,
   name, side, permissions }`. `since` is when the unit's present door code was issued, which
   is when the account that is signed in began. Expired rows are deleted each time anyone
@@ -235,7 +238,7 @@ unit's account, and `since`").
 | unit | one building | read its building's posts that are for the whole building, the posts that name it, and its own posts at every level; post at any level, comment, upload, send reports; change, post or delete its own drafts; read and mark the reports it sent; print its posts and sent reports as records; keep documents of its own in the vault and read the building's documents for tenants; read the skills directory and keep its own entry in it; read the list of local resources; read the building's audit log; turn messages on, and then write to the other units and the tenant reps of the building that did the same. What is a unit's own is its account's, not the apartment's: see "A unit's account, and `since`" |
 | `tenant_rep` | one building | read the posts of its building that are for the whole building or for the tenant rep only, in every section; post (at those two levels), comment and send reports; post bulletins; moderate; manage sections and mark one tenant-only; see and rotate door codes; give admin accounts a role in the building, change it and take it away (`/admin/admins`), which includes inviting a management rep; see tenant names; read, mark and thread every sent report of the building; print posts and sent reports as records; keep the building's documents in the vault; read the skills directory and remove an entry from it; keep the list of local resources; read the building's audit log; write to a unit and be written to by one ("Messages"), as one of the two sides. It is never shown a draft, a post to named units, a unit's own document, or that a unit writes messages to anybody else |
 | `mgmt_rep` | one building | read the building's posts that are for the whole building, outside tenant-only sections, and comment on them; read the building's documents that were shared with management. It cannot post, send reports, moderate, manage sections, see or rotate door codes, open a print view, see a mutual-aid section, the skills directory or the list of local resources, or invite anyone, and is never given a tenant's name, which units have registered, a count that includes a post it may not open, any sign that a tenant-only section exists, a sent report, a count of them or a sign that one was sent, any of the audit log, or any sign that there are messages |
-| `system_admin` | no building | onboard buildings, review signup requests, define roles (`/admin/system/roles`), and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, sees no sent report and has no vault. It takes no part in messages, in no building: for it they do not exist |
+| `system_admin` | no building | onboard buildings, review signup requests, define roles (`/admin/system/roles`), and "enter" a building (`POST /api/admin/system/switch-building` stores it on the session), where it can do what a tenant rep can. With no building entered it reads the audit log entries that belong to no building, and is given no post, no unit or door code, no sent report and no vault: entering a building is recorded in that building's log, and nothing of a building is read around it. It takes no part in messages, in no building: for it they do not exist |
 
 These three are the built-in roles. A system admin can define others, and one admin account
 can have a role in several buildings: "Roles and permissions" has what a role is made of,
@@ -290,7 +293,14 @@ where: { id, post: postVisibilityWhere(session) }                // a comment
   name, email and phone. Select the fields you show: `unit: { select: { label: true } }`.
 - The rule asks which side an admin is on before it asks what the role holds. A viewer
   whose side is missing or unknown gets what the management side gets, and an admin viewer
-  with no building gets nothing unless it is a system admin.
+  with no building gets nothing, a system admin included: it enters a building first
+  (`POST /api/admin/system/switch-building`), which the building's audit log records.
+- The system pages count posts in every building at once, which the rule cannot give
+  them. They ask `countedInEveryBuilding(session)`, in the same file: the posts a system
+  admin would be shown in each building once inside it. It is for a number and for nothing
+  else, and `tests/a11-no-building.test.ts` fails when a file other than the three that
+  count names it. A building's system page lists its recent posts only for a session that
+  has entered that building.
 
 **The rule for sections is `sectionVisibilityWhere(viewer)`, in the same file.** A section
 marked tenant-only (`sections.tenant_only`) is for the tenant side: units, and the admins
@@ -358,8 +368,12 @@ from `since` on, and each rule says so itself:
 
 **Building scope.** Routes take the building from the session (`sessionBuildingId()`),
 never from the request, and check that an id from the request belongs to it. A system
-admin who has entered no building has `buildingId: null`; several admin routes read that
-as "every building". Decide on purpose what a new route does in that case. Every other
+admin who has entered no building has `buildingId: null`. That is never "every building"
+for anything tenants wrote or for a unit: `GET /api/admin/units` answers 400, the rotate
+route finds no unit, and every route that reads a post finds none. One older route still
+reads it so: `PUT /api/admin/sections` changes a section of any building by its id, and
+records it in that building's log. A new route refuses (400), as the vault, the reports
+and mutual aid do; a new page sends such a visitor to `/admin/system`. Every other
 admin has a session only in a building where it has a role: one whose role was taken away,
 or whose building was deleted, gets none.
 
@@ -887,7 +901,17 @@ report may mark it, and an admin sends one with the same permission.
 ## Input rules the routes share
 
 - Parse with `await request.json().catch(() => null)` and check the type of every field:
-  bad input is a 400, never a 500. (Some older admin routes do not do this yet.)
+  bad input is a 400, never a 500. `tests/a11-bad-input.test.ts` sends the older admin
+  routes a body that is not JSON, and every field with a value of the wrong kind: a new
+  field of one of them gets a line there.
+- An id from the address reaches a route handler decoded, so `%00` arrives as a NUL
+  character, which Postgres cannot look up. `next.config.ts` keeps such an address, and
+  one whose percent-escapes cannot be decoded at all (`/post/%E0%A4%A`, which Next.js
+  itself answers with a bare 500), from every page and route with a part in brackets: an
+  `afterFiles` rewrite sends it to the address that leads nowhere, for the site's 404.
+  `tests/a11-undecodable.test.ts` holds its pattern against `decodeURIComponent()`; that
+  the build answers 404 is checked by hand. An id from a body or a query is still checked
+  by its route.
 - Lengths: `CONTENT_LIMITS` (title 200, post 10,000, comment 5,000) and `ACCOUNT_LIMITS`
   (name 100, phone 30, email 320), and `MUTUAL_AID_LIMITS` (a directory note 300; a
   resource's name 100, description 300, phone 30, address 200, website 500; 100 resources a
@@ -1235,6 +1259,10 @@ short:
   `tests/b5-visibility.test.ts`; what a management rep is given of a tenant-only section is
   `tests/b6-tenant-only.test.ts`. A new page or route that reads posts or sections is added
   to both.
+- **What a system admin is given before it has entered a building** is
+  `tests/a11-no-building.test.ts`: no unit, no door code, no post by a list or by an id,
+  and the counts of the system pages. A new route or page that reads tenants' content, or
+  a unit, is asked there as a system admin with no building.
 - **What a unit is shown before and after its door code is rotated** is the table at the
   top of `tests/a8-rotation.test.ts`, with the reports, the audit log and the vault below
   it. A new kind of content that is a unit's own is added there.
@@ -1268,7 +1296,9 @@ short:
 - A migration must apply to an empty database and to one holding real rows. A migration
   that changes data should stop with a clear message, changing nothing, rather than guess
   (`20261219060000_lowercase_account_emails` is the model, tested in
-  `tests/email-migration.test.ts` with `scratchDatabaseBefore()`).
+  `tests/email-migration.test.ts` with `scratchDatabaseBefore()`). A file that tests a
+  migration is named `…migration.test.ts`: those are slow, and are run after the others
+  when the suite is run in parts.
 - What Prisma cannot express (a CHECK constraint, for example) goes into the migration SQL
   by hand, with a comment in `schema.prisma`.
 - **Migrations are written here and applied to production only by the maintainer**, with
@@ -1284,8 +1314,9 @@ the site or in these documents may say that it complies. The pull request of the
 result for each criterion.
 
 `tests/b13-accessibility.test.ts` checks what can be read from the source and from the drawn
-HTML: contrast, names, labels, headings, titles, languages. Add each new page to its table. What it
-cannot see is below.
+HTML: contrast, names, labels, headings, titles, languages. Add each new page to its table. A
+page drawn in the browser is read as the server sends it, before it has loaded anything: of
+`/settings` that is its heading and "Loading". What it cannot see is below.
 
 - **`<main>` is in the root layout**, with the skip link. A page does not draw one. It has one
   `<h1>`, and its headings go down one level at a time.
@@ -1390,9 +1421,16 @@ cannot see is below.
   (`accessOf(session)`: the side and the permissions of the role, and nothing else of the
   session), and each link names the permission that shows it. The browser is told no more than
   that, and decides nothing by it: every page and route asks the session.
-- **A page drawn in the browser** (`/admin/units`, `/admin/sections`, `/admin/moderation`,
-  `/admin/system/signups`) is sent by the server to whoever asks for its address, before it
-  knows who is looking: its navigation is drawn for `ACCESS_UNTIL_READ`
+- **A page drawn in the browser** (`"use client"` at its top: `/settings`, `/send-report`,
+  `/admin/units`, `/admin/sections`, `/admin/moderation`, `/admin/system/signups`,
+  `/admin/onboard`) cannot refuse anybody: it would ask a route, be refused, and draw the
+  refusal. The `layout.tsx` beside it asks instead, before anything is drawn, and sends on
+  whoever the page has nothing for, as a page the server draws does for itself: a visitor
+  with no session to `signedOutPath()` or `/admin/login`, an admin who is not a system
+  admin away from a system page, a system admin who has entered no building to
+  `/admin/system`. `tests/a11-drawn-in-the-browser.test.ts` has the table; a new such page
+  gets a row. The admin ones are still drawn before the page knows what its reader's role
+  holds: their navigation is drawn for `ACCESS_UNTIL_READ`
   (`src/lib/use-admin-context.ts`) until the page has read what the admin layout wrote. A
   link added later goes into `DRAWN_ONCE_READ` there: it shows once the reader is known to hold
   its permission. A page the server draws passes `access={accessOf(session)}` instead.

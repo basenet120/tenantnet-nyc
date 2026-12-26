@@ -272,20 +272,32 @@ describe("one request that changes two things", () => {
 });
 
 describe("a system admin who has entered no building", () => {
-  it.each<[string, (f: Fixture) => Promise<Response>, string]>([
-    ["pins a post by its id", (f) => moderate(f.publicPost.id, "pin"), "post_pinned"],
-    ["deletes a comment by its id", (f) => removeComment(f.comment.id), "comment_deleted"],
-    ["rotates a door code by the unit's id", (f) => rotate(f.unitA.id), "unit_qr_rotated"],
-    ["renames a section by its id", (f) => putSection({ id: f.section.id, name: "Repairs" }), "section_renamed"],
-  ])("%s: the entry belongs to the building of the row", async (_, request, kind) => {
+  // No post, no comment and no unit is found from outside a building: entering one is what
+  // its log records, and each of these would answer with what the building holds.
+  it.each<[string, (f: Fixture) => Promise<Response>]>([
+    ["pin a post by its id", (f) => moderate(f.publicPost.id, "pin")],
+    ["delete a comment by its id", (f) => removeComment(f.comment.id)],
+    ["rotate a door code by the unit's id", (f) => rotate(f.unitA.id)],
+  ])("cannot %s: nothing is found, changed or recorded", async (_, request) => {
+    const f = await oneBuilding();
+    await signInAsAdmin(f.systemAdmin);
+    const before = await everyRow();
+
+    const response = await request(f);
+
+    expect(response.status).toBe(404);
+    expect(rowsChanged(before, await everyRow())).toEqual([]);
+  });
+
+  it("renames a section by its id: the entry belongs to the building of the row", async () => {
     const f = await oneBuilding();
     await oneBuilding("Another House", "another-");
     await signInAsAdmin(f.systemAdmin);
 
-    const response = await request(f);
+    const response = await putSection({ id: f.section.id, name: "Repairs" });
 
     expect(response.status).toBe(200);
-    expect(await recorded()).toMatchObject([{ kind, buildingId: f.building.id, actorRole: "system_admin", actorId: f.systemAdmin.id }]);
+    expect(await recorded()).toMatchObject([{ kind: "section_renamed", buildingId: f.building.id, actorRole: "system_admin", actorId: f.systemAdmin.id }]);
   });
 });
 

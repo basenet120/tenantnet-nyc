@@ -2464,6 +2464,7 @@ Language:
 English
 EN
 </button>
+<h1>Settings</h1>
 Loading...
 <a href="/dashboard">
 Dashboard
@@ -3682,5 +3683,5 @@ You received this because you are associated with TENANTNET.NYC.
 ## POST /api/auth/logout
 200
 {"success":true}
-- sessions {"id":"<new id>","unit_id":null,"admin_id":"<tenantRep>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+- sessions {"id":"<new id>","unit_id":null,"admin_id":"<tenantRep>","token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 

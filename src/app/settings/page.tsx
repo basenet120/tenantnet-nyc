@@ -197,6 +197,8 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
+        {/* A page has its one heading from the start: this is what the server sends. */}
+        <h1 className="sr-only">{t("settings_title")}</h1>
         <p role="status" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{t("loading")}</p>
       </div>
     );

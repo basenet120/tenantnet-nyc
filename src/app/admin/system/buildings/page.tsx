@@ -4,8 +4,8 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
-import { accessOf, can, viewerFor } from "@/lib/permissions";
-import { postVisibilityWhere } from "@/lib/post-filters";
+import { accessOf, can } from "@/lib/permissions";
+import { countedInEveryBuilding } from "@/lib/post-filters";
 import { newYorkDay } from "@/lib/new-york-time";
 import { adminTitled } from "@/lib/page-title";
 
@@ -17,8 +17,8 @@ export default async function BuildingsListPage() {
     redirect("/admin/login");
   }
 
-  // Each building's posts are counted through the rule a list of them would go through.
-  const visiblePosts = postVisibilityWhere(viewerFor(session, null));
+  // Each building's posts are counted as a list of them would be: without what no admin opens.
+  const visiblePosts = countedInEveryBuilding(session);
 
   const [buildings, pendingSignups] = await Promise.all([
     prisma.building.findMany({

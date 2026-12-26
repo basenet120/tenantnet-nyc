@@ -5,7 +5,7 @@ import { POST as adminLogin } from "@/app/api/auth/admin/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { POST as tenantLogin } from "@/app/api/auth/tenant/route";
 import { GET as qrSignIn } from "@/app/auth/[token]/route";
-import { getSession } from "@/lib/auth";
+import { getSession, sessionTokenHash } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { passwordChecks, passwordHashFor, cheapPasswordHashing } from "./helpers/accounts";
@@ -220,7 +220,7 @@ describe("POST /api/auth/logout", () => {
     await logout();
 
     expect(requestCookies.has(COOKIE_NAME)).toBe(false);
-    expect(await prisma.session.count({ where: { token } })).toBe(0);
+    expect(await prisma.session.count({ where: { tokenHash: sessionTokenHash(token) } })).toBe(0);
   });
 });
 
@@ -276,7 +276,7 @@ describe("POST /api/admin/units/[id]/rotate", () => {
     const { qrToken } = await response.json();
     expect(qrToken).not.toBe(unit.qrToken);
     expect(await prisma.unit.findUnique({ where: { qrToken: unit.qrToken } })).toBeNull();
-    expect(await prisma.session.count({ where: { token: unitSession } })).toBe(0);
+    expect(await prisma.session.count({ where: { tokenHash: sessionTokenHash(unitSession) } })).toBe(0);
   });
 
   // The dialog tells the tenant rep that rotating resets the registration. It is what makes

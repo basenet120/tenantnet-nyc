@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { getSession } from "@/lib/auth";
+import { getSession, sessionTokenHash } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { COOKIE_NAME } from "@/lib/constants";
 import { removeBrowsersWith, secretsIn } from "@/lib/messages";
@@ -24,7 +24,7 @@ export async function POST(request?: Request) {
   }
 
   if (sessionToken) {
-    await prisma.session.deleteMany({ where: { token: sessionToken } });
+    await prisma.session.deleteMany({ where: { tokenHash: sessionTokenHash(sessionToken) } });
   }
 
   cookieStore.delete(COOKIE_NAME);

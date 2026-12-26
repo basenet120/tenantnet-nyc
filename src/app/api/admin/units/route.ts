@@ -10,7 +10,12 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // A system admin who has entered no building is given no units: entering one is recorded
+  // in its admin log, and a list of every building's door codes would be a way around that.
   const buildingId = sessionBuildingId(session);
+  if (!buildingId) {
+    return NextResponse.json({ error: "No building context" }, { status: 400 });
+  }
 
   // SECURITY: never return the full Unit row. It contains qrToken (the tenant's login
   // credential — scanning it logs you in as that unit) and passwordHash. Select only the
@@ -24,7 +29,7 @@ export async function GET() {
   const visiblePosts = postVisibilityWhere(session);
 
   const units = await prisma.unit.findMany({
-    where: buildingId ? { buildingId } : {},
+    where: { buildingId },
     orderBy: [{ floor: "asc" }, { letter: "asc" }],
     select: {
       id: true,

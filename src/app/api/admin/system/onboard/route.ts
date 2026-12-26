@@ -11,6 +11,15 @@ import { sendRoleAddedEmail, sendTenantRepInvite } from "@/lib/email";
 import { hashPassword } from "@/lib/passwords";
 import { TENANT_REP, can } from "@/lib/permissions";
 import { roleInEnglish } from "@/lib/role-wording";
+import { Borough, BuildingType } from "@/generated/prisma/client";
+
+// What a field of the request may hold. Postgres cannot store a NUL character in text.
+const isText = (value: unknown): value is string => typeof value === "string" && !value.includes("\0");
+const isTextOrLeftOut = (value: unknown): value is string | null | undefined => value === undefined || value === null || isText(value);
+/** A whole number from 1 up that fits its column, a 32-bit integer. */
+const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 2 ** 31 - 1;
+const isOneOf = <Value extends string>(values: Record<string, Value>, value: unknown): value is Value => Object.values<unknown>(values).includes(value);
+const UNIT_PATTERNS = ["floor_letter", "sequential"];
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -18,20 +27,42 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = (await request.json().catch(() => null)) ?? {};
+  const body: unknown = await request.json().catch(() => null);
   const {
     name, address, borough, zip, block, lot, bin,
     floors, totalUnits, yearBuilt, buildingType, amenities,
     managementCompany, managementPhone, managementEmail,
     tenantRepName, tenantRepEmail, tenantRepPassword,
     unitPattern,
-  } = body;
+  } = (body !== null && typeof body === "object" ? body : {}) as Record<string, unknown>;
 
   if (!address || !borough || !zip || !floors || !totalUnits) {
     return NextResponse.json({ error: "Missing required building fields" }, { status: 400 });
   }
-  if (!tenantRepEmail || !tenantRepPassword) {
+  if (!tenantRepEmail || typeof tenantRepPassword !== "string" || !tenantRepPassword) {
     return NextResponse.json({ error: "Tenant rep email and password are required" }, { status: 400 });
+  }
+  // Each field is what its column takes: anything else would come back from the database as an error.
+  if (!isText(address) || !isText(zip) || !isTextOrLeftOut(name) || !isTextOrLeftOut(block) || !isTextOrLeftOut(lot) || !isTextOrLeftOut(bin)) {
+    return NextResponse.json({ error: "The building's name, address, ZIP, block, lot and BIN must be text" }, { status: 400 });
+  }
+  if (!isTextOrLeftOut(managementCompany) || !isTextOrLeftOut(managementPhone) || !isTextOrLeftOut(managementEmail)) {
+    return NextResponse.json({ error: "The management company's name, phone and email must be text" }, { status: 400 });
+  }
+  if (!isOneOf(Borough, borough)) {
+    return NextResponse.json({ error: "Invalid borough" }, { status: 400 });
+  }
+  if (!isCount(floors) || !isCount(totalUnits) || (Boolean(yearBuilt) && !isCount(yearBuilt))) {
+    return NextResponse.json({ error: "Floors, units and the year built must be whole numbers" }, { status: 400 });
+  }
+  if (Boolean(buildingType) && !isOneOf(BuildingType, buildingType)) {
+    return NextResponse.json({ error: "Invalid building type" }, { status: 400 });
+  }
+  if (Boolean(amenities) && (!Array.isArray(amenities) || !amenities.every(isText))) {
+    return NextResponse.json({ error: "Amenities must be a list of text" }, { status: 400 });
+  }
+  if (Boolean(unitPattern) && !UNIT_PATTERNS.includes(unitPattern as string)) {
+    return NextResponse.json({ error: "Invalid unit pattern" }, { status: 400 });
   }
 
   // The tenant rep's account is held to the same rules as every other account.
@@ -71,8 +102,8 @@ export async function POST(request: Request) {
         bin: bin || null,
         floors,
         totalUnits,
-        yearBuilt: yearBuilt || null,
-        buildingType: buildingType || "rent_stabilized",
+        yearBuilt: isCount(yearBuilt) ? yearBuilt : null,
+        buildingType: isOneOf(BuildingType, buildingType) ? buildingType : "rent_stabilized",
         amenities: amenities || [],
         managementCompany: managementCompany || null,
         managementPhone: managementPhone || null,

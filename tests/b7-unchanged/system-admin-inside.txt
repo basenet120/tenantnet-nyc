@@ -2785,30 +2785,7 @@ Housing code violations from the NYC Department of Housing Preservation &amp; De
 <button>Load Records from NYC Open Data</button>
 <a href="https://example.test/otherside-hpd">Or view on NYC website </a>
 <h2>Recent Posts</h2>
-<li>
-<a href="/post/<other.post.organizing>">
-Otherside meeting
-1A in
-Otherside organizing
-<time>Dec 14, 2026</time>
-</a>
-</li>
-<li>
-<a href="/post/<other.post.adminOnly>">
-Otherside rent strike
-1A in
-Otherside issues
-<time>Dec 13, 2026</time>
-</a>
-</li>
-<li>
-<a href="/post/<other.post.open>">
-Otherside lobby door
-1A in
-Otherside issues
-<time>Dec 12, 2026</time>
-</a>
-</li>
+Enter the building to read its posts. Its tenants are told in their admin log when you do.
 <a href="/admin/system">
 Dashboard
 </a>
@@ -2837,6 +2814,7 @@ Language:
 English
 EN
 </button>
+<h1>Settings</h1>
 Loading...
 <a href="/dashboard">
 Dashboard
@@ -4221,5 +4199,5 @@ You received this because you are associated with TENANTNET.NYC.
 ## POST /api/auth/logout
 200
 {"success":true}
-- sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemInside>","token":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
+- sessions {"id":"<new id>","unit_id":null,"admin_id":"<systemInside>","token_hash":"<token>","expires_at":"<now>","created_at":"2026-12-15T17:00:00.000Z","building_id":"<home>"}
 

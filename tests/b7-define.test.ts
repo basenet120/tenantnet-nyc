@@ -253,10 +253,9 @@ describe("PUT /api/admin/system/roles/[id]", () => {
     const building = await createBuilding();
     const role = await createRole({ name: "Building Secretary", permissions: ["comment"] });
     const holder = await createAdminWithRole(role, building.id);
-    await signInAsAdmin(holder);
+    const holderToken = await signInAsAdmin(holder);
     const session = async () => (await getSession()) as Parameters<typeof can>[0];
     expect(can(await session(), "moderate")).toBe(false);
-    const holderToken = (await prisma.session.findFirstOrThrow({ where: { adminId: holder.id } })).token;
 
     await asSystemAdmin();
     await change(role.id, { permissions: ["comment", "moderate"] });

@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  accountTag,
   createAdminSession,
   createUnitSession,
   deleteExpiredSessions,
@@ -11,6 +13,7 @@ import {
   requireSystemAdmin,
   requireTenantRep,
   requireUnit,
+  sessionTokenHash,
 } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
@@ -33,7 +36,7 @@ describe("getSession", () => {
   it("is null once the session has expired", async () => {
     const building = await createBuilding();
     const token = await signInAsUnit(await createUnit(building.id));
-    await prisma.session.update({ where: { token }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await prisma.session.update({ where: { tokenHash: sessionTokenHash(token) }, data: { expiresAt: new Date(Date.now() - 1000) } });
 
     expect(await getSession()).toBeNull();
   });
@@ -126,14 +129,38 @@ describe("getRegisteringUnit", () => {
     expect(await getRegisteringUnit()).toBeNull();
 
     const token = await signInAsUnit(await createUnit(building.id, { isRegistered: false }));
-    await prisma.session.update({ where: { token }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await prisma.session.update({ where: { tokenHash: sessionTokenHash(token) }, data: { expiresAt: new Date(Date.now() - 1000) } });
     expect(await getRegisteringUnit()).toBeNull();
+  });
+});
+
+// Whoever reads the table (a backup, a database console, a query that leaks) must not be
+// able to use what it holds: the cookie has the token, and the row a SHA-256 of it.
+describe("what a session's row keeps of its token", () => {
+  const rowsKept = () => prisma.$queryRawUnsafe<Record<string, unknown>[]>(`SELECT * FROM sessions`);
+
+  it.each(["a unit", "an admin"])("is not the token of %s, and signs nobody in", async (who) => {
+    const building = await createBuilding();
+    const token =
+      who === "a unit" ? await signInAsUnit(await createUnit(building.id)) : await signInAsAdmin(await createAdmin("tenant_rep", building.id));
+    expect(await getSession()).not.toBeNull();
+
+    const [row] = await rowsKept();
+    const kept = Object.values(row).filter((value): value is string => typeof value === "string");
+    expect(kept).not.toContain(token);
+    expect(kept).toContain(createHash("sha256").update(token).digest("hex"));
+    for (const value of kept) {
+      requestCookies.set(COOKIE_NAME, value);
+      expect(await getSession()).toBeNull();
+      expect(await getRegisteringUnit()).toBeNull();
+      expect(await accountTag()).toBeNull();
+    }
   });
 });
 
 describe("expired sessions", () => {
   const expire = (token: string) =>
-    prisma.session.update({ where: { token }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    prisma.session.update({ where: { tokenHash: sessionTokenHash(token) }, data: { expiresAt: new Date(Date.now() - 1000) } });
 
   it("are deleted by deleteExpiredSessions, which leaves live ones alone", async () => {
     const building = await createBuilding();
@@ -144,7 +171,7 @@ describe("expired sessions", () => {
 
     expect(await deleteExpiredSessions()).toBe(1);
 
-    expect((await prisma.session.findMany()).map((session) => session.token)).toEqual([live]);
+    expect((await prisma.session.findMany()).map((session) => session.tokenHash)).toEqual([sessionTokenHash(live)]);
   });
 
   it.each(["a unit", "an admin"])("are deleted whenever %s signs in, whoever they belonged to", async (who) => {
@@ -158,8 +185,8 @@ describe("expired sessions", () => {
     const fresh =
       who === "a unit" ? await createUnitSession(unit.id, building.id) : await createAdminSession(admin.id, building.id);
 
-    const tokens = (await prisma.session.findMany()).map((session) => session.token);
-    expect(tokens.sort()).toEqual([live, fresh].sort());
+    const kept = (await prisma.session.findMany()).map((session) => session.tokenHash);
+    expect(kept.sort()).toEqual([live, fresh].map(sessionTokenHash).sort());
   });
 });
 

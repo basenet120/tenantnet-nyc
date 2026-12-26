@@ -28,10 +28,13 @@ export function normalizeEmail(value: unknown): string | null {
   return email;
 }
 
-/** The value trimmed, "" if it was left out, or null if it is not text of at most `max` characters. */
+/**
+ * The value trimmed, "" if it was left out, or null if it is not text of at most `max`
+ * characters that the database can store: Postgres takes no NUL character.
+ */
 export function boundedText(value: unknown, max: number): string | null {
   if (value === undefined || value === null) return "";
-  if (typeof value !== "string" || value.length > max) return null;
+  if (typeof value !== "string" || value.length > max || value.includes("\0")) return null;
   return value.trim();
 }
 

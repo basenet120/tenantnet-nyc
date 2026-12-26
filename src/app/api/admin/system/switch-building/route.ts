@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { audited } from "@/lib/audit-log";
-import { getSession } from "@/lib/auth";
+import { getSession, sessionTokenHash } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { COOKIE_NAME } from "@/lib/constants";
 import { can } from "@/lib/permissions";
@@ -43,14 +43,19 @@ export async function POST(req: NextRequest) {
     }
     if (token && session.buildingId !== membership.buildingId) {
       // The role the account has there is read when the session is next asked for.
-      await prisma.session.updateMany({ where: { token, adminId: session.adminId }, data: { buildingId: membership.buildingId } });
+      await prisma.session.updateMany({ where: { tokenHash: sessionTokenHash(token), adminId: session.adminId }, data: { buildingId: membership.buildingId } });
     }
     return NextResponse.json({ ok: true });
   }
 
-  const { buildingId } = await req.json();
+  const body: unknown = await req.json().catch(() => null);
+  const buildingId = body !== null && typeof body === "object" && "buildingId" in body ? body.buildingId : undefined;
 
-  // null clears the building context (back to system view); anything else names a building
+  // null clears the building context (back to system view); anything else names a building.
+  // Postgres cannot look up a NUL character.
+  if (buildingId !== null && (typeof buildingId !== "string" || !buildingId || buildingId.includes("\0"))) {
+    return NextResponse.json({ error: "buildingId must name a building, or be null" }, { status: 400 });
+  }
   if (buildingId !== null) {
     // Verify building exists
     const building = await prisma.building.findUnique({
@@ -67,7 +72,7 @@ export async function POST(req: NextRequest) {
   if (token && from !== buildingId) {
     await audited(session, async (tx, record) => {
       await tx.session.update({
-        where: { token },
+        where: { tokenHash: sessionTokenHash(token) },
         data: { buildingId },
       });
       // Tenants are told when someone who can read every post comes into their building,

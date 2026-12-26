@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import type { Prisma } from "@/generated/prisma/client";
 import { ACCOUNT_LIMITS, USERNAME_PATTERN, boundedText, normalizeEmail, passwordProblem } from "@/lib/account-input";
-import { getSession } from "@/lib/auth";
+import { getSession, sessionTokenHash } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { messageTags, removeOtherBrowsers, secretsIn } from "@/lib/messages";
@@ -112,9 +112,9 @@ async function wrongCurrentPassword(session: Session, body: Body, storedHash: st
   return null;
 }
 
-/** The session this request came in on. A password change ends every other one. */
-async function currentSessionToken() {
-  return (await cookies()).get(COOKIE_NAME)?.value ?? "";
+/** The session this request came in on, as its row names it. A password change ends every other one. */
+async function currentSessionTokenHash() {
+  return sessionTokenHash((await cookies()).get(COOKIE_NAME)?.value ?? "");
 }
 
 // An admin's address and name are set by whoever invited them, and its role by whoever assigns roles. The password is theirs.
@@ -133,10 +133,10 @@ async function changeAdminPassword(session: Extract<Session, { type: "admin" }>,
   // Whoever else holds a session, or a reset link, for this admin loses it with the old password,
   // and so does every browser that reads its messages, but the one this comes from.
   const passwordHash = await hashPassword(newPassword);
-  const token = await currentSessionToken();
+  const tokenHash = await currentSessionTokenHash();
   await prisma.$transaction(async (tx) => {
     await tx.admin.update({ where: { id: session.adminId }, data: { passwordHash } });
-    await tx.session.deleteMany({ where: { adminId: session.adminId, token: { not: token } } });
+    await tx.session.deleteMany({ where: { adminId: session.adminId, tokenHash: { not: tokenHash } } });
     await tx.passwordResetToken.deleteMany({ where: { adminId: session.adminId } });
     await removeOtherBrowsers(tx, { adminId: session.adminId }, secretsIn(body.messageSecrets));
   });
@@ -243,7 +243,7 @@ async function updateUnit(session: Extract<Session, { type: "unit" }>, body: Bod
     return badRequest("No changes provided");
   }
 
-  const token = await currentSessionToken();
+  const tokenHash = await currentSessionTokenHash();
   try {
     await prisma.$transaction(async (tx) => {
       await tx.unit.update({ where: { id: session.unitId }, data });
@@ -252,7 +252,7 @@ async function updateUnit(session: Extract<Session, { type: "unit" }>, body: Bod
       if (newPassword !== undefined) {
         // Whoever else holds a session for this unit loses it with the old password, and so does
         // every browser that reads its messages, but the one this comes from.
-        await tx.session.deleteMany({ where: { unitId: session.unitId, token: { not: token } } });
+        await tx.session.deleteMany({ where: { unitId: session.unitId, tokenHash: { not: tokenHash } } });
         await removeOtherBrowsers(tx, { unitId: session.unitId }, secretsIn(body.messageSecrets));
       }
     });

@@ -8,6 +8,7 @@ import { POST as messagesRoute } from "@/app/api/messages/route";
 import { POST as registerRoute } from "@/app/api/register/route";
 import { GET as readSettings, PATCH as saveSettings } from "@/app/api/settings/route";
 import type { Prisma } from "@/generated/prisma/client";
+import { sessionTokenHash } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { MESSAGES_API } from "@/lib/message-limits";
@@ -366,7 +367,7 @@ describe("signing out", () => {
     expect((await leave({ messageSecrets: [s.a.kept()!.secret] })).status).toBe(200);
 
     expect(requestCookies.get(COOKIE_NAME)).toBeUndefined();
-    expect(await prisma.session.count({ where: { token: s.a.token } })).toBe(0);
+    expect(await prisma.session.count({ where: { tokenHash: sessionTokenHash(s.a.token) } })).toBe(0);
     expect(await prisma.messageBrowser.count({ where: { id: s.a.id() } })).toBe(0);
     expect(await refusalOf(phone.look())).toBeNull();
   });
@@ -377,7 +378,7 @@ describe("signing out", () => {
 
     expect((await leave(body === "other" ? { messageSecrets: [s.b.kept()!.secret] } : body)).status).toBe(200);
 
-    expect(await prisma.session.count({ where: { token: s.a.token } })).toBe(0);
+    expect(await prisma.session.count({ where: { tokenHash: sessionTokenHash(s.a.token) } })).toBe(0);
     expect(await prisma.messageBrowser.count()).toBe(3);
     // The keys stay in the browser, for the next time this account signs in there.
     expect(await reads(await pageOfUnit(s.unitA, { store: s.a.store }), s.b)).toEqual(["From 3A", "From 5B"]);
@@ -390,7 +391,7 @@ describe("signing out", () => {
     vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(new Error("the database is gone"));
 
     expect((await leave({ messageSecrets: [s.a.kept()!.secret] })).status).toBe(200);
-    expect(await prisma.session.count({ where: { token: s.a.token } })).toBe(0);
+    expect(await prisma.session.count({ where: { tokenHash: sessionTokenHash(s.a.token) } })).toBe(0);
     expect(said.mock.calls).toEqual([["[messages] Could not remove a browser that signed out"]]);
   });
 });
@@ -444,7 +445,7 @@ describe("the pictures a browser keeps of pages it has left", () => {
     expect(await ask(s.a, { action: "remove", browser: s.a.id() })).toEqual([200, '"cache"']);
     expect(await ask(s.a, { action: "look" })).toEqual([403, '"cache"']);
     expect(await ask(s.b, { action: "look", tag: s.a.tag })).toEqual([409, '"cache"']);
-    await prisma.session.deleteMany({ where: { token: s.b.token } });
+    await prisma.session.deleteMany({ where: { tokenHash: sessionTokenHash(s.b.token) } });
     expect(await ask(s.b, { action: "look" })).toEqual([401, '"cache"']);
   });
 });

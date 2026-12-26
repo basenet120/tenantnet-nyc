@@ -197,10 +197,11 @@ const ROWS: Row[] = [
   { ...report, route: "/reports/[id]/print", title: print_report_heading, of: "report", refused: everybodyBut("unit", "rep", "system") },
   { ...report, route: "/reports/[id]/print", title: print_report_heading, of: "nothing", refused: EVERYBODY },
 
-  { ...post, route: "/post/[id]", title: breadcrumb_post, of: "post", refused: ["elsewhere"] },
-  { ...post, route: "/post/[id]", title: breadcrumb_post, of: "organizing", refused: [...MANAGEMENT, "elsewhere"] },
-  { ...post, route: "/post/[id]", title: breadcrumb_post, of: "forTheRep", refused: everybodyBut("unit", "rep", "system", "outside") },
-  { ...post, route: "/post/[id]", title: breadcrumb_post, of: "leftPost", refused: everybodyBut("rep", "system", "outside") },
+  // A system admin who has entered no building is shown no post: entering one is recorded.
+  { ...post, route: "/post/[id]", title: breadcrumb_post, of: "post", refused: ["outside", "elsewhere"] },
+  { ...post, route: "/post/[id]", title: breadcrumb_post, of: "organizing", refused: [...MANAGEMENT, "outside", "elsewhere"] },
+  { ...post, route: "/post/[id]", title: breadcrumb_post, of: "forTheRep", refused: everybodyBut("unit", "rep", "system") },
+  { ...post, route: "/post/[id]", title: breadcrumb_post, of: "leftPost", refused: everybodyBut("rep", "system") },
   { ...post, route: "/post/[id]", title: breadcrumb_post, of: "nothing", refused: EVERYBODY },
   // Of a post it can read, management has no print view; of a draft, nobody.
   { ...post, route: "/post/[id]/print", title: print_post_heading, of: "post", refused: [...MANAGEMENT, "outside", "elsewhere"] },

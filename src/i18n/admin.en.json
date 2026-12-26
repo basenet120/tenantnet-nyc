@@ -125,6 +125,7 @@
   "building_admins": "Admins",
   "building_records": "NYC Public Records",
   "building_recent_posts": "Recent Posts",
+  "building_posts_after_entering": "Enter the building to read its posts. Its tenants are told in their admin log when you do.",
   "signup_form_address": "Building Address",
   "signup_form_borough": "Borough",
   "signup_form_zip": "ZIP Code",
