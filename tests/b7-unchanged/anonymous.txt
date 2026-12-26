@@ -168,6 +168,7 @@ Language:
 English
 EN
 </button>
+<h1>Settings</h1>
 Loading...
 
 ## /send-report

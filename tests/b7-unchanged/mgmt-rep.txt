@@ -701,6 +701,7 @@ Language:
 English
 EN
 </button>
+<h1>Settings</h1>
 Loading...
 <a href="/dashboard">
 Dashboard
