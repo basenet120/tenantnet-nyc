@@ -48,9 +48,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  const { buildingId } = await req.json();
+  const body: unknown = await req.json().catch(() => null);
+  const buildingId = body !== null && typeof body === "object" && "buildingId" in body ? body.buildingId : undefined;
 
-  // null clears the building context (back to system view); anything else names a building
+  // null clears the building context (back to system view); anything else names a building.
+  // Postgres cannot look up a NUL character.
+  if (buildingId !== null && (typeof buildingId !== "string" || !buildingId || buildingId.includes("\0"))) {
+    return NextResponse.json({ error: "buildingId must name a building, or be null" }, { status: 400 });
+  }
   if (buildingId !== null) {
     // Verify building exists
     const building = await prisma.building.findUnique({

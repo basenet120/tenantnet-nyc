@@ -20,12 +20,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { address, borough } = await req.json();
-  if (!address || !borough) {
+  const body: unknown = await req.json().catch(() => null);
+  const { address, borough } = (body !== null && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  if (typeof address !== "string" || !address || typeof borough !== "string" || !borough) {
     return NextResponse.json({ error: "Address and borough required" }, { status: 400 });
   }
 
-  const boroughCode = BOROUGH_CODES[borough];
+  // Only a borough of the list: "constructor" names something of every object too.
+  const boroughCode = Object.hasOwn(BOROUGH_CODES, borough) ? BOROUGH_CODES[borough] : undefined;
   if (!boroughCode) {
     return NextResponse.json({ error: "Invalid borough" }, { status: 400 });
   }
