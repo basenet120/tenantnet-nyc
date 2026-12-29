@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { audited, roleValue } from "@/lib/audit-log";
+import { getSession } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { postVisibilityWhere } from "@/lib/post-filters";
 
 export async function DELETE(
   _request: Request,
@@ -11,24 +14,29 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // mgmt_rep cannot delete comments
-  if (session.role === "mgmt_rep") {
+  // Only a role that holds "moderate" deletes a comment.
+  if (!can(session, "moderate")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const { id } = await params;
-  const buildingId = sessionBuildingId(session);
 
-  // Verify comment's post belongs to building
-  const comment = await prisma.comment.findUnique({
-    where: { id },
-    include: { post: { select: { buildingId: true } } },
+  // A comment is as visible as its post: one on a post this admin may not see is not found.
+  const comment = await prisma.comment.findFirst({
+    where: { id, post: postVisibilityWhere(session) },
+    select: { postId: true, unit: { select: { label: true } }, authorRole: true },
   });
-  if (!comment || (buildingId && comment.post.buildingId !== buildingId)) {
+  if (!comment) {
     return NextResponse.json({ error: "Comment not found" }, { status: 404 });
   }
 
-  await prisma.comment.delete({ where: { id } });
+  await audited(session, async (tx, record) => {
+    // The entry is about the comment's post: whoever may open the post is told whose comment went.
+    // An admin's comment is signed with the role its author had when it was written.
+    const commenter = comment.unit ? { unit: comment.unit.label } : roleValue(comment.authorRole);
+    await record({ kind: "comment_deleted", postId: comment.postId, subjectId: id, details: { commenter } });
+    await tx.comment.delete({ where: { id } });
+  });
 
   return NextResponse.json({ success: true });
 }

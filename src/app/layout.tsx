@@ -3,9 +3,14 @@ import { DM_Sans, Archivo_Black } from "next/font/google";
 import { ToasterProvider } from "@/components/toaster-provider";
 import { I18nProvider } from "@/components/i18n-provider";
 import { AppFooter } from "@/components/app-footer";
-import { Breadcrumb } from "@/components/breadcrumb";
+import { Breadcrumb, BreadcrumbProvider } from "@/components/breadcrumb";
+import { FocusKeeper } from "@/components/focus-keeper";
+import { LeaveOnSignOut } from "@/components/leave-on-sign-out";
 import { NavigationCursor } from "@/components/navigation-cursor";
 import { getAppStrings } from "@/lib/get-app-strings";
+import { accountTag, getSession } from "@/lib/auth";
+import { accessOf } from "@/lib/permissions";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 // DM Sans is our body font. shadcn primitives use font-sans via
@@ -37,11 +42,7 @@ export const viewport: Viewport = {
 // absolute URLs for og:image — without this they fall back to whatever
 // default the hosting platform serves (Vercel's generic icon in our case).
 // Override via NEXT_PUBLIC_SITE_URL when deploying to a different domain.
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://tenantnet.nyc");
+const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -89,7 +90,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { strings, lang, dir } = await getAppStrings();
+  const { t, strings, lang, dir } = await getAppStrings();
+  // The footer lists the links this visitor can use, and the trail at the top names only the
+  // pages that exist for this visitor: they are told what kind of account is
+  // looking and, for an admin, what its role holds. A layout is not rendered again on
+  // navigation, so whatever signs someone in calls router.refresh() to have this read again.
+  const access = accessOf(await getSession());
 
   return (
     <html
@@ -98,19 +104,24 @@ export default async function RootLayout({
       className={`${dmSans.variable} ${archivoBlack.variable}`}
     >
       <head>
-        <link rel="dns-prefetch" href="//centerbeam.proxy.rlwy.net" />
         <link rel="dns-prefetch" href="//fnoiyvxqwrb0zrdo.public.blob.vercel-storage.com" />
       </head>
       <body>
         <I18nProvider strings={strings} lang={lang}>
+          <a href="#content" className="skip-link">{t("a11y_skip")}</a>
           <NavigationCursor />
-          <Breadcrumb />
-          <div className="pb-16">
-            {children}
-          </div>
-          <AppFooter />
+          <FocusKeeper />
+          <LeaveOnSignOut account={await accountTag()} />
+          <BreadcrumbProvider>
+            <Breadcrumb access={access} />
+            {/* The one <main> of every page: a page does not draw its own. */}
+            <main id="content" tabIndex={-1} className="pb-16">
+              {children}
+            </main>
+          </BreadcrumbProvider>
+          <AppFooter access={access} />
+          <ToasterProvider />
         </I18nProvider>
-        <ToasterProvider />
       </body>
     </html>
   );

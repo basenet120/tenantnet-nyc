@@ -1,4 +1,7 @@
 import { getAppStrings } from "@/lib/get-app-strings";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("auth_invalid_title");
 
 export default async function InvalidAuthPage() {
   const { t } = await getAppStrings();

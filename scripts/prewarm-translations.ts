@@ -5,18 +5,36 @@ import { PrismaClient } from "../src/generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "crypto";
-import * as fs from "fs";
-import * as path from "path";
+import landingStrings from "../src/i18n/landing.en.json";
+import { adminStrings, appStrings } from "../src/i18n/strings.js";
+import { LANG_CODES, SUPPORTED_LANGS } from "../src/lib/languages.js";
+import { KEEP_PLACEHOLDERS, readUiTranslation } from "../src/lib/ui-translation.js";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 
-const LANGS = ["es", "zh", "ru", "yi", "ar"] as const;
-const LANG_NAMES: Record<string, string> = {
-  es: "Spanish", zh: "Simplified Chinese", ru: "Russian", yi: "Yiddish", ar: "Arabic",
-};
-const RTL_LANGS = ["yi", "ar"];
+// Thinking is on by default for this model, so replies are read by block type
+// and max_tokens leaves room for it.
+const MODEL = "claude-sonnet-5-5";
+const MAX_TOKENS = 16000;
+
+/** The reply text, or null if the model declined or was cut off before finishing. */
+function completedText(response: Anthropic.Message): string | null {
+  if (response.stop_reason !== "end_turn") return null;
+  const text = response.content
+    .filter((block): block is Anthropic.TextBlock => block.type === "text")
+    .map((block) => block.text)
+    .join("")
+    .trim();
+  return text || null;
+}
+
+// Every language the site has but English, each under the name the app itself gives the
+// model. The list is src/lib/languages.ts: this script keeps none of its own.
+const LANGS = LANG_CODES.filter((code) => code !== "en");
+const LANG_NAMES: Record<string, string> = Object.fromEntries(LANGS.map((code) => [code, SUPPORTED_LANGS[code].label]));
+const RTL_LANGS: string[] = LANGS.filter((code) => SUPPORTED_LANGS[code].dir === "rtl");
 
 function hash(s: string): string {
   return createHash("sha256").update(s).digest("hex").slice(0, 16);
@@ -27,13 +45,14 @@ const CHUNK_SIZE = 50;
 async function translateJsonChunk(
   strings: Record<string, string>,
   toLang: string,
-): Promise<Record<string, string>> {
+): Promise<Record<string, string> | null> {
   const toName = LANG_NAMES[toLang];
   const isRtl = RTL_LANGS.includes(toLang);
 
   const response = await anthropic.messages.create({
-    model: "claude-sonnet-4-6",
-    max_tokens: 8192,
+    model: MODEL,
+    max_tokens: MAX_TOKENS,
+    output_config: { effort: "low" },
     messages: [
       {
         role: "user",
@@ -41,6 +60,7 @@ async function translateJsonChunk(
 Keep all JSON keys exactly as-is. Only translate the string values.
 Write natural, idiomatic ${toName} for a software interface.
 Brand names ("TENANTNET.NYC"), unit numbers ("Unit 3B"), technical terms, and email addresses stay in English.
+${KEEP_PLACEHOLDERS}
 ${isRtl ? "CRITICAL — RTL text rules: Do NOT insert invisible Unicode control characters (LRM, RLM). Do not reverse English brand names." : ""}
 Return valid JSON only. No markdown fences, no explanation.
 
@@ -49,48 +69,40 @@ ${JSON.stringify(strings, null, 2)}`,
     ],
   });
 
-  const block = response.content[0];
-  if (block.type === "text") {
-    let raw = block.text.trim();
-    raw = raw.replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/i, "");
+  const text = completedText(response);
+  if (text !== null) {
+    // Read as the app reads a reply, so that what is stored is what the app would serve:
+    // a string whose placeholders changed in translation keeps its English text.
     try {
-      const parsed = JSON.parse(raw);
-      for (const k of Object.keys(strings)) {
-        if (!parsed[k]) parsed[k] = strings[k];
-      }
-      return parsed;
+      return readUiTranslation(strings, text);
     } catch {
       console.warn(`  [warn] JSON parse failed for ${toLang}, retrying...`);
       // Retry once
       try {
         const retry = await anthropic.messages.create({
-          model: "claude-sonnet-4-6",
-          max_tokens: 8192,
+          model: MODEL,
+          max_tokens: MAX_TOKENS,
+          output_config: { effort: "low" },
           messages: [
             { role: "user", content: `You MUST return ONLY valid JSON. No explanation. Translate these JSON values to ${LANG_NAMES[toLang]}:\n${JSON.stringify(strings)}` },
           ],
         });
-        const rb = retry.content[0];
-        if (rb.type === "text") {
-          const rr = rb.text.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/i, "");
-          const parsed = JSON.parse(rr);
-          for (const k of Object.keys(strings)) {
-            if (!parsed[k]) parsed[k] = strings[k];
-          }
-          return parsed;
+        const retryText = completedText(retry);
+        if (retryText !== null) {
+          return readUiTranslation(strings, retryText);
         }
       } catch {
-        console.warn(`  [warn] retry also failed for ${toLang} — falling back to English`);
+        console.warn(`  [warn] retry also failed for ${toLang}`);
       }
     }
   }
-  return strings;
+  return null;
 }
 
 async function translateJson(
   strings: Record<string, string>,
   toLang: string,
-): Promise<Record<string, string>> {
+): Promise<Record<string, string> | null> {
   const keys = Object.keys(strings);
   if (keys.length <= CHUNK_SIZE) {
     return translateJsonChunk(strings, toLang);
@@ -110,18 +122,22 @@ async function translateJson(
   );
 
   const merged: Record<string, string> = {};
-  for (const r of results) Object.assign(merged, r);
+  for (const r of results) {
+    if (r === null) return null;
+    Object.assign(merged, r);
+  }
   for (const k of keys) {
     if (!merged[k]) merged[k] = strings[k];
   }
   return merged;
 }
 
-async function translateText(text: string, toLang: string): Promise<string> {
+async function translateText(text: string, toLang: string): Promise<string | null> {
   const toName = LANG_NAMES[toLang];
   const response = await anthropic.messages.create({
-    model: "claude-sonnet-4-6",
-    max_tokens: 8192,
+    model: MODEL,
+    max_tokens: MAX_TOKENS,
+    output_config: { effort: "low" },
     messages: [
       {
         role: "user",
@@ -133,8 +149,7 @@ ${text}`,
       },
     ],
   });
-  const block = response.content[0];
-  return block.type === "text" ? block.text.trim() : text;
+  return completedText(response);
 }
 
 async function cacheTranslation(
@@ -142,8 +157,12 @@ async function cacheTranslation(
   sourceType: string,
   sourceId: string,
   sourceText: string,
-  translated: string,
+  translated: string | null,
 ) {
+  if (translated === null) {
+    console.warn(`  [fail] ${sourceType}/${sourceId} → ${lang} not translated; nothing cached`);
+    return;
+  }
   const h = hash(sourceText);
   await prisma.translation.upsert({
     where: {
@@ -159,14 +178,17 @@ async function cacheTranslation(
 async function main() {
   console.log("=== TENANTNET.NYC Translation Pre-Warm ===\n");
 
-  // ─── 1. UI String Files ───────────────────────────────
-  const i18nDir = path.resolve(__dirname, "../src/i18n");
-  const jsonFiles = fs.readdirSync(i18nDir).filter((f) => f.endsWith(".en.json"));
+  // ─── 1. UI Strings ────────────────────────────────────
+  // The objects the app itself translates, under the names it stores them by
+  // (getAppStrings(), getAdminStrings(), the landing page). A translation is found again by
+  // the hash of the whole object, so one made from anything else would never be used.
+  const uiStrings: Record<string, Record<string, string>> = {
+    admin: adminStrings,
+    app: appStrings,
+    landing: landingStrings,
+  };
 
-  for (const file of jsonFiles) {
-    const page = file.replace(".en.json", "");
-    const raw = fs.readFileSync(path.join(i18nDir, file), "utf8");
-    const strings: Record<string, string> = JSON.parse(raw);
+  for (const [page, strings] of Object.entries(uiStrings)) {
     const keyCount = Object.keys(strings).length;
 
     for (const lang of LANGS) {
@@ -186,8 +208,8 @@ async function main() {
 
       console.log(`  [translate] ui/${page} (${keyCount} keys) → ${lang}...`);
       const translated = await translateJson(strings, lang);
-      await cacheTranslation(lang, "ui", page, JSON.stringify(strings), JSON.stringify(translated));
-      console.log(`  [done] ui/${page} → ${lang}`);
+      await cacheTranslation(lang, "ui", page, JSON.stringify(strings), translated && JSON.stringify(translated));
+      if (translated) console.log(`  [done] ui/${page} → ${lang}`);
     }
   }
 

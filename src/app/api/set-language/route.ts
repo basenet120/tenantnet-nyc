@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { SUPPORTED_LANGS, LANG_COOKIE, type LangCode } from "@/lib/i18n";
+import { LANG_COOKIE, isSupportedLang } from "@/lib/i18n";
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const { lang } = body as { lang?: string };
+  const body = await request.json().catch(() => null);
+  const lang: unknown = body?.lang;
 
-  if (!lang || !(lang in SUPPORTED_LANGS)) {
+  if (!isSupportedLang(lang)) {
     return NextResponse.json({ error: "Unsupported language" }, { status: 400 });
   }
 

@@ -5,11 +5,19 @@ import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { generateBuildingRecordUrls } from "../src/lib/nyc-records.js";
 import { generateBuildingEmail } from "../src/lib/building-email.js";
+import { TENANT_REP } from "../src/lib/permissions.js";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  // Both admin accounts below get this password when they are first created. There is no
+  // default: a default would be a password that anyone can read in this file.
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminPassword) {
+    throw new Error("ADMIN_PASSWORD is not set. Set it (and ADMIN_EMAIL) before seeding: the admin accounts are created with it.");
+  }
+
   // 1. Create or find building for 449 West 125th Street
   const buildingData = {
     name: "449 West 125th Street",
@@ -28,6 +36,9 @@ async function main() {
   let building = await prisma.building.findFirst({
     where: { address: buildingData.address },
   });
+  // False when the building was there before this run: it is then given nothing that its
+  // tenant rep did not add.
+  const isNewBuilding = !building;
 
   if (!building) {
     building = await prisma.building.create({
@@ -44,37 +55,41 @@ async function main() {
   }
 
   // 2. Create system admin
-  const adminEmail = process.env.ADMIN_EMAIL || "admin@tenantnet.nyc";
-  const adminPassword = process.env.ADMIN_PASSWORD || "changeme";
+  // Account emails are stored in lowercase (see src/lib/account-input.ts).
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@tenantnet.nyc").trim().toLowerCase();
   const adminHash = await bcrypt.hash(adminPassword, 10);
 
+  // A system admin holds the built-in role of that name (src/lib/permissions.ts), which is
+  // in the code and not in a row: the account is marked, and belongs to no building.
   await prisma.admin.upsert({
     where: { email: adminEmail },
-    update: { role: "system_admin", buildingId: null },
+    update: { isSystemAdmin: true, memberships: { deleteMany: {} } },
     create: {
       email: adminEmail,
       passwordHash: adminHash,
-      role: "system_admin",
-      buildingId: null,
+      isSystemAdmin: true,
       name: "System Admin",
     },
   });
 
   // 3. Create tenant rep for the building
   const repEmail = "rep@tenantnet.nyc";
-  const repPassword = process.env.ADMIN_PASSWORD || "changeme";
-  const repHash = await bcrypt.hash(repPassword, 10);
+  const repHash = await bcrypt.hash(adminPassword, 10);
 
-  await prisma.admin.upsert({
+  // The tenant rep has the built-in role of that name in this building: a membership.
+  const rep = await prisma.admin.upsert({
     where: { email: repEmail },
-    update: { role: "tenant_rep", buildingId: building.id },
+    update: { isSystemAdmin: false },
     create: {
       email: repEmail,
       passwordHash: repHash,
-      role: "tenant_rep",
-      buildingId: building.id,
       name: "Tenant Rep",
     },
+  });
+  await prisma.adminMembership.upsert({
+    where: { adminId_buildingId: { adminId: rep.id, buildingId: building.id } },
+    update: { builtIn: TENANT_REP, roleId: null },
+    create: { adminId: rep.id, buildingId: building.id, builtIn: TENANT_REP },
   });
 
   // 4. Seed 17 units: 1A on floor 1, then 2A-2D through 5A-5D
@@ -123,6 +138,23 @@ async function main() {
     }
   }
 
+  // A building that starts here starts with a mutual-aid section, as one that a system
+  // admin onboards does. A building that exists is left as it is: whether it has such a
+  // section is its tenant rep's to decide, on /admin/sections.
+  if (isNewBuilding) {
+    await prisma.section.create({
+      data: {
+        name: "Mutual Aid",
+        slug: "mutual-aid",
+        description: "Offers, requests and invitations between neighbors",
+        mutualAid: true,
+        tenantOnly: true,
+        sortOrder: 6,
+        buildingId: building.id,
+      },
+    });
+  }
+
   // 6. Generate NYC building records
   const existingRecords = await prisma.buildingRecord.count({
     where: { buildingId: building.id },
@@ -153,7 +185,7 @@ async function main() {
     console.log(`Generated ${recordUrls.length} NYC record links`);
   }
 
-  console.log("Seeded: 1 building, 2 admins (system + tenant rep), 17 units, 5 sections");
+  console.log(`Seeded: 1 building, 2 admins (system + tenant rep), 17 units, 5 sections${isNewBuilding ? " and a mutual-aid section" : ""}`);
 }
 
 main()

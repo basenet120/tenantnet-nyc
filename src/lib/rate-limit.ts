@@ -70,7 +70,25 @@ export function enforceRateLimit(
   action: string,
   opts: RateLimitOptions,
 ): RateLimitResult | null {
+  return enforceRateLimitFor(clientIp(request), action, opts);
+}
+
+/**
+ * Rate-limit a named action for whoever `who` names: `callerKey(session)` for a signed-in
+ * caller, so the limit follows the unit or admin rather than the address they come from.
+ * Returns null if allowed.
+ */
+export function enforceRateLimitFor(
+  who: string,
+  action: string,
+  opts: RateLimitOptions,
+): RateLimitResult | null {
   sweep();
-  const result = rateLimit(`${action}:${clientIp(request)}`, opts);
+  const result = rateLimit(`${action}:${who}`, opts);
   return result.allowed ? null : result;
+}
+
+/** Names the signed-in caller for enforceRateLimitFor. */
+export function callerKey(session: { type: "unit"; unitId: string } | { type: "admin"; adminId: string }): string {
+  return session.type === "unit" ? `unit:${session.unitId}` : `admin:${session.adminId}`;
 }

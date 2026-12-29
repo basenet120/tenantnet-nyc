@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import SystemAdminNav from "@/components/system-admin-nav";
 import { useAdminI18n } from "@/components/admin-i18n-provider";
+import { newYorkDay } from "@/lib/new-york-time";
 
 type Signup = {
   id: string;
@@ -19,8 +20,10 @@ type Signup = {
   createdAt: string;
 };
 
+const STATUS_TEXT = new Set(["pending", "approved", "rejected"]);
+
 export default function SignupsPage() {
-  const { t } = useAdminI18n();
+  const { t, lang } = useAdminI18n();
   const [signups, setSignups] = useState<Signup[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -32,10 +35,10 @@ export default function SignupsPage() {
         setLoading(false);
       })
       .catch(() => {
-        toast.error("Failed to load signups");
+        toast.error(t("signups_load_failed"));
         setLoading(false);
       });
-  }, []);
+  }, [t]);
 
   async function updateStatus(id: string, status: string) {
     const res = await fetch("/api/admin/system/signups", {
@@ -45,9 +48,9 @@ export default function SignupsPage() {
     });
     if (res.ok) {
       setSignups((prev) => prev.map((s) => (s.id === id ? { ...s, status } : s)));
-      toast.success(`Signup ${status}`);
+      toast.success(t("signups_updated"));
     } else {
-      toast.error("Failed to update");
+      toast.error(t("signups_update_failed"));
     }
   }
 
@@ -62,7 +65,7 @@ export default function SignupsPage() {
 
       <div className="mt-8">
         {loading ? (
-          <p className="text-sm text-[var(--color-text-secondary)]">Loading...</p>
+          <p role="status" className="text-sm text-[var(--color-text-secondary)]">{t("mod_loading")}</p>
         ) : signups.length === 0 ? (
           <p className="text-sm text-[var(--color-text-secondary)]">{t("signups_none")}</p>
         ) : (
@@ -72,17 +75,17 @@ export default function SignupsPage() {
                 key={signup.id}
                 className={`card-dark ${signup.status === "pending" ? "border-l-4 border-l-amber" : signup.status === "approved" ? "border-l-4 border-l-sage" : ""}`}
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0 wrap-anywhere">
                     <p className="text-sm font-semibold text-offwhite">{signup.address}</p>
                     <p className="text-xs text-[var(--color-text-secondary)] mt-1">
                       {signup.contactName} &middot; {signup.contactEmail}
-                      {signup.contactPhone && ` &middot; ${signup.contactPhone}`}
+                      {signup.contactPhone && ` · ${signup.contactPhone}`}
                     </p>
                     {signup.borough && (
                       <p className="text-xs text-[var(--color-text-secondary)]">
                         {signup.borough.replace("_", " ")}{signup.zip ? `, ${signup.zip}` : ""}
-                        {signup.unitCount ? ` &middot; ${signup.unitCount} units` : ""}
+                        {signup.unitCount ? ` · ${t("admin_count_units").replace("{count}", String(signup.unitCount))}` : ""}
                       </p>
                     )}
                     {signup.message && (
@@ -97,21 +100,23 @@ export default function SignupsPage() {
                         : signup.status === "approved" ? "badge-sage"
                         : "badge-muted"
                     }`}>
-                      {signup.status}
+                      {STATUS_TEXT.has(signup.status) ? t(`signups_${signup.status as "pending"}`) : signup.status}
                     </span>
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      {new Date(signup.createdAt).toLocaleDateString()}
+                      {newYorkDay(signup.createdAt, lang)}
                     </p>
                     {signup.status === "pending" && (
                       <div className="flex gap-2 mt-1">
                         <button
                           onClick={() => updateStatus(signup.id, "approved")}
+                          aria-label={`${t("signups_approve")}: ${signup.address}`}
                           className="btn btn-primary btn-sm"
                         >
                           {t("signups_approve")}
                         </button>
                         <button
                           onClick={() => updateStatus(signup.id, "rejected")}
+                          aria-label={`${t("signups_reject")}: ${signup.address}`}
                           className="btn btn-outline btn-sm"
                         >
                           {t("signups_reject")}

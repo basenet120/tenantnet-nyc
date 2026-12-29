@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession, sessionBuildingId } from "@/lib/auth";
-import { IMAGE_LIMITS } from "@/lib/constants";
-import { PostStatus } from "@/generated/prisma/client";
-import { sendPostForwardEmail } from "@/lib/email";
-import { getEnglishContent } from "@/lib/i18n";
+import { afterResponse } from "@/lib/after-response";
+import { notifyNewPost } from "@/lib/notifications";
+import { postColumns, postLevelsFor, readPostInput } from "@/lib/post-input";
+import { callerKey, enforceRateLimitFor } from "@/lib/rate-limit";
+import { signature } from "@/lib/roles";
+
+// A post in another language is two calls to the translation model, and every post is
+// something the whole building is shown.
+const POST_RATE_LIMIT = { limit: 20, windowMs: 60 * 60 * 1000 };
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -12,85 +17,46 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // An admin posts with a role that may: a management rep reads the posts open to it and
+  // comments on them, and does not post. The dashboard never offered them the button; this
+  // is the same rule, enforced.
+  if (session.type === "admin" && postLevelsFor(session).length === 0) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const buildingId = sessionBuildingId(session);
   if (!buildingId) {
     return NextResponse.json({ error: "No building context" }, { status: 400 });
   }
 
-  const body = await request.json();
-  const { title, sectionId, content, imageUrls, visibility, language } = body as {
-    title?: string;
-    sectionId?: string;
-    content?: string;
-    imageUrls?: string[];
-    visibility?: "public" | "private";
-    language?: string;
-  };
+  const input = await readPostInput(session, buildingId, await request.json().catch(() => null));
+  if ("refusal" in input) return input.refusal;
 
-  if (!title || !sectionId || !content) {
+  // Counted per unit or admin, once the post is known to be valid.
+  const limited = enforceRateLimitFor(callerKey(session), "post", POST_RATE_LIMIT);
+  if (limited) {
     return NextResponse.json(
-      { error: "Missing required fields: title, sectionId, content" },
-      { status: 400 },
+      { error: "Too many posts. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
     );
   }
-
-  if (imageUrls && imageUrls.length > IMAGE_LIMITS.maxPerPost) {
-    return NextResponse.json(
-      { error: `Maximum ${IMAGE_LIMITS.maxPerPost} images per post` },
-      { status: 400 },
-    );
-  }
-
-  const section = await prisma.section.findUnique({
-    where: { id: sectionId },
-  });
-
-  if (!section || section.buildingId !== buildingId) {
-    return NextResponse.json({ error: "Section not found" }, { status: 404 });
-  }
-
-  const isAdmin = session.type === "admin";
-  const lang = language || "en";
-
-  // Translate title and body to English if not already English
-  const titleContent = await getEnglishContent(title, lang);
-  const bodyContent = await getEnglishContent(content, lang);
 
   const post = await prisma.post.create({
     data: {
-      title: titleContent.original,
-      titleEn: lang !== "en" ? titleContent.english : null,
-      body: bodyContent.original,
-      bodyEn: lang !== "en" ? bodyContent.english : null,
-      language: lang,
-      sectionId,
+      ...(await postColumns(session, input)),
       buildingId,
-      visibility: visibility === "private" ? "private" : "public",
-      ...(isAdmin
-        ? { adminId: session.adminId }
-        : { unitId: session.unitId }),
-      status: !isAdmin && section.hasIssueTracking ? PostStatus.reported : null,
-      images:
-        imageUrls && imageUrls.length > 0
-          ? { create: imageUrls.map((url) => ({ url })) }
-          : undefined,
+      // An admin's post is signed with the role it is written in.
+      ...(session.type === "admin" ? { adminId: session.adminId, ...signature(session) } : { unitId: session.unitId }),
+      images: { create: input.imageUrls.map((url) => ({ url })) },
+      recipients: { create: input.recipientUnitIds.map((unitId) => ({ unitId })) },
     },
   });
 
-  // Auto-forward to admins who have it enabled (fire-and-forget)
-  prisma.admin.findMany({
-    where: {
-      buildingId,
-      autoForwardPosts: true,
-    },
-  }).then((admins) => {
-    for (const admin of admins) {
-      const forwardSections = admin.autoForwardSections as string[];
-      if (forwardSections.length === 0 || forwardSections.includes(sectionId)) {
-        sendPostForwardEmail(admin.email, post.title, section.name, buildingId);
-      }
-    }
-  }).catch(() => {});
+  // Emails to the units and admins who asked for them and may see this post. Nobody but
+  // its author sees a draft, so nobody is told of one until it is posted.
+  if (post.visibility !== "draft") {
+    await afterResponse(() => notifyNewPost(post.id));
+  }
 
   return NextResponse.json({ id: post.id });
 }

@@ -1,6 +1,6 @@
 import { getLang } from "./get-lang";
 import { translateUiStrings, RTL_LANGS } from "./i18n";
-import appStrings from "@/i18n/app.en.json";
+import { appStrings } from "@/i18n/strings";
 
 export type AppStrings = Record<keyof typeof appStrings, string>;
 

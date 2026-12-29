@@ -2,13 +2,15 @@
 
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import Link from "next/link";
 import { LanguagePicker } from "@/components/language-picker";
 import { useAdminI18n } from "@/components/admin-i18n-provider";
+import { useI18n } from "@/components/i18n-provider";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const { t } = useAdminI18n();
+  const { t: tApp } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -28,22 +30,17 @@ export default function AdminLoginPage() {
 
       if (!res.ok) {
         const data = await res.json();
-        const msg = data.error || "Login failed";
-        setError(msg);
-        toast.error(msg);
+        setError(data.error || tApp("login_error"));
         return;
       }
 
-      const data = await res.json();
-      // Redirect based on role
-      if (data.role === "system_admin") {
-        router.push("/admin/system");
-      } else {
-        router.push("/admin");
-      }
+      // An admin that is in a building lands on its admin page. A system admin starts in no
+      // building, and that page sends it on to the system pages.
+      router.push("/admin");
+      // The layouts were rendered before the sign-in. Render them again, for this session.
+      router.refresh();
     } catch {
-      setError("Something went wrong. Please try again.");
-      toast.error("Something went wrong. Please try again.");
+      setError(tApp("login_error"));
     } finally {
       setLoading(false);
     }
@@ -66,8 +63,8 @@ export default function AdminLoginPage() {
 
         {/* Error */}
         {error && (
-          <div className="mb-4 border-2 border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-3">
-            <p className="text-sm font-semibold text-[var(--color-danger)]">{error}</p>
+          <div role="alert" className="mb-4 border-2 border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-3">
+            <p className="text-sm font-semibold text-[var(--color-danger-text)]">{error}</p>
           </div>
         )}
 
@@ -78,10 +75,10 @@ export default function AdminLoginPage() {
             <input
               id="email"
               type="email"
+              autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@tenantnet.nyc"
             />
           </div>
 
@@ -90,10 +87,10 @@ export default function AdminLoginPage() {
             <input
               id="password"
               type="password"
+              autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
             />
           </div>
 
@@ -105,6 +102,12 @@ export default function AdminLoginPage() {
             {loading ? t("manager_login_authenticating") : t("manager_login_sign_in")}
           </button>
         </form>
+
+        <p className="mt-5 text-center text-sm">
+          <Link href="/auth/forgot-password?from=admin" className="text-[var(--color-terracotta-light)]">
+            {tApp("login_forgot_password")}
+          </Link>
+        </p>
 
         <p className="mt-6 text-center text-xs text-[var(--color-text-secondary)]">
           {t("manager_login_authorized")}

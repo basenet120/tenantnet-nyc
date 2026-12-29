@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession, sessionBuildingId } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
+import { canSeeTenantNames, postVisibilityWhere } from "@/lib/post-filters";
 
 export async function GET() {
   const session = await getSession();
@@ -8,26 +9,25 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const buildingId = sessionBuildingId(session);
-
   // SECURITY: mgmt_rep is the management side — the party tenants organize against. They must
-  // not see posts marked `private` (e.g. organizing plans, landlord complaints), nor the
-  // first name of the tenant behind a post (the app attributes posts to units, not people, by
-  // design). Restrict both for mgmt_rep; tenant_rep/system_admin retain full visibility.
-  const isMgmt = session.role === "mgmt_rep";
-
+  // not see a post that is not open to the whole building (e.g. organizing plans, landlord
+  // complaints), nor the first name of the tenant behind a post (the app attributes posts to
+  // units, not people, by design). Both rules live in post-filters.ts, which also keeps a
+  // draft and a post to named units from every admin.
   const posts = await prisma.post.findMany({
-    where: {
-      ...(buildingId ? { buildingId } : {}),
-      ...(isMgmt ? { visibility: "public" } : {}),
-    },
+    where: postVisibilityWhere(session),
     orderBy: { createdAt: "desc" },
+    // The side a post was signed with is for the pages that show a role defined later.
+    omit: { authorSide: true },
     include: {
-      section: true,
-      unit: { select: { id: true, label: true, firstName: !isMgmt } },
-      admin: { select: { id: true, email: true, name: true, role: true } },
+      // Not the whole row: a section's place in the building's order would show a
+      // management rep, by a gap, that a section it is not shown comes in between.
+      section: { select: { id: true, name: true, slug: true, hasIssueTracking: true, tenantOnly: true } },
+      unit: { select: { id: true, label: true, firstName: canSeeTenantNames(session) } },
+      admin: { select: { id: true, email: true, name: true } },
     },
   });
 
-  return NextResponse.json(posts);
+  // An admin's post names its author with the role the post was signed with.
+  return NextResponse.json(posts.map(({ authorRole, ...post }) => ({ ...post, admin: post.admin && { ...post.admin, role: authorRole ?? "" } })));
 }

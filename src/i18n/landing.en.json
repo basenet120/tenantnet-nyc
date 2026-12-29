@@ -81,5 +81,21 @@
   "footer_contact": "Contact",
   "footer_login": "Log In",
   "footer_how": "How It Works",
-  "footer_admin": "Admin"
+  "footer_admin": "Admin",
+  "hero_motion_pause": "Pause motion",
+  "hero_motion_play": "Play motion",
+  "signup_form_address": "Building Address",
+  "signup_form_borough": "Borough",
+  "signup_form_choose": "Select...",
+  "signup_form_zip": "ZIP Code",
+  "signup_form_name": "Your Name",
+  "signup_form_email": "Email",
+  "signup_form_phone": "Phone",
+  "signup_form_units": "Units in Building",
+  "signup_form_message": "Message, such as something about your building",
+  "signup_form_submit": "Request TENANTNET for My Building",
+  "signup_form_submitting": "Submitting...",
+  "signup_form_failed": "Your request could not be sent. Please try again.",
+  "signup_form_done_title": "Request Received",
+  "signup_form_done_text": "We'll review your submission and reach out soon."
 }

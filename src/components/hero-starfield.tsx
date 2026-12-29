@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useHeroMotion } from "./hero-motion";
 
 type Star = {
   x: number;
@@ -41,6 +42,7 @@ function mulberry32(seed: number) {
 }
 
 export function HeroStarfield() {
+  const { still } = useHeroMotion();
   const stars = useMemo<Star[]>(() => {
     const rng = mulberry32(19873);
     const arr: Star[] = [];
@@ -61,6 +63,7 @@ export function HeroStarfield() {
   const [shooter, setShooter] = useState<Shooter | null>(null);
 
   useEffect(() => {
+    if (still) return;
     let timeout: ReturnType<typeof setTimeout> | undefined;
 
     const spawn = () => {
@@ -98,10 +101,10 @@ export function HeroStarfield() {
     return () => {
       if (timeout) clearTimeout(timeout);
     };
-  }, []);
+  }, [still]);
 
   return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+    <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
       {stars.map((s, i) => (
         <span
           key={i}
@@ -117,7 +120,7 @@ export function HeroStarfield() {
           }}
         />
       ))}
-      {shooter && (
+      {shooter && !still && (
         <span
           key={shooter.key}
           className="hero-shooter"
@@ -147,6 +150,9 @@ export function HeroStarfield() {
         }
         .hero-star-twinkle {
           animation: heroStarTwinkle ease-in-out infinite;
+        }
+        [data-still] .hero-star-twinkle {
+          animation-play-state: paused;
         }
         @keyframes heroStarTwinkle {
           0%, 100% { opacity: 0.2; transform: scale(0.85); }

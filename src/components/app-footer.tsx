@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { can, onTenantSide, type Access } from "@/lib/permissions";
 import { useI18n } from "./i18n-provider";
 
-export function AppFooter() {
+/** `access` is the visitor's, read from their session by the layout; null with no session. */
+export function AppFooter({ access }: { access: Access }) {
   const { t } = useI18n();
   const pathname = usePathname();
 
@@ -19,14 +21,14 @@ export function AppFooter() {
     return null;
   }
 
-  const isAdmin = pathname.startsWith("/admin");
-  const isSystem = pathname.startsWith("/admin/system");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tt = t as (key: any) => string;
-  const navItems = isAdmin ? getAdminNav(isSystem, tt) : getTenantNav(tt);
+  const navItems = footerLinks(pathname, access, tt);
+  if (navItems.length === 0) return null;
 
   return (
     <nav
+      aria-label={t("a11y_nav_footer")}
       className="fixed bottom-0 inset-x-0 z-40 border-t border-[var(--color-border)] backdrop-blur-md"
       style={{
         background: "linear-gradient(180deg, rgba(26,26,26,0.85) 0%, rgba(26,26,26,0.95) 100%)",
@@ -40,7 +42,8 @@ export function AppFooter() {
             <Link
               key={item.href}
               href={item.href}
-              className={`relative flex flex-col items-center gap-0.5 py-2.5 px-4 no-underline transition-all ${
+              aria-current={isActive ? "page" : undefined}
+              className={`relative flex min-w-0 flex-col items-center gap-0.5 py-2.5 px-2 sm:px-4 text-center no-underline transition-all ${
                 isActive
                   ? "text-terracotta"
                   : "text-[var(--color-text-secondary)] hover:text-offwhite"
@@ -52,8 +55,8 @@ export function AppFooter() {
                   aria-hidden="true"
                 />
               )}
-              {item.icon}
-              <span className="text-[0.5625rem] font-display uppercase tracking-wider">
+              <span aria-hidden="true">{item.icon}</span>
+              <span className="max-w-full text-[0.5625rem] font-display uppercase tracking-wider wrap-anywhere">
                 {item.label}
               </span>
             </Link>
@@ -64,7 +67,26 @@ export function AppFooter() {
   );
 }
 
-type NavItem = { href: string; label: string; icon: React.ReactNode };
+// `shows`: who can use the page. The APIs behind it refuse what anyone else asks it to do.
+type Shows = (access: Access) => boolean;
+type NavItem = { href: string; label: string; icon: React.ReactNode; shows: Shows };
+
+const EVERYONE: Shows = (access) => access !== null;
+const ADMINS: Shows = (access) => access?.type === "admin";
+// A unit posts, and an admin whose role holds "post". A management rep reads public posts
+// and comments on them: it does not post, moderate or handle door codes.
+const WHO_POSTS: Shows = (access) => access?.type === "unit" || can(access, "post");
+// The admin log is for the tenant side: a building's units, and its admins on that side.
+const TENANT_SIDE: Shows = (access) => access?.type === "unit" || onTenantSide(access);
+const SYSTEM_ADMINS: Shows = (access) => can(access, "manage_buildings");
+
+/** The links the footer shows on `pathname` to a visitor with this access: the ones they can use. */
+export function footerLinks(pathname: string, access: Access, t: (key: string) => string): NavItem[] {
+  const isAdmin = pathname.startsWith("/admin");
+  const isSystem = pathname.startsWith("/admin/system");
+  const navItems = isAdmin ? getAdminNav(isSystem, t) : getTenantNav(t);
+  return navItems.filter((item) => item.shows(access));
+}
 
 function getTenantNav(t: (key: string) => string): NavItem[] {
   return [
@@ -72,16 +94,26 @@ function getTenantNav(t: (key: string) => string): NavItem[] {
       href: "/dashboard",
       label: t("nav_dashboard"),
       icon: <HomeIcon />,
+      shows: EVERYONE,
     },
     {
       href: "/new-post",
       label: t("footer_new_post"),
       icon: <PlusIcon />,
+      shows: WHO_POSTS,
+    },
+    // What the building's admins did. A management rep is shown none of it.
+    {
+      href: "/audit-log",
+      label: t("footer_log"),
+      icon: <LogIcon />,
+      shows: TENANT_SIDE,
     },
     {
       href: "/settings",
       label: t("footer_settings"),
       icon: <SettingsIcon />,
+      shows: EVERYONE,
     },
   ];
 }
@@ -89,17 +121,17 @@ function getTenantNav(t: (key: string) => string): NavItem[] {
 function getAdminNav(isSystem: boolean, t: (key: string) => string): NavItem[] {
   if (isSystem) {
     return [
-      { href: "/admin/system", label: t("nav_dashboard"), icon: <HomeIcon /> },
-      { href: "/admin/system/buildings", label: t("breadcrumb_buildings"), icon: <BuildingIcon /> },
-      { href: "/admin/system/signups", label: t("breadcrumb_signups"), icon: <InboxIcon /> },
-      { href: "/settings", label: t("footer_settings"), icon: <SettingsIcon /> },
+      { href: "/admin/system", label: t("nav_dashboard"), icon: <HomeIcon />, shows: SYSTEM_ADMINS },
+      { href: "/admin/system/buildings", label: t("breadcrumb_buildings"), icon: <BuildingIcon />, shows: SYSTEM_ADMINS },
+      { href: "/admin/system/signups", label: t("breadcrumb_signups"), icon: <InboxIcon />, shows: SYSTEM_ADMINS },
+      { href: "/settings", label: t("footer_settings"), icon: <SettingsIcon />, shows: EVERYONE },
     ];
   }
   return [
-    { href: "/admin", label: t("nav_dashboard"), icon: <HomeIcon /> },
-    { href: "/admin/moderation", label: t("breadcrumb_moderation"), icon: <ShieldIcon /> },
-    { href: "/admin/units", label: t("breadcrumb_units"), icon: <GridIcon /> },
-    { href: "/settings", label: t("footer_settings"), icon: <SettingsIcon /> },
+    { href: "/admin", label: t("nav_dashboard"), icon: <HomeIcon />, shows: ADMINS },
+    { href: "/admin/moderation", label: t("breadcrumb_moderation"), icon: <ShieldIcon />, shows: (access) => can(access, "moderate") },
+    { href: "/admin/units", label: t("breadcrumb_units"), icon: <GridIcon />, shows: (access) => can(access, "door_codes") },
+    { href: "/settings", label: t("footer_settings"), icon: <SettingsIcon />, shows: EVERYONE },
   ];
 }
 
@@ -115,6 +147,14 @@ function PlusIcon() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
       <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
+    </svg>
+  );
+}
+
+function LogIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+      <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
     </svg>
   );
 }

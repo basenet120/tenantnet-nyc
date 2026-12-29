@@ -53,3 +53,6 @@ next-env.d.ts
 # Playwright/screenshots
 .playwright-mcp/
 landing-*.png
+
+# What tests/b7-unchanged.test.ts got when it differs from the kept record
+tests/b7-unchanged/*.now.txt

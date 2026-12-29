@@ -1,21 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "crypto";
 import { prisma } from "./db";
+import { SUPPORTED_LANGS, isSupportedLang, RTL_LANGS, LANG_COOKIE, type LangCode } from "./languages";
+import { KEEP_PLACEHOLDERS, readUiTranslation } from "./ui-translation";
 
-export const SUPPORTED_LANGS = {
-  en: { label: "English", native: "English", dir: "ltr" },
-  es: { label: "Spanish", native: "Español", dir: "ltr" },
-  zh: { label: "Chinese", native: "中文", dir: "ltr" },
-  ru: { label: "Russian", native: "Русский", dir: "ltr" },
-  yi: { label: "Yiddish", native: "ייִדיש", dir: "rtl" },
-  ar: { label: "Arabic", native: "العربية", dir: "rtl" },
-} as const;
-
-export type LangCode = keyof typeof SUPPORTED_LANGS;
-
-export const RTL_LANGS: LangCode[] = ["yi", "ar"];
-
-export const LANG_COOKIE = "tn_lang";
+// The list of languages is kept in ./languages, a file a Client Component can load too.
+export { SUPPORTED_LANGS, isSupportedLang, RTL_LANGS, LANG_COOKIE, type LangCode };
 
 function getClient() {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -29,25 +19,45 @@ function hashContent(content: string): string {
   return createHash("sha256").update(content).digest("hex").slice(0, 16);
 }
 
+// Thinking is on by default for this model, so replies are read by block type,
+// max_tokens leaves room for it, and "low" effort keeps short translations fast.
+const TRANSLATION_MODEL = "claude-haiku-5-5";
+const TRANSLATION_MAX_TOKENS = 16000;
+
+/** The reply text, or null if the model declined or was cut off before finishing. */
+function completedText(response: Anthropic.Message): string | null {
+  if (response.stop_reason !== "end_turn") {
+    console.error(`[i18n] Translation incomplete (stop_reason: ${response.stop_reason})`);
+    return null;
+  }
+  const text = response.content
+    .filter((block): block is Anthropic.TextBlock => block.type === "text")
+    .map((block) => block.text)
+    .join("")
+    .trim();
+  return text || null;
+}
+
 /**
  * Translate a single text string from one language to another.
- * Returns the translated text, or the original on failure.
+ * Returns the translated text, or null on failure so callers never cache a miss.
  */
 async function llmTranslate(
   text: string,
   fromLang: string,
   toLang: string,
-): Promise<string> {
+): Promise<string | null> {
   const client = getClient();
-  if (!client) return text;
+  if (!client) return null;
 
   const fromName = SUPPORTED_LANGS[fromLang as LangCode]?.label ?? fromLang;
   const toName = SUPPORTED_LANGS[toLang as LangCode]?.label ?? toLang;
 
   try {
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 4096,
+      model: TRANSLATION_MODEL,
+      max_tokens: TRANSLATION_MAX_TOKENS,
+      output_config: { effort: "low" },
       messages: [
         {
           role: "user",
@@ -62,35 +72,34 @@ ${text}`,
       ],
     });
 
-    const block = response.content[0];
-    if (block.type === "text") return block.text.trim();
-    return text;
+    return completedText(response);
   } catch (err) {
     console.error("[i18n] Translation failed:", err);
-    return text;
+    return null;
   }
 }
 
 /**
  * Translate a JSON object of UI strings from English to target language.
- * Returns translated object with same keys.
+ * Returns translated object with same keys, or null on failure.
  */
 const CHUNK_SIZE = 50; // Max keys per LLM call to stay within token limits
 
 async function llmTranslateJsonChunk(
   strings: Record<string, string>,
   toLang: string,
-): Promise<Record<string, string>> {
+): Promise<Record<string, string> | null> {
   const client = getClient();
-  if (!client) return strings;
+  if (!client) return null;
 
   const toName = SUPPORTED_LANGS[toLang as LangCode]?.label ?? toLang;
   const isRtl = RTL_LANGS.includes(toLang as LangCode);
 
   try {
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 8192,
+      model: TRANSLATION_MODEL,
+      max_tokens: TRANSLATION_MAX_TOKENS,
+      output_config: { effort: "low" },
       messages: [
         {
           role: "user",
@@ -98,6 +107,7 @@ async function llmTranslateJsonChunk(
 Keep all JSON keys exactly as-is. Only translate the string values.
 Write natural, idiomatic ${toName} for a software interface.
 Brand names ("TENANTNET.NYC"), unit numbers ("Unit 3B"), and technical terms stay in English.
+${KEEP_PLACEHOLDERS}
 ${isRtl ? "CRITICAL — RTL text rules: Do NOT insert invisible Unicode control characters (LRM, RLM). Do not reverse English brand names." : ""}
 Return valid JSON only. No markdown fences, no explanation.
 
@@ -106,27 +116,19 @@ ${JSON.stringify(strings, null, 2)}`,
       ],
     });
 
-    const block = response.content[0];
-    if (block.type === "text") {
-      let raw = block.text.trim();
-      raw = raw.replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/i, "");
-      const parsed = JSON.parse(raw);
-      for (const k of Object.keys(strings)) {
-        if (!parsed[k]) parsed[k] = strings[k];
-      }
-      return parsed;
-    }
-    return strings;
+    const text = completedText(response);
+    if (text === null) return null;
+    return readUiTranslation(strings, text);
   } catch (err) {
     console.error("[i18n] JSON translation chunk failed:", err);
-    return strings;
+    return null;
   }
 }
 
 async function llmTranslateJson(
   strings: Record<string, string>,
   toLang: string,
-): Promise<Record<string, string>> {
+): Promise<Record<string, string> | null> {
   const keys = Object.keys(strings);
 
   // Small enough to translate in one call
@@ -149,6 +151,7 @@ async function llmTranslateJson(
 
   const merged: Record<string, string> = {};
   for (const result of results) {
+    if (result === null) return null;
     Object.assign(merged, result);
   }
   // Backfill any missing keys
@@ -159,6 +162,16 @@ async function llmTranslateJson(
 }
 
 // ─── Cached content translation ──────────────────────────
+
+// A failed translation is never stored, so it is retried later, but not on every
+// request: the same text is left alone for a while on this instance.
+const RETRY_AFTER_MS = 10 * 60 * 1000;
+const recentFailures = new Map<string, number>();
+
+function failedRecently(key: string): boolean {
+  const failedAt = recentFailures.get(key);
+  return failedAt !== undefined && Date.now() - failedAt < RETRY_AFTER_MS;
+}
 
 /**
  * Translate content with DB caching.
@@ -190,8 +203,15 @@ export async function translateCached(
 
   if (cached) return cached.content;
 
-  // Generate translation
+  // Generate translation; on failure show the source text and try again later
+  const failureKey = `${toLang}:${sourceType}:${sourceId}:${hash}`;
+  if (failedRecently(failureKey)) return text;
   const translated = await llmTranslate(text, "en", toLang);
+  if (translated === null) {
+    recentFailures.set(failureKey, Date.now());
+    return text;
+  }
+  recentFailures.delete(failureKey);
 
   // Cache (upsert to handle race conditions)
   await prisma.translation.upsert({
@@ -247,7 +267,14 @@ export async function translateUiStrings(
     }
   }
 
+  const failureKey = `${toLang}:ui:${page}:${hash}`;
+  if (failedRecently(failureKey)) return strings;
   const translated = await llmTranslateJson(strings, toLang);
+  if (translated === null) {
+    recentFailures.set(failureKey, Date.now());
+    return strings;
+  }
+  recentFailures.delete(failureKey);
 
   await prisma.translation.upsert({
     where: {
@@ -258,7 +285,9 @@ export async function translateUiStrings(
         sourceHash: hash,
       },
     },
-    update: {},
+    // A row is already there when it did not parse (or another request has just stored
+    // one): replace it, or a page that does not parse is translated again on every request.
+    update: { content: JSON.stringify(translated) },
     create: {
       lang: toLang,
       sourceType: "ui",
@@ -280,7 +309,7 @@ export async function translateToEnglish(
   fromLang: string,
 ): Promise<string> {
   if (fromLang === "en") return text;
-  return llmTranslate(text, fromLang, "en");
+  return (await llmTranslate(text, fromLang, "en")) ?? text;
 }
 
 /**

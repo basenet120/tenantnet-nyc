@@ -9,15 +9,22 @@ datasource db {
 
 // ─── Enums ───────────────────────────────────────────────
 
-enum AdminRole {
-  system_admin
-  tenant_rep
-  mgmt_rep
+// The side of a building a role is on: the tenant side, or the management side, which is
+// the landlord's. It is the wall of src/lib/permissions.ts, and a role never changes sides
+// (trigger "roles_keep_their_side", which Prisma cannot express here and which exists only
+// in the migration SQL).
+enum RoleSide {
+  tenant
+  management
 }
 
+// Who a post is for. The rule is postVisibilityWhere() in src/lib/post-filters.ts: nothing
+// else reads this column to decide who sees a post.
 enum PostVisibility {
-  public
-  private
+  building   // every unit and every admin of its building ("public" until December 2026)
+  admin_only // its author and the tenant side's admins ("private" until December 2026)
+  units      // its author and the units named in post_recipients
+  draft      // its author alone, until the author posts it
 }
 
 enum PostStatus {
@@ -41,6 +48,21 @@ enum BuildingType {
   coop
   condo
   other
+}
+
+// Where a sent report stands. "opened" is set by the tracking (first open or followed link);
+// "replied", "resolved" and "unresolved" are marked by hand by the sender or the tenant rep.
+enum ReportStatus {
+  sent
+  opened
+  replied
+  resolved
+  unresolved
+}
+
+enum EmailEventKind {
+  open
+  click
 }
 
 enum RecordType {
@@ -76,14 +98,29 @@ model Building {
   managementPhone   String?      @map("management_phone")
   managementEmail   String?      @map("management_email")
   replyEmail        String?      @unique @map("reply_email")
+  // Where the building's public page is: /building/<publicSlug>. Null, as for every building
+  // until its tenant rep opens the page: there is none. It is read and set in
+  // src/lib/public-page.ts and nowhere else.
+  publicSlug        String?      @unique @map("public_slug")
   createdAt         DateTime     @default(now()) @map("created_at")
   updatedAt         DateTime     @updatedAt @map("updated_at")
 
   units    Unit[]
-  admins   Admin[]
+  memberships AdminMembership[]
   sections Section[]
   posts    Post[]
   records  BuildingRecord[]
+  reports  Report[]
+  reportThreads ReportThread[]
+  skillListings  SkillListing[]
+  localResources LocalResource[]
+  governance     BuildingGovernance?
+  meetings       Meeting[]
+  motions        Motion[]
+  offices        OfficeHolder[]
+  committees     Committee[]
+  figures        FinancialFigure[]
+  messageAccounts MessageAccount[]
 
   @@map("buildings")
 }
@@ -133,7 +170,9 @@ model Unit {
   isRegistered Boolean  @default(false) @map("is_registered")
   firstName    String?  @map("first_name")
   lastName     String?  @map("last_name")
-  email        String?
+  // Stored in lowercase: sign-in compares in lowercase, and the database refuses anything
+  // else (CHECK "units_email_lowercase", which Prisma cannot express here).
+  email        String?  @unique
   username     String?  @unique
   passwordHash String?  @map("password_hash")
   phone        String?
@@ -149,30 +188,92 @@ model Unit {
   sessions Session[]
   posts    Post[]
   comments Comment[]
+  passwordResetTokens PasswordResetToken[]
+  reports  Report[]
+  postsNamedIn PostRecipient[]
+  skillListing SkillListing?
+  offices  OfficeHolder[]
+  committeeSeats CommitteeSeat[]
+  weight         UnitWeight?
+  messageAccounts MessageAccount[]
 
   @@unique([buildingId, label])
   @@map("units")
 }
 
+// An admin account: a person who signs in with an address and a password. What it may do
+// is not on this row. It has a role in each building it belongs to (admin_memberships), or
+// it is a system admin, who belongs to none. src/lib/permissions.ts says what a role holds.
 model Admin {
-  id                  String    @id @default(uuid())
-  email               String    @unique
-  passwordHash        String    @map("password_hash")
-  role                AdminRole @default(tenant_rep)
-  buildingId          String?   @map("building_id")
-  name                String?
-  invitedBy           String?   @map("invited_by")
-  autoForwardPosts    Boolean   @default(false) @map("auto_forward_posts")
-  autoForwardSections Json      @default("[]") @map("auto_forward_sections")
-  notifyDigest        Boolean   @default(false) @map("notify_digest")
-  createdAt           DateTime  @default(now()) @map("created_at")
+  id            String   @id @default(uuid())
+  // Stored in lowercase, like units.email (CHECK "admins_email_lowercase").
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  // True: the platform's own operator, with the built-in role "system_admin". No route sets
+  // it: the seed does. A system admin has no membership, and is given none.
+  isSystemAdmin Boolean  @default(false) @map("is_system_admin")
+  name          String?
+  invitedBy     String?  @map("invited_by")
+  createdAt     DateTime @default(now()) @map("created_at")
 
-  building Building? @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  memberships AdminMembership[]
   sessions Session[]
   posts    Post[]
   comments Comment[]
+  passwordResetTokens PasswordResetToken[]
+  reports  Report[]
 
   @@map("admins")
+}
+
+// A role a system admin defined: a name and the permissions it holds, each one a code from
+// PERMISSIONS in src/lib/permissions.ts. The three built-in roles are not rows: they are
+// defined in that file. What the database itself refuses (all of it only in the migration
+// SQL, because Prisma cannot express it):
+// - a role on the management side that holds anything but what that side may hold
+//   (CHECK "roles_management_side");
+// - a change of side (trigger "roles_keep_their_side");
+// - a name that could be read as a code (CHECK "roles_name_not_a_code").
+// A role somebody holds is not deleted: admin_memberships.role_id restricts it.
+model Role {
+  id          String   @id @default(uuid())
+  // As the system admin typed it, and shown as typed.
+  name        String   @unique
+  side        RoleSide
+  permissions String[]
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  memberships AdminMembership[]
+
+  @@map("roles")
+}
+
+// The role an admin account has in one building, and the email it asked for there. An
+// account has at most one row a building, and acts in one building at a time: the one its
+// session is in (sessions.building_id). The role is a built-in one ("tenant_rep" or
+// "mgmt_rep") or one a system admin defined, never both and never neither (CHECK
+// "admin_memberships_one_role", and CHECK "admin_memberships_built_in" for the two keys,
+// which exist only in the migration SQL).
+model AdminMembership {
+  id                  String   @id @default(uuid())
+  adminId             String   @map("admin_id")
+  buildingId          String   @map("building_id")
+  builtIn             String?  @map("built_in")
+  roleId              String?  @map("role_id")
+  autoForwardPosts    Boolean  @default(false) @map("auto_forward_posts")
+  autoForwardSections Json     @default("[]") @map("auto_forward_sections")
+  notifyDigest        Boolean  @default(false) @map("notify_digest")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  admin    Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  role     Role?    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  messageAccount MessageAccount?
+
+  @@unique([adminId, buildingId])
+  @@index([buildingId])
+  @@map("admin_memberships")
 }
 
 model Session {
@@ -180,7 +281,9 @@ model Session {
   unitId     String?  @map("unit_id")
   adminId    String?  @map("admin_id")
   buildingId String?  @map("building_id")
-  token      String   @unique
+  // The SHA-256 of the token, in hex. The token itself is in the browser's cookie and
+  // nowhere else, so nothing that reads this table can be used to sign in.
+  tokenHash  String   @unique @map("token_hash")
   expiresAt  DateTime @map("expires_at")
   createdAt  DateTime @default(now()) @map("created_at")
 
@@ -188,6 +291,22 @@ model Session {
   admin Admin? @relation(fields: [adminId], references: [id], onDelete: Cascade)
 
   @@map("sessions")
+}
+
+// A link that lets one account choose a new password. Only the SHA-256 hash of the token is
+// stored: the token itself exists in the emailed link and nowhere else. A row belongs to a
+// unit or to an admin, and is deleted when it is used or when that account's password changes.
+model PasswordResetToken {
+  tokenHash String   @id @map("token_hash")
+  unitId    String?  @map("unit_id")
+  adminId   String?  @map("admin_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  unit  Unit?  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  admin Admin? @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
 }
 
 model Section {
@@ -198,6 +317,15 @@ model Section {
   description      String  @default("")
   hasIssueTracking Boolean @default(false) @map("has_issue_tracking")
   sortOrder        Int     @default(0) @map("sort_order")
+  // True: the section, and every post and comment in it, is for the tenant side only. A
+  // management rep is never shown it or told that it exists: sectionVisibilityWhere() and
+  // postVisibilityWhere() in src/lib/post-filters.ts.
+  tenantOnly       Boolean @default(false) @map("tenant_only")
+  // True: a mutual-aid section, where neighbours offer and ask for help. Its posts never
+  // get a status, and it is always tenant-only and never issue-tracking: the database
+  // refuses anything else (CHECK "sections_mutual_aid_kind", which Prisma cannot express
+  // here and which exists only in the migration SQL).
+  mutualAid        Boolean @default(false) @map("mutual_aid")
 
   building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   posts    Post[]
@@ -219,7 +347,13 @@ model Post {
   language   String         @default("en")
   isPinned   Boolean        @default(false) @map("is_pinned")
   status     PostStatus?
-  visibility PostVisibility @default(public)
+  visibility PostVisibility @default(building)
+  // An admin's post is signed with the role its author had in this building when it was
+  // written, as roleStamp() in src/lib/permissions.ts writes one, and with the side that
+  // role was on. A role can be changed or taken away afterwards: the post goes on saying
+  // who wrote it. Both are null for a unit's post.
+  authorRole String?        @map("author_role")
+  authorSide RoleSide?      @map("author_side")
   createdAt  DateTime       @default(now()) @map("created_at")
   updatedAt  DateTime       @updatedAt @map("updated_at")
 
@@ -229,8 +363,25 @@ model Post {
   admin    Admin?    @relation(fields: [adminId], references: [id])
   comments Comment[]
   images   Image[]
+  recipients PostRecipient[]
 
+  @@index([buildingId])
   @@map("posts")
+}
+
+// A unit that a post with visibility "units" is addressed to. The post's author chooses
+// them; a row counts for nothing on a post of any other visibility.
+model PostRecipient {
+  id     String @id @default(uuid())
+  postId String @map("post_id")
+  unitId String @map("unit_id")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, unitId])
+  @@index([unitId])
+  @@map("post_recipients")
 }
 
 model Comment {
@@ -241,6 +392,9 @@ model Comment {
   body      String
   bodyEn    String?  @map("body_en")
   language  String   @default("en")
+  // The role an admin had when it wrote the comment, and that role's side: as on a post.
+  authorRole String?   @map("author_role")
+  authorSide RoleSide? @map("author_side")
   createdAt DateTime @default(now()) @map("created_at")
 
   post   Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
@@ -262,6 +416,634 @@ model Image {
   comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@map("images")
+}
+
+// A report emailed to management or a city agency from /send-report, kept as it was sent.
+// It is evidence: no code edits its text or deletes it, and the database refuses a change to
+// the recipient, the subject, the message or the time (trigger "reports_keep_what_was_sent",
+// which Prisma cannot express here and which exists only in the migration SQL). The status
+// and the thread may change. Who may read one is reportVisibilityWhere() in
+// src/lib/reports.ts: the sender, the tenant rep and a system admin inside the building.
+model Report {
+  id         String       @id @default(uuid())
+  buildingId String       @map("building_id")
+  // The sender: a unit (the household, as everywhere) or an admin of the tenant side.
+  unitId     String?      @map("unit_id")
+  adminId    String?      @map("admin_id")
+  // The admin's role when it sent the report, as roleStamp() in src/lib/permissions.ts
+  // writes one: the key of a built-in role, or the name a defined role had then. Null for a
+  // unit's report.
+  senderRole String?      @map("sender_role")
+  recipient  String
+  subject    String
+  message    String
+  // Who was sent a copy. Their addresses are not kept.
+  copyToSender    Boolean @default(false) @map("copy_to_sender")
+  copyToTenantRep Boolean @default(false) @map("copy_to_tenant_rep")
+  status     ReportStatus @default(sent)
+  threadId   String?      @map("thread_id")
+  // SHA-256 of the token in the address of the tracking image, which only the recipient's
+  // copy carries. The token itself is in that email and nowhere else.
+  openTokenHash String?   @unique @map("open_token_hash")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  building Building      @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unit     Unit?         @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  admin    Admin?        @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  thread   ReportThread? @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  statusChanges ReportStatusChange[]
+  links    ReportLink[]
+  events   EmailEvent[]
+
+  @@index([buildingId, createdAt])
+  @@map("reports")
+}
+
+// Reports about the same issue, put together by the tenant rep in the building's inbox.
+model ReportThread {
+  id         String   @id @default(uuid())
+  buildingId String   @map("building_id")
+  title      String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  reports  Report[]
+
+  @@map("report_threads")
+}
+
+// Each time a report's status was marked by hand, for the timeline on the report. Rows are
+// only ever added.
+model ReportStatusChange {
+  id        String       @id @default(uuid())
+  reportId  String       @map("report_id")
+  createdAt DateTime     @default(now()) @map("created_at")
+  from      ReportStatus
+  to        ReportStatus
+  // Who marked it: "unit" for the sender's household, or the admin's role as roleStamp()
+  // writes one. Never an account.
+  markedBy  String       @map("marked_by")
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, createdAt])
+  @@map("report_status_changes")
+}
+
+// A link in a report's text, as the recipient's copy carries it: an address on this site
+// that redirects to `url`, and to nothing else. Only the hash of its token is kept.
+model ReportLink {
+  id        String @id @default(uuid())
+  reportId  String @map("report_id")
+  tokenHash String @unique @map("token_hash")
+  url       String
+
+  report Report       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  events EmailEvent[]
+
+  @@map("report_links")
+}
+
+// The recipient's copy of a report was opened (its tracking image was loaded) or one of its
+// links was followed. What is kept about whoever asked: the time, a coarse region (a country
+// and a state, from the platform) and the kind of program. Never an IP address, and never
+// the user-agent text itself. Rows are only ever added.
+model EmailEvent {
+  id         String         @id @default(uuid())
+  reportId   String         @map("report_id")
+  kind       EmailEventKind
+  // The link that was followed, for a click.
+  linkId     String?        @map("link_id")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  // "US-NY" or "US". Null when the platform did not say.
+  region     String?
+  // One of the classes agentClass() in src/lib/report-tracking.ts gives.
+  agentClass String         @map("agent_class")
+
+  report Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  link   ReportLink? @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, createdAt])
+  @@map("email_events")
+}
+
+// What an admin did, when, and in which role. Written through audited() in
+// src/lib/audit-log.ts and never changed afterwards: no code updates or deletes a row, and
+// the database refuses both (trigger "audit_log_append_only", which Prisma cannot express
+// here and which exists only in the migration SQL).
+//
+// There are no relations on purpose. An entry outlives the post, the comment, the unit, the
+// admin and the building it names, so every id below is a plain value, not a foreign key.
+model AuditLogEntry {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now()) @map("created_at")
+  // The building of the thing acted on. Null: it belongs to no building (a signup request).
+  buildingId String?  @map("building_id")
+  // What happened. Its wording is the string "audit_kind_<kind>" among the app's strings.
+  kind       String
+  // The admin's role when they acted, and their id. The role is shown; the id never is.
+  // The role is written as roleStamp() in src/lib/permissions.ts writes one: the key of a
+  // built-in role, or the name a defined role had then.
+  actorRole  String   @map("actor_role")
+  actorId    String   @map("actor_id")
+  // The post the entry is about, if any: readers who may open it are shown its title.
+  postId     String?  @map("post_id")
+  // The unit the entry concerns (the post's author, the unit whose code was rotated).
+  unitId     String?  @map("unit_id")
+  // The row acted on when it is not that post (a comment, a section, an admin). Never shown.
+  subjectId  String?  @map("subject_id")
+  // True: `details` are for that unit, the tenant rep and a system admin only.
+  restricted Boolean  @default(false)
+  // Values for the line "audit_detail_<kind>". Never a title, a body, a name or an address.
+  details    Json     @default("{}")
+
+  @@index([buildingId, createdAt])
+  @@map("audit_log")
+}
+
+// ─── Document vault ──────────────────────────────────────
+
+// Who a building's document is for. Each level adds readers to the one before it.
+enum VaultAudience {
+  // The tenant rep, and a system admin who has entered the building.
+  reps
+  // Also every unit of the building.
+  tenants
+  // Also the management rep.
+  everyone
+}
+
+// A file in the document vault. It is a unit's own (unitId and ownerSince set, no audience)
+// or the building's (audience set, no unit): CHECK "vault_documents_owner", which Prisma
+// cannot express here and which exists only in the migration SQL. Who may see one is
+// vaultWhere() in src/lib/vault.ts and nothing else.
+//
+// The file itself is in the private Blob store at `pathname`, and this row is the only
+// record that it is there. So there are no relations, on purpose: nothing deletes a row by
+// cascade, and src/lib/vault.ts deletes one only after its file.
+model VaultDocument {
+  id          String         @id @default(uuid())
+  buildingId  String         @map("building_id")
+  // The unit whose document this is. Null: a document of the building.
+  unitId      String?        @map("unit_id")
+  // That unit's qr_token_created_at when the document was stored. A rotated door code
+  // starts a new account, and this stops matching: the document is nobody's from then on.
+  ownerSince  DateTime?      @map("owner_since")
+  audience    VaultAudience?
+  // As the uploader typed it. Never in the file's address, an audit entry or a log line.
+  title       String
+  contentType String         @map("content_type")
+  // The size the upload was authorized for, then the size of what was stored.
+  sizeBytes   Int            @map("size_bytes")
+  pathname    String         @unique
+  createdAt   DateTime       @default(now()) @map("created_at")
+  // Null until the server has seen the file in the store: nobody is shown it before.
+  storedAt    DateTime?      @map("stored_at")
+  // Set when it is deleted: nobody is shown it again, and the row goes once its file has.
+  removedAt   DateTime?      @map("removed_at")
+
+  @@index([buildingId, unitId])
+  @@map("vault_documents")
+}
+
+// ─── Mutual aid ──────────────────────────────────────────
+
+// What a household says it can help its neighbours with: the skills directory. A unit has
+// no row until it adds one, and at most one. It belongs to a household, not to an
+// apartment: ownerSince is the unit's qr_token_created_at when the row was last saved, a
+// rotated door code changes that column, and the row is nobody's from then on. Who is shown
+// a row is in src/lib/mutual-aid.ts and nowhere else.
+model SkillListing {
+  id         String   @id @default(uuid())
+  buildingId String   @map("building_id")
+  unitId     String   @unique @map("unit_id")
+  ownerSince DateTime @map("owner_since")
+  // Codes from SKILLS in src/lib/mutual-aid-limits.ts, worded by the strings "skill_<code>".
+  skills     String[]
+  // As the household typed it. Never in an audit entry, an email or a log line.
+  note       String   @default("")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unit     Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([buildingId])
+  @@map("skill_listings")
+}
+
+// A business or a service near a building that its tenants recommend to each other, kept
+// by the tenant rep. Never a person: the form says so. Read by the tenant side of the
+// building only (src/lib/mutual-aid.ts).
+model LocalResource {
+  id          String   @id @default(uuid())
+  buildingId  String   @map("building_id")
+  name        String
+  description String   @default("")
+  phone       String?
+  address     String?
+  // An http or https address, as new URL() wrote it. Nothing else is stored here.
+  url         String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@index([buildingId])
+  @@map("local_resources")
+}
+
+// ─── Associations and boards ─────────────────────────────
+
+// How a building governs itself. A system admin chooses it. Who reads anything below is in
+// src/lib/governance.ts and nowhere else.
+enum GovernanceMode {
+  none
+  association
+  coop
+  condo
+}
+
+// What share of the votes cast (yes and no) a motion needs. The arithmetic is in
+// src/lib/votes.ts.
+enum MajorityRule {
+  more_than_half
+  two_thirds
+  three_quarters
+}
+
+enum MotionStatus {
+  draft
+  open
+  closed
+}
+
+enum MotionOutcome {
+  passed
+  failed
+  no_quorum
+}
+
+enum VoteChoice {
+  yes
+  no
+  abstain
+}
+
+enum Office {
+  president
+  vice_president
+  secretary
+  treasurer
+}
+
+// A building's mode and its voting rules. No row is the same as "none". It is a table of its
+// own, and not columns of buildings, so that nothing that reads a building hands its mode to
+// a management rep, who is not told that a tenant association exists.
+model BuildingGovernance {
+  id            String         @id @default(uuid())
+  buildingId    String         @unique @map("building_id")
+  mode          GovernanceMode @default(none)
+  // At least this share of the weight that may vote has to vote (10 to 100: CHECK
+  // "building_governance_quorum", only in the migration SQL).
+  quorumPercent Int            @default(50) @map("quorum_percent")
+  majorityRule  MajorityRule   @default(more_than_half) @map("majority_rule")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@map("building_governance")
+}
+
+// A meeting with its agenda. Once minutes are published the database refuses a change to it
+// (trigger "meetings_keep_what_was_published", only in the migration SQL).
+model Meeting {
+  id           String         @id @default(uuid())
+  buildingId   String         @map("building_id")
+  // The mode the building was in when the meeting was called. Never changes: what an
+  // association wrote is not opened to management by a later change of mode.
+  mode         GovernanceMode
+  // A closed session, for whoever holds "board" and nobody else. Chosen when it is called
+  // and never changed, either way (trigger "meetings_keep_what_was_published"); only a
+  // board has one (CHECK "meetings_closed_is_a_boards"); no motion belongs to one (trigger
+  // "motions_never_of_a_closed_session").
+  closed       Boolean        @default(false)
+  title        String
+  startsAt     DateTime       @map("starts_at")
+  place        String         @default("")
+  agenda       String         @default("")
+  // Minutes, or a correction, being written: for whoever keeps the meeting and nobody else.
+  minutesDraft String         @default("") @map("minutes_draft")
+  // As roleStamp() in src/lib/permissions.ts writes a role. Never an account.
+  calledByRole String         @map("called_by_role")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  building Building         @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  minutes  MeetingMinutes[]
+  motions  Motion[]
+
+  @@index([buildingId, startsAt])
+  @@map("meetings")
+}
+
+// Published minutes: the first row of a meeting, and each correction to them, a row after
+// it. Rows are only ever added (trigger "meeting_minutes_append_only").
+model MeetingMinutes {
+  id              String   @id @default(uuid())
+  meetingId       String   @map("meeting_id")
+  body            String
+  publishedByRole String   @map("published_by_role")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId, createdAt])
+  @@map("meeting_minutes")
+}
+
+// A motion: a draft, then open for voting, then closed. What it says, who may vote and the
+// rules it is decided by are fixed when it opens, and everything when it closes (trigger
+// "motions_keep_what_was_voted").
+model Motion {
+  id            String         @id @default(uuid())
+  buildingId    String         @map("building_id")
+  mode          GovernanceMode
+  meetingId     String?        @map("meeting_id")
+  title         String
+  body          String         @default("")
+  // False: a roll call, where the building sees how each unit voted. True: no row says how a
+  // unit voted (src/lib/motions.ts says what whoever runs the database could still work out).
+  anonymous     Boolean        @default(false)
+  status        MotionStatus   @default(draft)
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  // Set when it opens.
+  openedAt       DateTime?     @map("opened_at")
+  openedByRole   String?       @map("opened_by_role")
+  quorumPercent  Int?          @map("quorum_percent")
+  majorityRule   MajorityRule? @map("majority_rule")
+  eligibleUnits  Int?          @map("eligible_units")
+  eligibleWeight Decimal?      @map("eligible_weight") @db.Decimal(16, 4)
+
+  // Set when it closes. Empty until then: no running count is kept here.
+  closedAt      DateTime?      @map("closed_at")
+  closedByRole  String?        @map("closed_by_role")
+  outcome       MotionOutcome?
+  yesUnits      Int?           @map("yes_units")
+  noUnits       Int?           @map("no_units")
+  abstainUnits  Int?           @map("abstain_units")
+  yesWeight     Decimal?       @map("yes_weight") @db.Decimal(16, 4)
+  noWeight      Decimal?       @map("no_weight") @db.Decimal(16, 4)
+  abstainWeight Decimal?       @map("abstain_weight") @db.Decimal(16, 4)
+
+  building Building     @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  meeting  Meeting?     @relation(fields: [meetingId], references: [id], onDelete: NoAction)
+  seats    MotionSeat[]
+  tally    MotionTally?
+
+  @@index([buildingId, status])
+  @@map("motions")
+}
+
+// Who may vote on a motion, as it was when it opened: a unit, its account then and its
+// weight. The unit is a plain id and a label, so the record outlives the unit.
+model MotionSeat {
+  id           String   @id @default(uuid())
+  motionId     String   @map("motion_id")
+  unitId       String   @map("unit_id")
+  unitLabel    String   @map("unit_label")
+  // The unit's qr_token_created_at then. A household that registers after a rotated door
+  // code is another account, and this seat is not its own.
+  accountSince DateTime @map("account_since")
+  weight       Decimal  @db.Decimal(12, 4)
+
+  motion Motion      @relation(fields: [motionId], references: [id], onDelete: Cascade)
+  vote   MotionVote?
+
+  @@unique([motionId, unitId])
+  @@map("motion_seats")
+}
+
+// That a seat was voted, once: the unique seat is what makes a second vote impossible. The
+// choice is there for a roll call only; the database refuses one on an anonymous motion
+// (trigger "motion_votes_only_while_open"). No time is kept, on either.
+model MotionVote {
+  id     String      @id @default(uuid())
+  seatId String      @unique @map("seat_id")
+  choice VoteChoice?
+
+  seat MotionSeat @relation(fields: [seatId], references: [id], onDelete: Cascade)
+
+  @@map("motion_votes")
+}
+
+// The running count of an anonymous motion while it is open: one row, three numbers, and
+// nothing that says whose vote raised one. Only closing the motion reads it
+// (src/lib/motions.ts), and deletes it. It is never shown: a count watched after each vote
+// would say how each was cast.
+model MotionTally {
+  id       String @id @default(uuid())
+  motionId String @unique @map("motion_id")
+  yes      Int    @default(0)
+  no       Int    @default(0)
+  abstain  Int    @default(0)
+
+  motion Motion @relation(fields: [motionId], references: [id], onDelete: Cascade)
+
+  @@map("motion_tallies")
+}
+
+// The unit elected to an office, and when: the result of an election and nothing more. It
+// grants nothing. It is the household's (ownerSince, as on skill_listings), and never names
+// a person.
+model OfficeHolder {
+  id         String   @id @default(uuid())
+  buildingId String   @map("building_id")
+  office     Office
+  unitId     String   @map("unit_id")
+  ownerSince DateTime @map("owner_since")
+  electedOn  DateTime @map("elected_on") @db.Date
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unit     Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([buildingId, office])
+  @@map("office_holders")
+}
+
+model Committee {
+  id         String @id @default(uuid())
+  buildingId String @map("building_id")
+  name       String
+
+  building Building        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  seats    CommitteeSeat[]
+
+  @@unique([buildingId, name])
+  @@map("committees")
+}
+
+// A unit on a committee. The household's, as an office is.
+model CommitteeSeat {
+  id          String   @id @default(uuid())
+  committeeId String   @map("committee_id")
+  unitId      String   @map("unit_id")
+  ownerSince  DateTime @map("owner_since")
+
+  committee Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  unit      Unit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([committeeId, unitId])
+  @@map("committee_seats")
+}
+
+// What a unit's vote weighs in a co-op (its shares) or a condo (its percent of the common
+// interest). The two are never read for one another. It is the apartment's, whoever lives
+// there. A motion that is open keeps the weights it was opened with (MotionSeat).
+model UnitWeight {
+  id      String   @id @default(uuid())
+  unitId  String   @unique @map("unit_id")
+  // Whole shares, from 1 (CHECK "unit_weights_shares").
+  shares  Int?
+  // More than 0, at most 100 (CHECK "unit_weights_percent").
+  percent Decimal? @db.Decimal(7, 4)
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@map("unit_weights")
+}
+
+enum FigureKind {
+  income
+  expense
+  reserve
+  assessment
+}
+
+// One line of a board's figures for a year, typed in by whoever holds "board". Whole cents.
+model FinancialFigure {
+  id            String     @id @default(uuid())
+  buildingId    String     @map("building_id")
+  kind          FigureKind
+  year          Int
+  name          String
+  plannedCents  BigInt?    @map("planned_cents")
+  actualCents   BigInt?    @map("actual_cents")
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at")
+  // As roleStamp() in src/lib/permissions.ts writes a role. Never an account.
+  updatedByRole String     @map("updated_by_role")
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@index([buildingId, year])
+  @@map("financial_figures")
+}
+
+// Messages between two accounts of one building: who wrote to whom on which day, and text
+// that the server has nothing to open with. docs/messages-threat-model.md has the protocol
+// and what each of the five tables tells. src/lib/messages.ts reads and writes them, and no
+// other file does (tests/b14-messages.test.ts). None of them keeps a time of day, or a number
+// that says which row came first: do not add one.
+
+// An account that turned messages on: a household (a unit, and since when it has had its door
+// code), or an admin in the role it has in one building. Neither: that role was taken away. The
+// row stays while a message or a block refers to it. Never both (CHECK "message_accounts_owner").
+model MessageAccount {
+  id           String    @id @default(uuid())
+  buildingId   String    @map("building_id")
+  unitId       String?   @map("unit_id")
+  ownerSince   DateTime? @map("owner_since")
+  membershipId String?   @unique @map("membership_id")
+  wantsEmail   Boolean   @default(false) @map("wants_email")
+  // The day in New York on which the last email about a message went out.
+  emailedOn    DateTime? @map("emailed_on") @db.Date
+
+  building   Building         @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unit       Unit?            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  membership AdminMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  browsers   MessageBrowser[]
+  written    SealedMessage[]  @relation("written")
+  received   SealedMessage[]  @relation("received")
+  blocks     MessageBlock[]   @relation("blocks")
+  blockedBy  MessageBlock[]   @relation("blocked by")
+
+  @@unique([id, buildingId])
+  @@unique([unitId, ownerSince])
+  @@index([buildingId])
+  @@map("message_accounts")
+}
+
+// One browser in which an account turned messages on, with the public half of its key. The
+// other half has never left that browser.
+model MessageBrowser {
+  id         String   @id @default(uuid())
+  accountId  String   @map("account_id")
+  // 65 bytes (CHECK "message_browsers_public_key").
+  publicKey  Bytes    @map("public_key")
+  // SHA-256, in hex, of the secret this browser shows with every request.
+  secretHash String   @unique @map("secret_hash")
+  addedOn    DateTime @map("added_on") @db.Date
+
+  account   MessageAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  envelopes SealedEnvelope[]
+
+  @@index([accountId])
+  @@map("message_browsers")
+}
+
+// That one account wrote to another, on a day in New York. Its text is in the envelopes, once
+// for each browser that may read it. Both accounts are of the building the row names: the
+// foreign keys say so.
+model SealedMessage {
+  // Made in the browser that wrote it, so that a request sent twice stores one message.
+  id         String   @id
+  buildingId String   @map("building_id")
+  fromId     String   @map("from_id")
+  toId       String   @map("to_id")
+  day        DateTime @db.Date
+  // Which browser wrote it, and its public key. It may have been removed since: no relation.
+  browserId  String   @map("browser_id")
+  browserKey Bytes    @map("browser_key")
+
+  from      MessageAccount   @relation("written", fields: [fromId, buildingId], references: [id, buildingId], onDelete: Cascade)
+  to        MessageAccount   @relation("received", fields: [toId, buildingId], references: [id, buildingId], onDelete: Cascade)
+  envelopes SealedEnvelope[]
+
+  @@index([fromId, toId])
+  @@index([toId])
+  @@index([day])
+  @@map("sealed_messages")
+}
+
+// One message, locked for one browser. It goes with either of them. An empty one stands for a
+// message to a household that had blocked the writer: the writer could find out if there was
+// none, by deleting its own and sending the same message again.
+model SealedEnvelope {
+  id        String @id @default(uuid())
+  messageId String @map("message_id")
+  browserId String @map("browser_id")
+  // 65 and 3,088 bytes, whatever the text, or neither (CHECK "sealed_envelopes_sizes").
+  enc       Bytes?
+  sealed    Bytes?
+
+  message SealedMessage  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  browser MessageBrowser @relation(fields: [browserId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, browserId])
+  @@index([browserId])
+  @@map("sealed_envelopes")
+}
+
+// A household that does not want to be written to by an account. The account is not told.
+model MessageBlock {
+  id        String @id @default(uuid())
+  blockerId String @map("blocker_id")
+  blockedId String @map("blocked_id")
+
+  blocker MessageAccount @relation("blocks", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked MessageAccount @relation("blocked by", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("message_blocks")
 }
 
 model Translation {

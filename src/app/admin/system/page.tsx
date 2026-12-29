@@ -4,25 +4,35 @@ import { prisma } from "@/lib/db";
 import SystemAdminNav from "@/components/system-admin-nav";
 import Link from "next/link";
 import { getAdminStrings } from "@/lib/get-admin-strings";
+import { accessOf, can } from "@/lib/permissions";
+import { countedInEveryBuilding } from "@/lib/post-filters";
+import { newYorkDay } from "@/lib/new-york-time";
+import { adminTitled } from "@/lib/page-title";
+
+export const generateMetadata = adminTitled("system_title");
 
 export default async function SystemDashboardPage() {
   const session = await getSession();
-  if (!session || session.type !== "admin" || session.role !== "system_admin") {
+  if (!session || session.type !== "admin" || !can(session, "manage_buildings")) {
     redirect("/admin/login");
   }
 
+  // The counts cover every building, whichever one the session has entered. They leave out
+  // what a list would: a number would say that drafts and posts to named units exist.
+  const visiblePosts = countedInEveryBuilding(session);
+
   const [buildingCount, totalPosts, pendingSignups, recentBuildings] = await Promise.all([
     prisma.building.count(),
-    prisma.post.count(),
+    prisma.post.count({ where: visiblePosts }),
     prisma.buildingSignup.count({ where: { status: "pending" } }),
     prisma.building.findMany({
       take: 5,
       orderBy: { createdAt: "desc" },
-      include: { _count: { select: { units: true, posts: true, admins: true } } },
+      include: { _count: { select: { units: true, posts: { where: visiblePosts }, memberships: true } } },
     }),
   ]);
 
-  const { t } = await getAdminStrings();
+  const { t, lang } = await getAdminStrings();
 
   return (
     <div className="container-wide py-8">
@@ -31,7 +41,7 @@ export default async function SystemDashboardPage() {
         <h1 className="text-3xl tracking-tight">TENANTNET.NYC</h1>
       </div>
 
-      <SystemAdminNav current="/admin/system" pendingSignups={pendingSignups} />
+      <SystemAdminNav current="/admin/system" pendingSignups={pendingSignups} access={accessOf(session)} />
 
       {/* Stats */}
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -70,11 +80,12 @@ export default async function SystemDashboardPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-offwhite truncate">{b.name}</p>
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      {b._count.units} units &middot; {b._count.posts} posts &middot; {b._count.admins} admins
+                      {t("admin_count_units").replace("{count}", String(b._count.units))} &middot; {t("admin_count_posts").replace("{count}", String(b._count.posts))} &middot;{" "}
+                      {t("admin_count_admins").replace("{count}", String(b._count.memberships))}
                     </p>
                   </div>
                   <time className="ms-4 shrink-0 text-xs text-[var(--color-text-secondary)]">
-                    {b.createdAt.toLocaleDateString()}
+                    {newYorkDay(b.createdAt, lang)}
                   </time>
                 </Link>
               </li>
@@ -84,9 +95,9 @@ export default async function SystemDashboardPage() {
         {recentBuildings.length > 0 && (
           <Link
             href="/admin/system/buildings"
-            className="mt-4 block text-sm text-terracotta-light hover:text-terracotta"
+            className="mt-4 block text-sm text-terracotta-light hover:text-terracotta-text"
           >
-            View all buildings &rarr;
+            {t("system_all_buildings")} <span aria-hidden="true">&rarr;</span>
           </Link>
         )}
       </div>
